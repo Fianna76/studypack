@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">StudyPack</string>
+
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="ok">OK</string>
+    <string name="close">Close</string>
+    <string name="go">Go</string>
+    <string name="percent">%1$d %%</string>
+    <string name="text_more">more</string>
+    <string name="text_less">less</string>
+
+    <!-- Library -->
+    <string name="library_import">Import</string>
+    <string name="library_empty_title">No modules yet</string>
+    <string name="library_empty_body">Import a .studypack.json question pack or a notes PDF from your phone, Drive or OneDrive, or share one to StudyPack.</string>
+    <string name="library_load_sample">Load sample pack</string>
+    <plurals name="module_packs">
+        <item quantity="one">%d pack</item>
+        <item quantity="other">%d packs</item>
+    </plurals>
+    <plurals name="module_notes">
+        <item quantity="one">%d notes PDF</item>
+        <item quantity="other">%d notes PDFs</item>
+    </plurals>
+    <plurals name="module_questions">
+        <item quantity="one">%d question</item>
+        <item quantity="other">%d questions</item>
+    </plurals>
+    <string name="last_score">Last score %1$d %%</string>
+    <string name="module_summary_separator" translatable="false">" · "</string>
+
+    <!-- Module -->
+    <string name="module_notes_section">Notes</string>
+    <string name="module_packs_section">Question packs</string>
+    <string name="module_no_notes">No notes yet. Import the module\'s overview PDF to read it here.</string>
+    <string name="module_no_packs">No question packs yet. Import a .studypack.json file for this module.</string>
+    <string name="module_quiz">Quiz</string>
+    <string name="module_quiz_all">Quiz all packs</string>
+    <plurals name="note_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
+    <string name="note_page_progress">Page %1$d of %2$d</string>
+    <string name="note_speed_read">Speed-read</string>
+    <string name="note_open_external">Open in another app</string>
+    <string name="note_open_external_none">No other app on this phone can open PDFs.</string>
+    <string name="pack_version">Version %1$s</string>
+    <string name="pack_scores">Best %1$d %% · last %2$d %%</string>
+    <string name="pack_quiz_this">Quiz this pack</string>
+    <string name="delete_pack_title">Delete \"%1$s\"?</string>
+    <string name="delete_pack_body">Its questions and your answer history for them are removed. Re-import the file to get it back.</string>
+    <string name="delete_note_title">Delete \"%1$s\"?</string>
+    <string name="delete_note_body">The PDF is removed from StudyPack. The original file is not touched.</string>
+    <string name="module_import_here">Import into this module</string>
+
+    <!-- Quiz setup -->
+    <string name="setup_title">New quiz</string>
+    <string name="setup_length">Length</string>
+    <string name="length_warm_up">Warm-up</string>
+    <string name="length_bench_demo">Bench demo</string>
+    <string name="length_full_mock">Full mock</string>
+    <string name="length_everything">Everything</string>
+    <string name="length_weak_spots">My weak spots</string>
+    <string name="length_count">%1$d</string>
+    <string name="length_all">all</string>
+    <string name="weak_spots_none">Missed questions show up here once you have answered some wrong.</string>
+    <string name="setup_topics">Topics</string>
+    <string name="setup_select_all">Select all</string>
+    <string name="setup_topic_chip">%1$s (%2$d)</string>
+    <string name="setup_demo_asked">Demo-asked only</string>
+    <string name="setup_exam_mode">Exam conditions</string>
+    <string name="setup_exam_mode_on">No feedback until the end; you can change an answer until you tap Next.</string>
+    <string name="setup_exam_mode_off">Tutor mode: the answer and explanation after each question.</string>
+    <string name="setup_summary">%1$s from %2$s</string>
+    <plurals name="setup_topic_count">
+        <item quantity="one">%d topic</item>
+        <item quantity="other">%d topics</item>
+    </plurals>
+    <string name="setup_no_questions">No questions match. Pick at least one topic.</string>
+    <string name="setup_start">Start</string>
+
+    <!-- Quiz -->
+    <string name="quiz_progress">Question %1$d / %2$d</string>
+    <string name="quiz_score">Score %1$d / %2$d</string>
+    <string name="quiz_answered">Answered %1$d</string>
+    <string name="quiz_calculation">Calculation</string>
+    <string name="quiz_option">Option %1$s: %2$s</string>
+    <string name="quiz_option_correct">correct answer</string>
+    <string name="quiz_option_wrong">your answer, wrong</string>
+    <string name="quiz_option_selected">selected</string>
+    <string name="quiz_next">Next</string>
+    <string name="quiz_finish">See results</string>
+    <string name="quiz_end_early">End early</string>
+    <string name="quiz_end_title">End quiz?</string>
+    <string name="quiz_end_body">You will see results for the questions answered so far. Only those count towards your history.</string>
+    <string name="quiz_end_confirm">End quiz</string>
+    <string name="quiz_keep_going">Keep going</string>
+    <string name="quiz_right">Right</string>
+    <string name="quiz_wrong">Not quite. The answer is %1$s.</string>
+    <string name="quiz_model_answer">Model answer</string>
+    <string name="quiz_explanation">Why</string>
+    <string name="quiz_say_it">Say it</string>
+    <string name="quiz_source">Source: %1$s</string>
+    <string name="quiz_loading_failed">This quiz could not be loaded. The pack may have been deleted.</string>
+    <string name="quiz_empty">No questions to ask.</string>
+
+    <!-- Results -->
+    <string name="results_title">Results</string>
+    <string name="results_score">%1$d of %2$d right</string>
+    <string name="results_answered_of">Answered %1$d of %2$d</string>
+    <string name="verdict_demo_ready">Demo-ready</string>
+    <string name="verdict_nearly_there">Nearly there</string>
+    <string name="verdict_revise">Revise and retry</string>
+    <string name="results_by_topic">By topic</string>
+    <string name="results_topic_score">%1$d / %2$d</string>
+    <string name="results_missed">Missed</string>
+    <string name="results_no_misses">Nothing missed. Well done.</string>
+    <string name="results_correct_section">Correct (%1$d)</string>
+    <string name="results_your_answer">Your answer: %1$s</string>
+    <string name="results_right_answer">Answer: %1$s</string>
+    <string name="results_retry_missed">Retry missed</string>
+    <string name="results_new_quiz">New quiz</string>
+
+    <!-- PDF viewer -->
+    <string name="pdf_page_indicator">%1$d / %2$d</string>
+    <string name="pdf_jump">Go to page</string>
+    <string name="pdf_jump_label">Page (1 to %1$d)</string>
+    <string name="pdf_page_description">Page %1$d</string>
+    <string name="pdf_failed">This PDF can\'t be shown here. Try opening it in another app.</string>
+
+    <!-- Speed reading -->
+    <string name="rsvp_title">Speed-read: %1$s</string>
+    <string name="rsvp_loading">Reading the PDF\'s text…</string>
+    <string name="rsvp_no_text">This PDF has no text to speed-read (it may be scanned images).</string>
+    <string name="rsvp_failed">The text of this PDF could not be read.</string>
+    <string name="rsvp_play">Play</string>
+    <string name="rsvp_pause">Pause</string>
+    <string name="rsvp_previous_sentence">Previous sentence</string>
+    <string name="rsvp_next_sentence">Next sentence</string>
+    <string name="rsvp_slower">Slower</string>
+    <string name="rsvp_faster">Faster</string>
+    <string name="rsvp_wpm">%1$d wpm</string>
+    <string name="rsvp_page">Page %1$d of %2$d</string>
+    <string name="rsvp_position">Position in the notes</string>
+
+    <!-- Import -->
+    <string name="import_running">Importing…</string>
+    <string name="import_report_title">Import</string>
+    <string name="import_report_title_failed">Import failed</string>
+    <string name="import_pack_summary">Imported %1$s in %2$s</string>
+    <string name="import_pack_summary_replaced">Updated to version %3$s: %1$s in %2$s</string>
+    <plurals name="import_warning_count">
+        <item quantity="one">%d warning</item>
+        <item quantity="other">%d warnings</item>
+    </plurals>
+    <string name="import_notes_summary">Notes added to %1$s (%2$s)</string>
+    <string name="import_notes_summary_replaced">Notes replaced in %1$s (%2$s)</string>
+    <string name="import_skipped_kept">Kept version %1$s</string>
+    <string name="import_skipped_cancelled">Not imported</string>
+    <string name="import_replace_title">Replace \"%1$s\"?</string>
+    <string name="import_replace_same">Version %1$s is already imported. Replace it anyway? History is kept for questions whose IDs have not changed.</string>
+    <string name="import_replace_older">The file is version %2$s, older than the imported %1$s. Replace it anyway? History is kept for questions whose IDs have not changed.</string>
+    <string name="import_replace_confirm">Replace anyway</string>
+    <string name="import_keep">Keep current</string>
+    <string name="import_choose_module_title">Which module is \"%1$s\" for?</string>
+    <string name="import_choose_module_body">The file name does not match a module, so pick one or create a new one.</string>
+    <string name="import_new_module">New module</string>
+    <string name="import_new_module_code">Module code, e.g. EE5105</string>
+    <string name="import_new_module_name">Module name (optional)</string>
+    <string name="import_add">Add</string>
+    <string name="import_nothing">Nothing to import was shared.</string>
+</resources>
