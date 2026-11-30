@@ -39,6 +39,7 @@ sealed interface ImportOutcome {
         val replacedVersion: String?,
         val warnings: List<String>,
         val infos: List<String>,
+        val packId: String = "",
     ) : ImportOutcome
 
     data class NotesImported(
@@ -46,10 +47,18 @@ sealed interface ImportOutcome {
         val moduleCode: String,
         val pageCount: Int,
         val replaced: Boolean,
+        /** Where the PDF is kept, relative to the app's files directory. */
+        val internalPath: String = "",
     ) : ImportOutcome
 
     /** The user chose to keep the imported version. */
     data class KeptExisting(val version: String) : ImportOutcome
+
+    /**
+     * Sync only: a notes PDF whose module is not known yet (no pack lists it and its name does not
+     * start with a module code). It is tried again once a pack that lists it has been imported.
+     */
+    data object WaitingForModule : ImportOutcome
 
     /** The user cancelled (for example when asked for a module). */
     data object Cancelled : ImportOutcome

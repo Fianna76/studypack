@@ -7,5 +7,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="datastore/" />
+        <!-- Drive sync settings hold the relay token: they stay on the phone. -->
+        <exclude domain="file" path="datastore/sync.preferences_pb" />
     </cloud-backup>
 </data-extraction-rules>

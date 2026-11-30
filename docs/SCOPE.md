@@ -27,7 +27,7 @@ The app runs quizzes from the packs and opens the PDFs. Nothing goes to a server
 
 ### Non-goals (v1)
 
-- No cloud sync, accounts, sharing or leaderboards.
+- No accounts, sharing or leaderboards. (Optional Drive sync through a relay was added in 1.5.0; see `docs/DRIVE_SYNC.md`.)
 - No question editing inside the app. Packs are written outside the app and re-imported.
 - No question types other than single-answer multiple choice.
 - ~~No maths typesetting (LaTeX). Text is plain Unicode (τ, Ω, µ, √, ≈, ±).~~ Added in 1.1.0: text fields may contain LaTeX formulas, `$…$` inline and `$$…$$` on their own line (see 3.6). Plain Unicode still works.

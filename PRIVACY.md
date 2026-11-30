@@ -1,26 +1,42 @@
 # StudyPack privacy policy
 
-_Last updated: November 2026_
+_Last updated: 30 November 2026 (version 1.5.0, Drive sync)_
 
 StudyPack is built to work without collecting anything about you.
 
 ## What StudyPack collects
 
-Nothing. StudyPack has no accounts, no advertising, no analytics and no crash reporting. It
-does not have the internet permission, so it cannot send anything anywhere.
+Nothing. StudyPack has no accounts, no advertising, no analytics and no crash reporting.
+
+## Drive sync (optional, off by default)
+
+From version 1.5.0 StudyPack has the internet permission, used only for Drive sync. Sync is off
+until you enter a relay URL and token and switch it on. When it is on, the app talks only to
+that URL: a Google Apps Script web app run by whoever owns the Drive folder. It downloads
+question packs and notes PDFs from the folder's `packs/`. It uploads one file,
+`devices/<device name>/progress.json`, containing your answer history per question, quiz
+scores and reading positions in notes. Nothing goes to the developer or to anyone else, and
+nothing is sent while sync is off. The relay URL and token are kept on your device and left out
+of cloud backups.
+
+Android also lists a few permissions that come with WorkManager, the system library that runs
+the sync in the background: network state (to wait for Wi-Fi), wake lock (to finish a sync),
+and run at startup (to keep the hourly schedule after a restart). They do nothing while sync is
+off.
 
 ## What stays on your device
 
 The question packs and notes PDFs you import, your answer history, quiz results and
 settings are stored in the app's private storage on your device. Uninstalling the app
-deletes them.
+deletes them (the copy of your progress in the Drive folder, if you use sync, stays there).
 
 Files are only read when you pick them with the system file picker or send them to
 StudyPack with "Open with" or "Share". The app asks for no storage permission.
 
 ## Backups
 
-Android's cloud backup only includes StudyPack's settings. A device-to-device transfer (for
+Android's cloud backup only includes StudyPack's settings, apart from the Drive sync URL and
+token. A device-to-device transfer (for
 example when setting up a new phone) moves everything, as with any app.
 
 ## Contact

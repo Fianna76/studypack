@@ -54,6 +54,7 @@ internal val IMPORT_MIME_TYPES = arrayOf("application/json", "application/pdf", 
 @Composable
 fun LibraryScreen(
     onOpenModule: (String) -> Unit,
+    onOpenSync: () -> Unit = {},
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -66,6 +67,7 @@ fun LibraryScreen(
         onImport = { picker.launch(IMPORT_MIME_TYPES) },
         onLoadSample = viewModel::loadSample,
         onDeleteModule = viewModel::deleteModule,
+        onOpenSync = onOpenSync,
     )
 }
 
@@ -77,6 +79,7 @@ fun LibraryContent(
     onImport: () -> Unit,
     onLoadSample: () -> Unit,
     onDeleteModule: (String) -> Unit = {},
+    onOpenSync: () -> Unit = {},
 ) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(
@@ -94,6 +97,13 @@ fun LibraryContent(
                             onClick = {
                                 menu = false
                                 onLoadSample()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.sync_title)) },
+                            onClick = {
+                                menu = false
+                                onOpenSync()
                             },
                         )
                     }

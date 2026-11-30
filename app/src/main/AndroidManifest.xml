@@ -3,10 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        No permissions at all. Packs and notes are picked through the Storage Access Framework
-        (or received via "Open with" / "Share") and copied into app-private storage, and nothing
-        ever goes over the network.
+        Packs and notes are picked through the Storage Access Framework (or received via "Open
+        with" / "Share") and copied into app-private storage. The only network use is the optional
+        Drive sync, which talks to one relay URL the user enters (off until set up).
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".StudyPackApplication"

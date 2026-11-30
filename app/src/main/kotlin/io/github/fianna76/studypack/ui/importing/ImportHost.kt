@@ -226,7 +226,8 @@ private fun ReportItem(report: ImportReport) {
                 style = MaterialTheme.typography.bodyMedium,
             )
             is ImportOutcome.KeptExisting -> Text(stringResource(R.string.import_skipped_kept, outcome.version), style = MaterialTheme.typography.bodyMedium)
-            ImportOutcome.Cancelled -> Text(stringResource(R.string.import_skipped_cancelled), style = MaterialTheme.typography.bodyMedium)
+            ImportOutcome.Cancelled, ImportOutcome.WaitingForModule ->
+                Text(stringResource(R.string.import_skipped_cancelled), style = MaterialTheme.typography.bodyMedium)
             is ImportOutcome.Failed -> outcome.messages.forEach { Bullet(it, MaterialTheme.colorScheme.error) }
         }
     }

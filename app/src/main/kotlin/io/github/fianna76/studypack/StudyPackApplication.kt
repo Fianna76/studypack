@@ -15,5 +15,7 @@ class StudyPackApplication : Application() {
         // LaTeX fonts load from the library's assets. Its init provider does this too; doing it
         // here as well keeps rendering working where providers are not started (tests).
         JLatexMathAndroid.init(this)
+        // Schedules (or cancels) the hourly Drive sync to match its settings.
+        container.syncScheduler.start()
     }
 }

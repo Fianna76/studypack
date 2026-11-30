@@ -44,6 +44,11 @@ class StudyPackDatabaseMigrationTest {
             assertEquals(2, stat.wrong)
             assertEquals(0, stat.skipped)
             assertEquals(0, database.statsDao().observeSessions("EE5105").first().single().skipped)
+            // 3 → 4: the Drive sync table starts empty and takes rows.
+            val sync = database.syncDao()
+            assertEquals(0, sync.files().size)
+            sync.upsert(SyncFileEntity("1AbC", "x.studypack.json", modified = 1, size = 2, importedAt = null, localPath = null, lastError = "bad"))
+            assertEquals(false, sync.files().single().waiting)
         } finally {
             database.close()
         }

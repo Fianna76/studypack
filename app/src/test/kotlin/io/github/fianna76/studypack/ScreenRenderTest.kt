@@ -19,6 +19,13 @@ import io.github.fianna76.speedread.rsvp.PlayerState
 import io.github.fianna76.speedread.rsvp.Tokenizer
 import io.github.fianna76.studypack.data.pdf.SectionKind
 import io.github.fianna76.studypack.data.ModuleSummary
+import io.github.fianna76.studypack.data.db.SyncFileEntity
+import io.github.fianna76.studypack.sync.SyncConfig
+import io.github.fianna76.studypack.sync.SyncEngine
+import io.github.fianna76.studypack.ui.sync.ConnectionTest
+import io.github.fianna76.studypack.ui.sync.SyncContent
+import io.github.fianna76.studypack.ui.sync.SyncForm
+import io.github.fianna76.studypack.ui.sync.SyncUiState
 import io.github.fianna76.studypack.data.NoteFile
 import io.github.fianna76.studypack.data.PackSummary
 import io.github.fianna76.studypack.quiz.Answers
@@ -93,6 +100,23 @@ class ScreenRenderTest {
     @Test
     fun libraryEmpty() = capture("library_empty") {
         LibraryContent(LibraryUiState(isLoading = false), onOpenModule = {}, onImport = {}, onLoadSample = {})
+    }
+
+    @Test
+    fun driveSync() = capture("drive_sync") {
+        SyncContent(
+            state = SyncUiState(
+                loaded = true,
+                form = SyncForm("https://example.invalid/exec", "test-token", "pixel-8", wifiOnly = true, enabled = true),
+                saved = SyncConfig("https://example.invalid/exec", "test-token", "pixel-8", enabled = true, lastSyncAt = System.currentTimeMillis() - 120_000, lastResult = "1 pack added, progress uploaded"),
+                test = ConnectionTest.Connected("StudyPack Sync"),
+                problems = listOf(
+                    SyncFileEntity("1", "broken.studypack.json", 1, 2, null, null, "The pack is not valid JSON (line 1)."),
+                    SyncFileEntity("2", "lecture-notes.pdf", 1, 2, null, null, SyncEngine.WAITING_FOR_PACK, waiting = true),
+                ),
+            ),
+            onBack = {}, onEdit = {}, onSave = {}, onTest = {}, onSyncNow = {},
+        )
     }
 
     @Test

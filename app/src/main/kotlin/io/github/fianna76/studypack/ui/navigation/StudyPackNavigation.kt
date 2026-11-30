@@ -15,6 +15,7 @@ import io.github.fianna76.studypack.ui.pdf.PdfScreen
 import io.github.fianna76.studypack.ui.quiz.QuizScreen
 import io.github.fianna76.studypack.ui.rsvp.RsvpScreen
 import io.github.fianna76.studypack.ui.setup.SetupScreen
+import io.github.fianna76.studypack.ui.sync.SyncScreen
 import kotlinx.serialization.Serializable
 
 /** Modules with their packs and notes; the start destination. */
@@ -48,6 +49,10 @@ data class QuizRoute(
     val seed: Long,
 ) : NavKey
 
+/** Drive sync settings and status. */
+@Serializable
+data object SyncRoute : NavKey
+
 /** The notes viewer. */
 @Serializable
 data class PdfRoute(val noteId: Long) : NavKey
@@ -76,7 +81,10 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
         ),
         entryProvider = entryProvider {
             entry<LibraryRoute> {
-                LibraryScreen(onOpenModule = { backStack.navigate(ModuleRoute(it)) })
+                LibraryScreen(
+                    onOpenModule = { backStack.navigate(ModuleRoute(it)) },
+                    onOpenSync = { backStack.navigate(SyncRoute) },
+                )
             }
             entry<ModuleRoute> { route ->
                 ModuleScreen(
@@ -105,6 +113,9 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
                         backStack.add(retry)
                     },
                 )
+            }
+            entry<SyncRoute> {
+                SyncScreen(onBack = { backStack.removeLastOrNull() })
             }
             entry<PdfRoute> { route ->
                 PdfScreen(

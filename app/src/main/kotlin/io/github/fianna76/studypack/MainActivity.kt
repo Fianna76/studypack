@@ -40,6 +40,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Drive sync on open, at most every 5 minutes (nothing happens while sync is off).
+        (application as StudyPackApplication).container.syncScheduler.onAppOpened()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         importFrom(intent)

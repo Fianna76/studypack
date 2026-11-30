@@ -125,3 +125,24 @@ data class SessionResultEntity(
     /** Questions skipped with "Don't know" (included in [answered], not correct). */
     @ColumnInfo(defaultValue = "0") val skipped: Int = 0,
 )
+
+/**
+ * Drive sync: one row per file seen in the sync folder's `packs/`. A file is downloaded again
+ * only when its `modified` time or size changes, so a pack deleted in the app stays deleted.
+ */
+@Entity(tableName = "sync_files")
+data class SyncFileEntity(
+    @PrimaryKey val driveFileId: String,
+    val name: String,
+    /** Drive's last-modified time (epoch ms) when the file was last downloaded. */
+    val modified: Long,
+    val size: Long,
+    /** When it was last imported (or found already up to date); `null` if it never was. */
+    val importedAt: Long?,
+    /** The pack ID, or the notes PDF's path in app storage, once imported. */
+    val localPath: String?,
+    /** Why the last attempt did not import it, in plain English; `null` if it did. */
+    val lastError: String?,
+    /** A notes PDF whose module is not known yet: retried when a pack names it. */
+    @ColumnInfo(defaultValue = "0") val waiting: Boolean = false,
+)

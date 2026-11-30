@@ -212,4 +212,28 @@
     <string name="import_new_module_name">Module name (optional)</string>
     <string name="import_add">Add</string>
     <string name="import_nothing">Nothing to import was shared.</string>
+
+    <!-- Drive sync -->
+    <string name="sync_title">Drive sync</string>
+    <string name="sync_intro">Keeps StudyPack in step with a Google Drive folder through its relay. Packs and notes PDFs put in the folder\'s packs/ appear by themselves, and your progress is saved to the folder. Packs removed from Drive stay in the app.</string>
+    <string name="sync_url">Relay URL</string>
+    <string name="sync_url_https">The relay URL starts with https:// and ends in /exec.</string>
+    <string name="sync_token">Token</string>
+    <string name="sync_token_show">Show</string>
+    <string name="sync_token_hide">Hide</string>
+    <string name="sync_device">Device name</string>
+    <string name="sync_device_help">Progress is saved to %1$s</string>
+    <string name="sync_enabled">Sync automatically</string>
+    <string name="sync_wifi_only">Only on Wi-Fi</string>
+    <string name="sync_save">Save</string>
+    <string name="sync_test">Test connection</string>
+    <string name="sync_testing">Testing…</string>
+    <string name="sync_connected">Connected to %1$s</string>
+    <string name="sync_status">Status</string>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_never">Not synced yet.</string>
+    <string name="sync_last">Last sync %1$s: %2$s</string>
+    <string name="sync_off_hint">Fill in the relay URL and token, switch on Sync automatically and save.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_problems">Files not imported</string>
 </resources>

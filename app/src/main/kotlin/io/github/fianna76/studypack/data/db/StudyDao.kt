@@ -292,3 +292,30 @@ interface StatsDao {
     @Query("SELECT * FROM session_results WHERE moduleCode = :moduleCode ORDER BY endedAt DESC, id DESC")
     fun observeSessions(moduleCode: String): Flow<List<SessionResultEntity>>
 }
+
+@Dao
+interface SyncDao {
+
+    @Query("SELECT * FROM sync_files")
+    suspend fun files(): List<SyncFileEntity>
+
+    @Query("SELECT * FROM sync_files WHERE lastError IS NOT NULL ORDER BY name COLLATE NOCASE")
+    fun observeProblems(): Flow<List<SyncFileEntity>>
+
+    @Upsert
+    suspend fun upsert(file: SyncFileEntity)
+
+    // Progress export
+
+    @Query("SELECT * FROM packs ORDER BY id")
+    suspend fun allPacks(): List<PackEntity>
+
+    @Query("SELECT * FROM question_stats ORDER BY packId, questionId")
+    suspend fun allStats(): List<QuestionStatEntity>
+
+    @Query("SELECT * FROM session_results ORDER BY startedAt, id")
+    suspend fun allSessions(): List<SessionResultEntity>
+
+    @Query("SELECT * FROM note_files ORDER BY moduleCode, fileName")
+    suspend fun allNotes(): List<NoteFileEntity>
+}

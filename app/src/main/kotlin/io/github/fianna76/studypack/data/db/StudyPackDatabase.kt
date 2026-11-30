@@ -12,7 +12,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Packs, questions, notes and answer history. Schemas are exported to `app/schemas/` so future
+ * Packs, questions, notes, answer history and Drive sync state. Schemas are exported to `app/schemas/` so future
  * versions can ship tested migrations instead of destructive upgrades.
  */
 @Database(
@@ -24,14 +24,17 @@ import kotlinx.serialization.json.Json
         NoteFileEntity::class,
         QuestionStatEntity::class,
         SessionResultEntity::class,
+        SyncFileEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // 1 → 2: note_files.rsvpWord (speed reading resumes at the exact word).
         AutoMigration(from = 1, to = 2),
         // 2 → 3: question_stats.skipped and session_results.skipped ("Don't know").
         AutoMigration(from = 2, to = 3),
+        // 3 → 4: sync_files (Drive sync).
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)
@@ -40,6 +43,8 @@ abstract class StudyPackDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
 
     abstract fun statsDao(): StatsDao
+
+    abstract fun syncDao(): SyncDao
 
     companion object {
         private const val NAME = "studypack.db"

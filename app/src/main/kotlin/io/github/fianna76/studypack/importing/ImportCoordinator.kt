@@ -11,6 +11,7 @@ import io.github.fianna76.studypack.data.pdf.PdfDocuments
 import io.github.fianna76.studypack.data.pdf.PdfException
 import io.github.fianna76.studypack.quiz.PackParser
 import io.github.fianna76.studypack.quiz.PackVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * before PDFs, so a PDF named in a pack's `pack.notes` attaches to that pack's module even when
  * both are picked together. When the import needs an answer (replace an equal or newer version?
  * which module is this PDF for?) it publishes an [ImportDecision] in [state] and waits.
+ *
+ * Drive sync uses the same queue and the same steps through [importDownloaded], which never asks:
+ * an equal or older version is kept, and a PDF that matches no module waits for a later sync
+ * (see [ImportOutcome.WaitingForModule]). Its batches do not show progress or reports on screen.
  */
 class ImportCoordinator(
     private val resolver: ContentResolver,
@@ -48,15 +53,28 @@ class ImportCoordinator(
     private sealed interface Source {
         data class Document(val uri: Uri) : Source
         data class Asset(val path: String) : Source
+
+        /** A file already in app storage (downloaded by sync); moved or deleted by the import. */
+        data class Local(val name: String, val file: File) : Source
     }
 
-    private class Batch(val sources: List<Source>, val defaultModule: String?)
+    /**
+     * [result] is set for unattended batches (sync): nothing is asked, and the reports go to
+     * [result] instead of the screen.
+     */
+    private class Batch(
+        val sources: List<Source>,
+        val defaultModule: String?,
+        val result: CompletableDeferred<List<ImportReport>>? = null,
+    ) {
+        val unattended get() = result != null
+    }
 
     private class Staged(val fileName: String, val file: File?, val kind: FileKind, val error: String? = null)
 
     private val queue = Channel<Batch>(Channel.UNLIMITED)
 
-    /** Batches queued or in progress. */
+    /** Interactive batches queued or in progress. */
     private val pending = AtomicInteger(0)
 
     private val _state = MutableStateFlow(ImportState())
@@ -80,9 +98,22 @@ class ImportCoordinator(
         submit(Batch(SAMPLE_FILES.map { Source.Asset(it) }, defaultModule = null))
     }
 
+    /**
+     * Imports files downloaded by Drive sync, after any imports already queued, without asking
+     * anything, and returns a report per file. Each file is moved into place or deleted.
+     */
+    suspend fun importDownloaded(downloads: List<Pair<String, File>>): List<ImportReport> {
+        if (downloads.isEmpty()) return emptyList()
+        val result = CompletableDeferred<List<ImportReport>>()
+        submit(Batch(downloads.map { (name, file) -> Source.Local(name, file) }, defaultModule = null, result = result))
+        return result.await()
+    }
+
     private fun submit(batch: Batch) {
-        pending.incrementAndGet()
-        _state.update { it.copy(running = true) }
+        if (!batch.unattended) {
+            pending.incrementAndGet()
+            _state.update { it.copy(running = true) }
+        }
         queue.trySend(batch)
     }
 
@@ -99,30 +130,41 @@ class ImportCoordinator(
     }
 
     private suspend fun process(batch: Batch) {
-        _state.update { it.copy(running = true) }
+        if (!batch.unattended) _state.update { it.copy(running = true) }
         val staged = withContext(io) { batch.sources.map(::stage) }
-        val ordered = staged.sortedBy {
-            when (it.kind) {
+        val ordered = staged.withIndex().sortedBy { (_, file) ->
+            when (file.kind) {
                 FileKind.PACK -> 0
                 FileKind.PDF -> 1
                 FileKind.UNKNOWN -> 2
             }
         }
-        val reports = ordered.map { file ->
+        val indexed = ordered.map { (index, file) ->
             val outcome = try {
                 when {
                     file.error != null -> ImportOutcome.Failed(listOf(file.error))
-                    file.kind == FileKind.PACK -> importPack(file)
-                    file.kind == FileKind.PDF -> importPdf(file, batch.defaultModule)
+                    file.kind == FileKind.PACK -> importPack(file, batch.unattended)
+                    file.kind == FileKind.PDF -> importPdf(file, batch.defaultModule, batch.unattended)
                     else -> ImportOutcome.Failed(listOf("This is neither a question pack (.studypack.json) nor a PDF."))
                 }
             } catch (e: IOException) {
                 ImportOutcome.Failed(listOf("The file could not be imported: ${e.message ?: e.javaClass.simpleName}"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                // A damaged file must never stop the queue (sync waits on it) or crash the app.
+                ImportOutcome.Failed(listOf("The file could not be imported: ${e.message ?: e.javaClass.simpleName}"))
             } finally {
                 file.file?.let { withContext(io) { it.delete() } }
             }
-            ImportReport(file.fileName, outcome)
+            index to ImportReport(file.fileName, outcome)
         }
+        if (batch.result != null) {
+            // Sync matches reports to its downloads by position.
+            batch.result.complete(indexed.sortedBy { it.first }.map { it.second })
+            return
+        }
+        val reports = indexed.map { it.second }
         val stillRunning = pending.decrementAndGet() > 0
         _state.update { it.copy(running = stillRunning, reports = it.reports + reports) }
     }
@@ -132,11 +174,28 @@ class ImportCoordinator(
         val name = when (source) {
             is Source.Document -> displayName(source.uri)
             is Source.Asset -> source.path.substringAfterLast('/')
+            is Source.Local -> source.name
+        }
+        if (source is Source.Local) {
+            // Already in app storage: identify it in place.
+            return try {
+                if (source.file.length() > MAX_FILE_BYTES) {
+                    source.file.delete()
+                    Staged(name, null, FileKind.UNKNOWN, "The file is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.")
+                } else {
+                    val head = source.file.inputStream().use { readHead(it) }
+                    Staged(name, source.file, FileSniffer.kind(head, name, null))
+                }
+            } catch (e: IOException) {
+                source.file.delete()
+                Staged(name, null, FileKind.UNKNOWN, "The file could not be read: ${e.message ?: e.javaClass.simpleName}")
+            }
         }
         return try {
             val input: InputStream = when (source) {
                 is Source.Document -> resolver.openInputStream(source.uri) ?: throw IOException("The file could not be opened.")
                 is Source.Asset -> assets.open(source.path)
+                is Source.Local -> error("handled above")
             }
             val temp = files.newTempFile()
             val size = input.use { stream -> temp.outputStream().use { copyLimited(stream, it) } }
@@ -187,7 +246,7 @@ class ImportCoordinator(
         return queried?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
     }
 
-    private suspend fun importPack(staged: Staged): ImportOutcome {
+    private suspend fun importPack(staged: Staged, unattended: Boolean): ImportOutcome {
         val file = staged.file ?: return ImportOutcome.Failed(listOf("The file could not be read."))
         if (file.length() > PackParser.MAX_BYTES) {
             return ImportOutcome.Failed(listOf("Packs can be at most ${PackParser.MAX_BYTES / 1024 / 1024} MB. Split it into smaller packs."))
@@ -202,6 +261,8 @@ class ImportCoordinator(
             val newVersion = PackVersion.parse(info.version)
             val oldVersion = PackVersion.parse(existing.version)
             if (newVersion != null && oldVersion != null && newVersion <= oldVersion) {
+                // Sync never replaces an equal or newer version: re-importing the same file changes nothing.
+                if (unattended) return ImportOutcome.KeptExisting(existing.version)
                 val decision = ImportDecision.ReplacePack(staged.fileName, existing.title, existing.version, info.version, isOlder = newVersion < oldVersion)
                 if (!ask(decision, decision.answer)) return ImportOutcome.KeptExisting(existing.version)
             }
@@ -226,10 +287,11 @@ class ImportCoordinator(
             replacedVersion = existing?.version,
             warnings = warnings,
             infos = infos,
+            packId = info.id,
         )
     }
 
-    private suspend fun importPdf(staged: Staged, defaultModule: String?): ImportOutcome {
+    private suspend fun importPdf(staged: Staged, defaultModule: String?, unattended: Boolean): ImportOutcome {
         val file = staged.file ?: return ImportOutcome.Failed(listOf("The file could not be read."))
         val info = try {
             withContext(io) { pdfs.inspect(file) }
@@ -241,6 +303,7 @@ class ImportCoordinator(
         var moduleCode = NoteLinking.moduleFor(staged.fileName, packs, modules.map { it.code }) ?: defaultModule
         var moduleName: String? = null
         if (moduleCode == null) {
+            if (unattended) return ImportOutcome.WaitingForModule
             val decision = ImportDecision.ChooseModule(staged.fileName, modules.map { ModuleChoice(it.code, it.name) })
             val choice = ask(decision, decision.answer) ?: return ImportOutcome.Cancelled
             moduleCode = choice.code.trim().uppercase()
@@ -254,7 +317,7 @@ class ImportCoordinator(
         val title = NoteTitles.displayTitle(staged.fileName, info.title, moduleCode)
         repository.saveNote(moduleCode, moduleName, staged.fileName, title, path, info.pageCount, replacing = existing)
         if (existing != null) withContext(io) { files.delete(existing.internalPath) }
-        return ImportOutcome.NotesImported(title, moduleCode, info.pageCount, replaced = existing != null)
+        return ImportOutcome.NotesImported(title, moduleCode, info.pageCount, replaced = existing != null, internalPath = path)
     }
 
     private suspend fun <T> ask(decision: ImportDecision, answer: CompletableDeferred<T>): T {

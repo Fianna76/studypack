@@ -72,6 +72,8 @@ class StudyRepository(
     database: StudyPackDatabase,
     private val noteFiles: NoteFileStore,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Called after a quiz result is saved (Drive sync uploads the new progress). */
+    private val onSessionSaved: () -> Unit = {},
 ) {
     private val library = database.libraryDao()
     private val stats = database.statsDao()
@@ -181,7 +183,7 @@ class StudyRepository(
             perTopicJson = Json.encodeToString(topicScores, score.perTopic.map { TopicScoreRecord(it.topicId, it.correct, it.answered) }),
             seed = seed,
         ),
-    )
+    ).also { onSessionSaved() }
 
     /** Deletes a pack with its questions, answer history and the scores that were only about it. */
     suspend fun deletePack(packId: String) = library.deletePack(packId)

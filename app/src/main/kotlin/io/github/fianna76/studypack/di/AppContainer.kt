@@ -1,14 +1,21 @@
 package io.github.fianna76.studypack.di
 
 import android.content.Context
+import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import io.github.fianna76.studypack.BuildConfig
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.data.db.StudyPackDatabase
 import io.github.fianna76.studypack.data.files.NoteFileStore
 import io.github.fianna76.studypack.data.pdf.PdfDocuments
 import io.github.fianna76.studypack.data.settings.ReadingPreferences
 import io.github.fianna76.studypack.importing.ImportCoordinator
+import io.github.fianna76.studypack.sync.ProgressExporter
+import io.github.fianna76.studypack.sync.SyncEngine
+import io.github.fianna76.studypack.sync.SyncScheduler
+import io.github.fianna76.studypack.sync.SyncSettings
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,7 +37,8 @@ class AppContainer(context: Context) {
 
     val pdfDocuments by lazy { PdfDocuments(appContext) }
 
-    val repository by lazy { StudyRepository(database, files) }
+    // A finished quiz changes progress, so it asks for a sync (which does nothing while sync is off).
+    val repository by lazy { StudyRepository(database, files, onSessionSaved = { syncScheduler.requestSync() }) }
 
     /** The container is the single owner of the DataStore, as DataStore requires one instance per file. */
     val readingPreferences by lazy {
@@ -40,4 +48,28 @@ class AppContainer(context: Context) {
     val importCoordinator by lazy {
         ImportCoordinator(appContext.contentResolver, appContext.assets, repository, files, pdfDocuments, applicationScope)
     }
+
+    /** Drive sync settings, in their own DataStore file (not backed up to the cloud: it holds the token). */
+    val syncSettings by lazy {
+        SyncSettings(
+            PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("sync") },
+            defaultDeviceName = SyncSettings.slug(Build.MODEL ?: "").ifEmpty { "phone" },
+        )
+    }
+
+    val syncEngine by lazy {
+        SyncEngine(
+            settings = syncSettings,
+            dao = database.syncDao(),
+            repository = repository,
+            importer = importCoordinator,
+            exporter = ProgressExporter(database.syncDao(), BuildConfig.VERSION_NAME),
+            downloadDir = File(appContext.cacheDir, "sync"),
+        )
+    }
+
+    val syncScheduler by lazy { SyncScheduler(appContext, syncSettings, applicationScope) }
+
+    /** Files from the sync folder that did not import, for the settings screen. */
+    fun observeSyncProblems() = database.syncDao().observeProblems()
 }

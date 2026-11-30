@@ -7,7 +7,9 @@ A small, offline Android app for revising modules. It imports two kinds of file:
 2. **Notes PDFs**: consolidated overview notes for a module or topic.
 
 It runs quizzes from the packs, opens the PDFs, and can speed-read the notes word by word
-(RSVP). Nothing goes to a server: no accounts, no sync, no internet permission at all.
+(RSVP). It works offline. The one optional exception is **Drive sync**, which keeps it in step
+with a Google Drive folder through a relay you set up yourself. It is off until you fill it in,
+and there are no accounts.
 
 <p>
   <img src="docs/screenshots/library.png" width="200" alt="Library of modules with pack, notes and question counts and the last score">
@@ -75,6 +77,9 @@ The full plan this app follows is in [`docs/SCOPE.md`](docs/SCOPE.md).
 - **LaTeX formulas** in questions, answers, explanations, model answers and say-it lines:
   `$…$` inline, `$$…$$` on a line of their own (see *Formulas* below). They are drawn natively
   and offline, follow the theme's text colour, and are read aloud as plain text by screen readers.
+- **Drive sync** (optional): packs and notes PDFs dropped into a Google Drive folder's `packs/`
+  appear in the app by themselves, and the app saves its progress to that folder. See
+  *Drive sync* below.
 - **Sample pack**: an empty library offers **Load sample pack** (a short circuit-basics pack
   with its notes) so the app can be tried straight away.
 - Light and dark themes following the system, Material You colours on Android 12+, fixed
@@ -154,9 +159,39 @@ checks measure the formula as shown, not its source.
 `pack.notes`, or when the file name starts with a module code
 (`<MODULECODE>-<topic>-overview.pdf`). Otherwise the app asks which module they are for.
 
+## Drive sync
+
+StudyPack can keep itself in step with one Google Drive folder, with no taps. It never talks to
+Google directly. It talks to a small Apps Script web app (the *relay*) running under the
+folder owner's Google account, so the app needs no Google sign-in.
+
+**Set up:** ⋮ → **Drive sync** in the library. Paste the relay URL (it ends in `/exec`) and your
+token, check the device name, switch on **Sync automatically** and tap **Save**. **Test
+connection** should then say *Connected to StudyPack Sync*. The URL and token stay on the
+phone. They are left out of Android's cloud backup.
+
+**What happens:**
+
+- **Packs appear by themselves.** Put a `.studypack.json` and its overview PDF in the folder's
+  `packs/`. They are imported at the next sync, through the same checks as **Import**. A newer
+  `pack.version` updates the pack and keeps history for unchanged question IDs. The same or an
+  older version changes nothing. A file that fails the checks is listed under *Files not
+  imported* and doesn't hold up the others. A PDF that no pack lists (and whose name doesn't
+  start with a module code) waits until a pack that lists it arrives.
+- **Progress is saved** to `devices/<device name>/progress.json`, but only when it changed. The
+  file holds the answer history per pack and question ID, quiz scores and reading positions.
+- **Removing a file from Drive never removes it from the app.** Deleting stays a manual action.
+  A pack you delete in the app comes back only if its file in Drive changes.
+- **When:** every hour (only on Wi-Fi unless you switch that off), when the app opens (at most
+  every 5 minutes), when a quiz finishes, and on **Sync now**. Network problems are retried
+  with backoff. A rejected token stops and says so on the Drive sync screen.
+
+The relay's API, and why it is a relay rather than the Drive API, are in
+[`docs/DRIVE_SYNC.md`](docs/DRIVE_SYNC.md).
+
 ## Install the APK
 
-1. Copy `StudyPack-1.4.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.5.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -171,7 +206,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.4.0-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.5.0-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```
@@ -210,10 +245,11 @@ docs/         The scope plan and screenshots
 | Language | Kotlin 2.4, coroutines and Flow, kotlinx.serialization |
 | UI | Jetpack Compose, Material 3, Navigation 3 |
 | Data | Room (exported schemas), DataStore, app-private file storage |
+| Sync | WorkManager, OkHttp (Drive sync through an Apps Script relay) |
 | Maths | JLatexMath for Android (native LaTeX rendering, offline) |
 | Build | Gradle 9.8, AGP 9.4, version catalog, R8 |
 | SDK | min 26 (Android 8.0), target/compile 37 |
-| Tests | JUnit 4, coroutines-test, Robolectric, Compose UI test |
+| Tests | JUnit 4, coroutines-test, Robolectric, Compose UI test, WorkManager testing, MockWebServer |
 
 The quiz engine and validator are tested against the real 183-question EE5105 ECG pack,
 including 1,000-seed property loops (every topic covered, one instance per variant group,
@@ -228,4 +264,5 @@ request and push to `main`, and uploads the APK as a build artifact.
 
 This repository began as SpeedRead, an RSVP reader for EPUBs, PDFs and news. StudyPack keeps
 its RSVP engine (`core/rsvp`) as a secondary tool and drops the rest (news, sports, EPUB,
-widgets, notifications), so the app needs no permissions and works fully offline.
+widgets, notifications), so the app works offline. Its only permission is internet access, used
+by the optional Drive sync (from 1.5.0).
