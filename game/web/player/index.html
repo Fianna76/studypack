@@ -138,26 +138,35 @@ async function join(name) {
 function connect() {
   if (events) events.close();
   events = new EventSource(BASE + '/api/events?id=' + encodeURIComponent(me.id));
+  let reconnecting = false;
   events.onmessage = (e) => {
-    document.getElementById('lost').hidden = true;
-    try { onState(JSON.parse(e.data)); } catch {}
+    try {
+      onState(JSON.parse(e.data), reconnecting);
+      reconnecting = false;
+      document.getElementById('lost').hidden = true;
+    } catch {}
   };
-  events.onerror = () => { document.getElementById('lost').hidden = false; };
+  events.onerror = () => {
+    reconnecting = true;
+    document.getElementById('lost').hidden = false;
+  };
 }
 
-function onState(s) {
+function onState(s, reconnected) {
   const changedQuestion = !state || state.q !== s.q || state.phase !== s.phase;
   state = s;
   if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
   nextDeadline = s.nextInMs > 0 ? Date.now() + s.nextInMs : 0;
   if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
-  if (pending && (changedQuestion || myPlayer()?.answered)) {
+  const player = myPlayer();
+  const clearSelection = changedQuestion || (reconnected && !player?.answered);
+  if (pending && (clearSelection || player?.answered)) {
     clearTimeout(pending.timer);
     pending.controller?.abort();
-    if (changedQuestion) pending = null;
+    if (clearSelection) pending = null;
   }
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
-  if (me && !s.players.some((p) => p.id === me.id)) {
+  if (me && !player) {
     if (!joinTried) { joinTried = true; join(me.name).catch(() => {}); }
   } else joinTried = false;
   render();

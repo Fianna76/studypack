@@ -113,8 +113,20 @@ try {
     await lastFailure;
     await cara.locator('.opt0.mine.pending').waitFor();
     ok(host.engine.answeredCount() === 0 && (await cara.getByText(/Locked in!/).count()) === 0, 'three failed sends leave the answer partially highlighted and unconfirmed');
+    await aoife.locator('.opt0').click();
+    await aoife.getByText(/Locked in!/).waitFor();
+    host.disconnectPlayers();
+    await Promise.all([cara.locator('#lost').waitFor(), aoife.locator('#lost').waitFor()]);
+    await cara.unroute('**/api/answer');
+    await Promise.all([cara.locator('#lost').waitFor({ state: 'hidden' }), aoife.locator('#lost').waitFor({ state: 'hidden' })]);
+    ok((await aoife.locator('.opt0.mine:disabled').count()) === 1, 'a recorded answer stays locked when the player reconnects');
+    await cara.locator('.opt1:enabled').waitFor({ timeout: 2000 });
+    await cara.locator('.opt1').click();
+    await cara.getByText(/Locked in!/).waitFor();
+    ok(host.engine.answeredCount() === 2, 'after reconnecting, an unrecorded answer can be replaced');
     await ben.getByRole('button', { name: 'Reveal now' }).click();
-    await cara.locator('.banner.none').waitFor();
+    await ben.locator('.banner.none').waitFor();
+    await cara.getByText('You chose B', { exact: true }).waitFor();
     ok(true, "the host revealed early; no answer shows Time's up");
 
     // Nobody presses Next: the reveal moves on by itself after 30 s.
