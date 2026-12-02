@@ -1,0 +1,25 @@
+[package]
+name = "studypack-desktop"
+version = "1.0.0"
+description = "StudyPack for Windows, macOS and Linux"
+edition = "2021"
+rust-version = "1.92"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+# The Drive sync relay is called from Rust: no CORS, and Google's 302 is followed as a GET. Rustls with bundled roots.
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+gethostname = "1"
+
+# Small binaries: the point of a Tauri app.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

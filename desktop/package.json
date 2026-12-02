@@ -1,0 +1,25 @@
+{
+  "name": "studypack-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StudyPack for Windows, macOS and Linux: the Android app's quizzes, notes viewer and speed reader in a small Tauri app.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "test": "node tests/run.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.8",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "katex": "^0.16.22",
+    "pdfjs-dist": "^4.10.38",
+    "preact": "^11.2.0"
+  }
+}

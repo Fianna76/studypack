@@ -22,6 +22,10 @@ and there are no accounts.
 
 The full plan this app follows is in [`docs/SCOPE.md`](docs/SCOPE.md).
 
+**Desktop version:** [`desktop/`](desktop/) has StudyPack for Windows, macOS and Linux. It offers the same quizzes,
+notes viewer, speed reader and Drive sync, in a small [Tauri](https://tauri.app) app of a few MB that uses the system's
+own webview.
+
 ## Features
 
 - **Import** packs and PDFs from the phone, Downloads, Google Drive or OneDrive: the
@@ -237,7 +241,8 @@ app/          Android app: Compose UI, ViewModels, Room/DataStore data layer, im
 core/quiz/    Pure Kotlin: the .studypack.json format, its validator, session building
               (stratified picks, variant groups, weak spots, option shuffling) and scoring
 core/rsvp/    Pure Kotlin: tokenizer, optimal recognition point, pacing, playback engine
-docs/         The scope plan and screenshots
+desktop/      StudyPack for Windows, macOS and Linux (Tauri + Preact); see desktop/README.md
+docs/         The scope plan, Drive sync and screenshots
 ```
 
 | | |

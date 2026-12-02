@@ -1,0 +1,199 @@
+#!/usr/bin/env node
+// End-to-end check of the built app (dist/) in Chromium: the same web code Tauri wraps. Run `npm run build` first.
+//   node tests/e2e.mjs [screenshot folder]
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dist = join(root, 'dist');
+const shots = process.argv[2] ?? join(root, 'test-results');
+mkdirSync(shots, { recursive: true });
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+    ({ chromium } = require('playwright'));
+} catch {
+    ({ chromium } = await import('playwright'));
+}
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.pdf': 'application/pdf', '.png': 'image/png' };
+const server = createServer((req, res) => {
+    let f = normalize(join(dist, decodeURIComponent(new URL(req.url, 'http://x').pathname)));
+    if (!f.startsWith(dist)) return void res.writeHead(403).end();
+    if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+    if (!existsSync(f)) return void res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': MIME[extname(f)] ?? 'application/octet-stream' });
+    createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const results = [];
+const ok = (cond, msg) => {
+    results.push(!!cond);
+    console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`);
+};
+const browser = await chromium.launch();
+const errors = [];
+async function newPage(scheme = 'light') {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(20000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.goto(base);
+    return page;
+}
+const shot = (page, name) => page.screenshot({ path: join(shots, `${name}.png`) });
+
+try {
+    const page = await newPage();
+    await page.getByText('No modules yet').waitFor();
+    await shot(page, '01-empty');
+    await page.getByRole('button', { name: 'Load sample pack' }).click();
+    await page.getByRole('dialog').getByText(/Imported .* in DEMO101/).waitFor();
+    const report = await page.getByRole('dialog').innerText();
+    ok(/Notes added to DEMO101/.test(report), 'sample pack and notes import together');
+    await shot(page, '02-import-report');
+    await page.getByRole('button', { name: 'OK' }).click();
+    await page.locator('.module-card', { hasText: 'DEMO101' }).click();
+    await page.getByText('Question packs').waitFor();
+    await shot(page, '03-module');
+
+    // Quiz in tutor mode with the keyboard.
+    await page.keyboard.press('q');
+    await page.getByText('New quiz').waitFor();
+    await shot(page, '04-setup');
+    await page.keyboard.press('Enter');
+    await page.getByText(/^Question 1 \/ 12$/).waitFor();
+    await page.keyboard.press('1');
+    await page.locator('.feedback').waitFor();
+    ok(await page.locator('.option.right').count() === 1, 'tutor mode reveals the right answer');
+    await shot(page, '05-tutor-feedback');
+    await page.keyboard.press('Enter');
+    await page.getByText(/^Question 2 \/ 12$/).waitFor();
+    await page.keyboard.press('?');
+    const skippedText = await page.locator('.feedback').innerText();
+    ok(skippedText.includes('Skipped and marked for revision'), "Don't know reveals the answer, marked for revision");
+    await shot(page, '06-dont-know');
+    await page.keyboard.press('Enter');
+    let mathSeen = false;
+    for (let i = 3; i <= 12; i++) {
+        await page.getByText(new RegExp(`^Question ${i} / 12$`)).waitFor();
+        if (await page.locator('math').count()) {
+            if (!mathSeen) await shot(page, '07-latex');
+            mathSeen = true;
+        }
+        await page.keyboard.press(String(1 + (i % 4)));
+        await page.keyboard.press('Enter');
+    }
+    ok(mathSeen, 'LaTeX drawn as MathML');
+    await page.getByText('Results').first().waitFor();
+    const res = await page.locator('.results').innerText();
+    ok(/1 skipped/.test(res), 'results count the skip separately');
+    ok(res.includes('Retry skipped (1)'), 'Retry skipped offered');
+    await shot(page, '08-results');
+    await page.getByRole('button', { name: 'Retry skipped (1)' }).click();
+    await page.getByText(/^Question 1 \/ 1$/).waitFor();
+    ok(true, 'retry asks the skipped question again');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'End quiz' }).click();
+    // Back on setup: the marked question gives a "Marked for revision" length.
+    await page.getByText('New quiz').waitFor();
+    ok(await page.getByText('Marked for revision').count() === 1, 'setup offers Marked for revision');
+    await page.keyboard.press('Escape');
+    await page.getByText('Question packs').waitFor();
+    ok(await page.getByText(/1 marked for revision/).count() === 1, 'the pack shows its marked question');
+
+    // Notes viewer.
+    await page.getByRole('button', { name: 'Open' }).click();
+    await page.locator('.pdf-page canvas').first().waitFor();
+    await page.waitForTimeout(800);
+    await shot(page, '09-notes');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(600);
+    ok((await page.locator('.topbar').innerText()).includes('2 / '), 'page indicator follows the page');
+
+    // Speed reader from the viewer.
+    await page.keyboard.press('s');
+    await page.locator('.rsvp-word').waitFor();
+    const section = await page.locator('.section-name').innerText();
+    ok(section.startsWith('1. Ohm'), `speed reading starts at section 1, skipping the title page and contents (${section.split('\n')[0]})`);
+    await shot(page, '10-reader');
+    const first = await page.locator('.rsvp-word').innerText();
+    await page.keyboard.press(' ');
+    await page.waitForTimeout(1500);
+    await page.keyboard.press(' ');
+    ok((await page.locator('.rsvp-word').innerText()) !== first, 'playing moves through the words');
+    await page.keyboard.press('l');
+    await page.locator('.sections').waitFor();
+    await shot(page, '11-sections');
+    ok(await page.locator('.section-item.skipped').count() >= 2, 'front and back matter shown as skipped');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('t');
+    await page.locator('.text-view .word').nth(30).click();
+    ok(await page.locator('.rsvp-word').count() === 1, 'clicking a word in the text returns to speed reading');
+    await page.keyboard.press('ArrowUp');
+    ok((await page.locator('.wpm-value').innerText()) === '325 wpm', 'up arrow is 25 wpm faster');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    // Import through the file picker: a valid pack with formulas and a broken one.
+    await page.getByText('No modules yet').or(page.locator('.module-card').first()).waitFor();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import' }).first().click();
+    await (await chooser).setFiles([{ name: 'TEST101-sample.studypack.json', mimeType: 'application/json', buffer: readFileSync(join(root, 'tests/fixtures/TEST101-sample.studypack.json')) }, { name: 'broken.studypack.json', mimeType: 'application/json', buffer: Buffer.from('{"format":') }]);
+    await page.getByRole('dialog').getByText('broken.studypack.json').waitFor();
+    const r2 = await page.getByRole('dialog').innerText();
+    ok(/Imported .* in TEST101/.test(r2) && /broken\.studypack\.json/.test(r2), 'a broken pack is refused without blocking the other');
+    await shot(page, '12-import-errors');
+    await page.getByRole('button', { name: 'OK' }).click();
+    ok(await page.locator('.module-card').count() === 2, 'two modules in the library');
+
+    // Delete a pack.
+    await page.locator('.module-card', { hasText: 'TEST101' }).click();
+    await page.getByRole('button', { name: /^Delete .*sample/i }).first().click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.locator('.module-card').first().waitFor();
+    ok(await page.locator('.module-card', { hasText: 'TEST101' }).count() === 0, 'deleting the only pack removes the module');
+
+    // Drive sync screen.
+    await page.getByRole('button', { name: 'Drive sync' }).click();
+    await page.getByText('Relay URL', { exact: true }).waitFor();
+    await page.getByLabel('Relay URL').fill('http://not-https/exec');
+    ok(await page.getByText('The relay URL starts with https://').count() === 1, 'a non-https URL is flagged');
+    await shot(page, '13-sync');
+
+    // Persistence across a reload.
+    await page.reload();
+    await page.locator('.module-card', { hasText: 'DEMO101' }).waitFor();
+    ok(true, 'the library survives a reload');
+
+    // A fresh profile in dark mode.
+    const dark = await newPage('dark');
+    await dark.getByRole('button', { name: 'Load sample pack' }).click();
+    await dark.getByRole('button', { name: 'OK' }).click();
+    await dark.locator('.module-card').first().waitFor();
+    await shot(dark, '14-dark-library');
+    await dark.locator('.module-card').first().click();
+    await dark.getByText('Question packs').waitFor();
+    await dark.keyboard.press('q');
+    await dark.getByText('New quiz').waitFor();
+    await dark.keyboard.press('Enter');
+    await dark.getByText(/^Question 1 /).waitFor();
+    await dark.keyboard.press('2');
+    await dark.locator('.feedback').waitFor();
+    await shot(dark, '15-dark-quiz');
+    ok(true, 'dark theme quiz');
+} catch (e) {
+    ok(false, `ERROR ${e.message}`);
+}
+ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+await browser.close();
+server.close();
+const failed = results.filter((r) => !r).length;
+console.log(`${results.length - failed}/${results.length} e2e checks passed`);
+process.exitCode = failed ? 1 : 0;

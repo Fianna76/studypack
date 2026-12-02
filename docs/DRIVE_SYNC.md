@@ -7,6 +7,10 @@ StudyPack keeps itself in step with one Google Drive folder (`StudyPack Sync`), 
 - **Push (app → Drive):** progress goes to `devices/<device name>/progress.json` whenever it
   changes.
 
+The desktop app (`desktop/`) syncs with the same folder in the same way: same relay, same rules, same progress
+file, under its own device name. It calls the relay from Rust, so CORS doesn't apply. Its code is in
+`desktop/src/data/sync.ts`.
+
 The app never calls the Drive API. It calls an **Apps Script web app**, the relay, which runs
 under the folder owner's account and reads and writes the folder for it. The relay code is kept
 with the folder owner, not in this repository, and so are its URL and tokens. Users type the

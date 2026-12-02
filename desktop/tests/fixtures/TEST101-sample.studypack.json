@@ -1,0 +1,27 @@
+{
+  "format": "studypack-mcq",
+  "schemaVersion": 1,
+  "pack": {
+    "id": "test101-sample",
+    "title": "Sample pack for tests",
+    "moduleCode": "TEST101",
+    "moduleName": "Testing module",
+    "version": "1.0.0",
+    "created": "2026-11-26",
+    "notes": ["TEST101-sample-overview.pdf"]
+  },
+  "topics": [
+    { "id": "filters", "name": "Filters" },
+    { "id": "leakage", "name": "Data leakage" },
+    { "id": "bearers", "name": "Bearers" }
+  ],
+  "questions": [
+    { "id": "filters-001", "topic": "filters", "type": "single", "prompt": "What delay does a symmetric FIR filter of length $N$ give every frequency?", "correct": "$(N-1)/2$ samples", "distractors": ["$N$ samples at every frequency", "None, an FIR filter has zero delay", "It depends on the input amplitude"], "explanation": "A symmetric FIR filter has linear phase, so its group delay is $(N-1)/2$ samples at every frequency and a pulse keeps its shape.", "sayIt": "Symmetric FIR: linear phase, constant group delay.", "tags": ["demo-asked"] },
+    { "id": "filters-002", "topic": "filters", "type": "single", "prompt": "Why can an IIR filter with flat magnitude still smear a pulse?", "correct": "Its group delay varies with frequency, largest near its poles", "distractors": ["Its magnitude is never exactly flat anywhere", "It only works on sinusoids, never on pulses", "It drops every second sample of the input"], "explanation": "Non-linear phase means different frequencies are delayed by different amounts, so the pulse's components arrive at different times." },
+    { "id": "filters-003", "topic": "filters", "type": "single", "prompt": "Cutoff of an RC low-pass with $R = 1.6\\,\\mathrm{k}\\Omega$ and $C = 100\\,\\mathrm{nF}$?", "correct": "About 1 kHz", "distractors": ["About 160 Hz", "About 10 kHz", "About 6.3 kHz"], "explanation": "$$f_c = \\frac{1}{2\\pi RC} \\approx 995\\,\\mathrm{Hz}$$", "variantGroup": "calc-rc" },
+    { "id": "filters-004", "topic": "filters", "type": "single", "prompt": "Cutoff of an RC low-pass with $R = 16\\,\\mathrm{k}\\Omega$ and $C = 10\\,\\mathrm{nF}$?", "correct": "About 1 kHz", "distractors": ["About 100 Hz", "About 16 kHz", "About 3 kHz"], "explanation": "$$f_c = \\frac{1}{2\\pi RC} \\approx 995\\,\\mathrm{Hz}$$", "variantGroup": "calc-rc" },
+    { "id": "leakage-001", "topic": "leakage", "type": "single", "prompt": "Hourly turbine rows are shuffled, then split 80/20 into train and test. Why can a 99% test score mislead?", "correct": "Adjacent hours of one turbine end up in both sets", "distractors": ["A 20% test set is too small to score", "Hourly readings are too sparse to learn from", "Shuffling always lowers the training accuracy"], "explanation": "Neighbouring hours of one turbine are near-identical, and the shuffle put them in both sets, so the test rows leak into training." },
+    { "id": "leakage-002", "topic": "leakage", "type": "single", "prompt": "Best fix for time-correlated rows leaking between train and test?", "correct": "Split by turbine or by time, then re-score", "distractors": ["Add layers until accuracy reaches 100%", "Report the 99% since test rows were held out", "Shuffle the rows twice before splitting"], "explanation": "A grouped or temporal split keeps near-duplicates on one side, giving an honest test score." },
+    { "id": "bearers-001", "topic": "bearers", "type": "single", "prompt": "During a VoLTE call, how many EPS bearers does the phone hold?", "correct": "Three: two default and one dedicated", "distractors": ["One default bearer for everything", "Two dedicated bearers and no default", "Four, one per codec in use"], "explanation": "Two default bearers (internet and IMS) plus a dedicated bearer for the voice." }
+  ]
+}
