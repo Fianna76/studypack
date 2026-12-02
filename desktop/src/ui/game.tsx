@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { GameQuestion } from '../game/engine.ts';
+import { DEFAULT_DURATION_MS, type GameQuestion } from '../game/engine.ts';
 import { DURATIONS, HostSession, tauriTransport, type GameTransport } from '../game/host.ts';
 import { qrPath } from '../game/qr.ts';
 import { Confirm, Icon, MathText, TopBar, useKeys, useServices } from './common.tsx';
@@ -20,7 +20,7 @@ async function playerAssets() {
  */
 export function GameHost({ setup, transport = tauriTransport() }: { setup: GameSetup; transport?: GameTransport | null }) {
     const s = useServices();
-    const session = useMemo(() => (transport ? new HostSession(transport, setup.title, setup.questions, 20_000) : null), []);
+    const session = useMemo(() => (transport ? new HostSession(transport, setup.title, setup.questions, DEFAULT_DURATION_MS) : null), []);
     const [, setTick] = useState(0);
     const [ending, setEnding] = useState(false);
     useEffect(() => {
@@ -98,7 +98,8 @@ function Lobby({ session }: { session: HostSession }) {
     const e = session.engine;
     const url = session.joinUrl;
     const qr = useMemo(() => (url ? qrPath(url) : null), [url]);
-    const players = e.publicState(Date.now()).players;
+    const st = e.publicState(Date.now());
+    const players = st.players;
     return (
         <div class="lobby">
             <section class="join-card">
@@ -123,8 +124,14 @@ function Lobby({ session }: { session: HostSession }) {
                 <div class="player-chips">
                     {players.length === 0 ? <p class="dim">Waiting for players…</p> : null}
                     {players.map((p) => (
-                        <span class="player-chip" key={p.id}>
+                        <span class={`player-chip ${p.id === st.hostId ? 'is-host' : ''}`} key={p.id} title={p.id === st.hostId ? `${p.name} is the host` : undefined}>
+                            {p.id === st.hostId ? <span aria-label="host">👑 </span> : null}
                             {p.name}
+                            {p.id !== st.hostId ? (
+                                <button class="chip-x" title={`Make ${p.name} the host`} aria-label={`Make ${p.name} the host`} onClick={() => session.makeHost(p.id)}>
+                                    👑
+                                </button>
+                            ) : null}
                             <button class="chip-x" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`} onClick={() => session.remove(p.id)}>
                                 <Icon name="close" size={14} />
                             </button>
@@ -140,7 +147,13 @@ function Lobby({ session }: { session: HostSession }) {
                     ))}
                 </div>
                 <p class="dim small">
-                    {e.questions.length} questions. A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row.
+                    {e.questions.length} questions. A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row. After each
+                    answer and leaderboard the game moves on by itself after 30 s.
+                </p>
+                <p class="dim small">
+                    {st.hostId
+                        ? `👑 ${players.find((p) => p.id === st.hostId)?.name} is the host: they can start and run the game from their phone (and hand it to someone else).`
+                        : 'The first player to join becomes the host and can run the game from their phone.'}
                 </p>
                 <button class="filled-btn big" disabled={players.length === 0} onClick={() => session.start()} title="Start (Enter)">
                     Start game
@@ -239,7 +252,7 @@ function RevealView({ session }: { session: HostSession }) {
                 ) : null}
             </div>
             <div class="row game-foot">
-                <span class="grow" />
+                <span class="grow dim">{st.nextInMs > 0 ? `${last ? 'Final results' : 'Leaderboard'} in ${Math.ceil(st.nextInMs / 1000)} s` : ''}</span>
                 <button class="filled-btn big" onClick={() => session.next()} title="Next (Enter)">
                     {last ? 'Final results' : 'Leaderboard'}
                 </button>
@@ -264,7 +277,7 @@ function Leaderboard({ session }: { session: HostSession }) {
             </ol>
             <div class="row game-foot">
                 <span class="grow dim">
-                    Next: question {st.q + 2} of {st.total}
+                    Question {st.q + 2} of {st.total} in {Math.ceil(st.nextInMs / 1000)} s
                 </span>
                 <button class="filled-btn big" onClick={() => session.next()} title="Next question (Enter)">
                     Next question
@@ -309,21 +322,40 @@ function Podium({ session, onDone }: { session: HostSession; onDone: () => void 
             {summary ? (
                 <>
                     <h3 class="section-title">
-                        The group's choice was right on {summary.groupRightCount} of {summary.questions.length} questions
+                        Review: the group's choice was right on {summary.groupRightCount} of {summary.questions.length} questions
                     </h3>
-                    <div class="card topic-table">
-                        {summary.questions.map((q, i) => (
-                            <div class="topic-row" key={i}>
+                    {summary.questions.map((q, i) => (
+                        <details class="card game-review" key={i}>
+                            <summary>
+                                <span class={q.groupRight ? 'right-text' : 'wrong-text'}>{q.groupRight ? '✓' : '✗'}</span>
                                 <span class="grow">
-                                    <MathText text={q.prompt} />
+                                    {i + 1}. <MathText text={q.prompt} />
                                 </span>
-                                <span class={q.groupRight ? 'right-text' : 'wrong-text'}>{q.groupRight ? 'Group right' : 'Group wrong'}</span>
-                                <span class="num">
-                                    {q.rightCount}/{q.answeredCount}
+                                <span class="dim small">
+                                    {q.rightCount}/{q.answeredCount} right
                                 </span>
+                            </summary>
+                            <span class="topic-label">{q.topic}</span>
+                            <Tiles options={q.options} correct={q.correctIndex} counts={q.counts} />
+                            <p class={`group-line ${q.groupRight ? 'right' : 'wrong'}`}>
+                                {q.groupChoice === null
+                                    ? q.answeredCount
+                                        ? 'The group was split.'
+                                        : 'Nobody answered.'
+                                    : `The group chose ${SHAPES[q.groupChoice]} ${LETTERS[q.groupChoice]}: ${q.groupRight ? 'right.' : 'not right.'}`}
+                            </p>
+                            <div class="game-why">
+                                <h4>Why</h4>
+                                <MathText block text={q.explanation} />
+                                {q.sayIt ? (
+                                    <div class="say-it">
+                                        <h4>Say it</h4>
+                                        <MathText block text={q.sayIt} />
+                                    </div>
+                                ) : null}
                             </div>
-                        ))}
-                    </div>
+                        </details>
+                    ))}
                 </>
             ) : null}
             <div class="row game-foot">

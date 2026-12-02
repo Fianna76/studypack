@@ -12,8 +12,13 @@ type the address into a browser.
 ## How a game goes
 
 1. **Lobby.** The host's screen shows a QR code and an address such as `192.168.1.23:8765`. Players open it, type a
-   name, and appear on the host's screen. The host can remove a player and pick the time per question (10, 20, 30 or
-   60 s), then **Start game**.
+   name, and appear on the host's screen.
+   - **The first player to join is the game's host (👑).** From their phone they can pick the time per question (10,
+     20, 30 or 60 s; 30 s by default), **Start game**, **Reveal now** during a question, **Next** after the reveal and
+     the leaderboard, **End game**, and **Hand over host** to another player.
+   - Everyone else sees who the host is.
+   - If the host is removed, the next player who joined takes over.
+   - The screen running the app can do all of this too, and can remove a player or make someone else the host.
 2. **Question.**
    - Everyone sees the question and four coloured answers (▲ ◆ ● ■).
    - A player's first tap counts.
@@ -24,8 +29,12 @@ type the address into a browser.
      on a tie. The group is right when its choice is the right answer.
    - The explanation and say-it line.
    - Each phone shows *Right! +870*, *Not this time* or *Time's up*, and any streak.
-4. **Leaderboard** between questions. **Final results** at the end: a podium and the full ranking, plus how often
-   the group's choice was right, per question.
+4. **Leaderboard** between questions.
+5. **Moving on.** The reveal and the leaderboard each move on by themselves after **30 s**. Everyone sees a "Next in
+   12 s" countdown, and the host can go sooner.
+6. **Final results:** a podium, the full ranking, how often the group's choice was right, and **a review of every
+   question**. Tap one to see its options with the votes, the right answer, the group's choice, the explanation and
+   the say-it line. On each player's phone the review also marks what they answered.
 
 **Scoring:** a right answer is worth 1,000 points if instant, falling to 500 at the buzzer, plus 100 for each answer
 in a row after the first (at most +500). A wrong answer or no answer scores 0 and ends the streak.
@@ -59,20 +68,22 @@ the game screen.
 | `GET /katex.js` | KaTeX, for formulas on the player page |
 | `POST /api/join` | `{"id": "<16 hex digits>" or null, "name": "…"}` → `{"id": "…"}`. The server makes an ID if none was given. |
 | `POST /api/answer` | `{"id", "q": <question index>, "choice": 0–3}` → 204. Only the first answer to the open question counts. |
+| `POST /api/control` | `{"id", "action": "start"\|"reveal"\|"next"\|"end"\|"transfer"\|"duration", "to"?: <player id>, "durationMs"?: …}` → 204. Only the host player's controls count. |
 | `GET /api/events?id=…` | Server-Sent Events. The latest state at once, then every change, as `data: <public state JSON>`. A `: ping` comment every 15 s. |
 
 Bodies are JSON sent as `text/plain` (at most 4 KB). The server passes joins and answers to the host's game logic,
-and broadcasts what it returns. Public state (`v: 1`):
+and broadcasts what it returns. Public state (`v: 2`):
 
 ```json
 {"v":1, "title":"…", "phase":"lobby|question|reveal|leaderboard|end", "q":0, "total":12,
- "durationMs":20000, "remainingMs":13450,
+ "durationMs":30000, "remainingMs":13450, "nextInMs":0, "hostId":"<player id>",
  "players":[{"id","name","score","answered"}],
  "question":{"prompt","options":["…","…","…","…"],"topic"} | null,
  "reveal":{"correct","counts":[2,5,0,1],"groupChoice":1|null,"groupRight","rightCount","answeredCount",
            "explanation","sayIt","answers":{"<id>":1},"points":{"<id>":870},"streaks":{"<id>":2}} | null,
  "leaderboard":[{"id","name","score","rank"}],
- "summary":{"groupRightCount","questions":[{"prompt","correct","rightCount","answeredCount","groupRight"}]} | null}
+ "summary":{"groupRightCount","questions":[{"prompt","topic","options","correctIndex","correct","counts","groupChoice",
+            "groupRight","rightCount","answeredCount","explanation","sayIt","answers":{"<id>":1}}]} | null}
 ```
 
 ## Code

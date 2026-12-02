@@ -54,6 +54,25 @@ button { font: inherit; border: none; border-radius: 14px; cursor: pointer; }
 .lost { position: fixed; inset: auto 12px 12px 12px; background: var(--wrong); color: #fff; padding: 12px 16px; border-radius: 12px; text-align: center; }
 .math-display { display: block; text-align: center; margin: 6px 0; overflow-x: auto; }
 [hidden] { display: none !important; }
+.hostbar { background: var(--primary); color: var(--bg); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.hostbar .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hostbar button { background: var(--bg); color: var(--primary); font-weight: 700; padding: 10px 14px; }
+.hostbar button.big { flex: 1; padding: 14px; font-size: 1.1rem; }
+.hostbar button.on { outline: 3px solid var(--bg); background: transparent; color: var(--bg); }
+.hostbar button.ghost { background: transparent; color: var(--bg); text-decoration: underline; padding: 6px 4px; }
+.pill.host { background: var(--primary); color: var(--bg); }
+.next-in { text-align: center; color: var(--dim); font-size: .92rem; }
+details.review { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+details.review summary { cursor: pointer; font-weight: 650; list-style: none; display: flex; gap: 10px; align-items: flex-start; }
+details.review summary::-webkit-details-marker { display: none; }
+details.review summary .mark { flex: none; width: 1.6em; text-align: center; }
+details.review[open] summary { margin-bottom: 10px; }
+.ropt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); margin: 6px 0; }
+.ropt .shape { width: 1.4em; text-align: center; flex: none; }
+.ropt .votes { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-weight: 700; padding-left: 8px; }
+.ropt.right { border-color: var(--right); background: color-mix(in srgb, var(--right) 14%, transparent); }
+.ropt.mine-wrong { border-color: var(--wrong); background: color-mix(in srgb, var(--wrong) 12%, transparent); }
+.tag { font-size: .78rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--line); }
 </style>
 </head>
 <body>
@@ -69,6 +88,7 @@ let me = load();
 let state = null;
 let events = null;
 let deadline = 0;
+let nextDeadline = 0;
 let pending = null; // { q, choice } sent but not yet in the state
 let joinTried = false;
 
@@ -122,6 +142,8 @@ function onState(s) {
   const changedQuestion = !state || state.q !== s.q || state.phase !== s.phase;
   state = s;
   if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
+  nextDeadline = s.nextInMs > 0 ? Date.now() + s.nextInMs : 0;
+  if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
   if (changedQuestion) pending = null;
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
   if (me && !s.players.some((p) => p.id === me.id)) {
@@ -156,18 +178,83 @@ function renderJoin(error) {
   document.getElementById('name').focus();
 }
 
+function isHost() { return !!state && !!me && state.hostId === me.id; }
+function hostName() { return state?.players.find((x) => x.id === state.hostId)?.name || 'the host'; }
+let handingOver = false;
+
+async function control(action, extra) {
+  try { await post('/api/control', Object.assign({ id: me.id, action }, extra || {})); } catch {}
+}
+
+/** The host's controls for the current phase, and "hand over" to another player. */
+function hostBar() {
+  if (!isHost()) return '';
+  const s = state;
+  const others = s.players.filter((x) => x.id !== me.id);
+  if (handingOver) {
+    return `<div class="hostbar"><strong>Hand the host role to:</strong>
+      <div class="row">${others.map((x) => `<button data-to="${esc(x.id)}">${esc(x.name)}</button>`).join('') || '<span>Nobody else has joined yet.</span>'}</div>
+      <button class="ghost" data-act="cancel-hand">Cancel</button></div>`;
+  }
+  let main = '';
+  if (s.phase === 'lobby') {
+    main = `<div class="small">Time per question</div><div class="row">${[10000, 20000, 30000, 60000].map((ms) => `<button data-dur="${ms}" class="${s.durationMs === ms ? 'on' : ''}">${ms / 1000} s</button>`).join('')}</div>
+      <div class="row"><button class="big" data-act="start">Start game</button></div>`;
+  } else if (s.phase === 'question') {
+    main = `<div class="row"><button class="big" data-act="reveal">Reveal now</button></div>`;
+  } else if (s.phase === 'reveal') {
+    main = `<div class="row"><button class="big" data-act="next">${s.q + 1 >= s.total ? 'Final results' : 'Leaderboard'}</button></div>`;
+  } else if (s.phase === 'leaderboard') {
+    main = `<div class="row"><button class="big" data-act="next">Next question</button></div>`;
+  }
+  const end = s.phase !== 'lobby' && s.phase !== 'end' ? '<button class="ghost" data-act="end">End game</button>' : '';
+  return `<div class="hostbar"><strong>👑 You're the host</strong>${main}
+    <div class="row">${others.length ? '<button class="ghost" data-act="hand">Hand over host</button>' : ''}${end}</div></div>`;
+}
+
+function wireHostBar() {
+  app.querySelectorAll('.hostbar [data-act]').forEach((b) => (b.onclick = () => {
+    const act = b.dataset.act;
+    if (act === 'hand') { handingOver = true; return render(); }
+    if (act === 'cancel-hand') { handingOver = false; return render(); }
+    if (act === 'end' && !confirm('End the game for everyone?')) return;
+    b.disabled = true;
+    control(act);
+  }));
+  app.querySelectorAll('.hostbar [data-dur]').forEach((b) => (b.onclick = () => control('duration', { durationMs: Number(b.dataset.dur) })));
+  app.querySelectorAll('.hostbar [data-to]').forEach((b) => (b.onclick = () => { handingOver = false; control('transfer', { to: b.dataset.to }); }));
+}
+
+function nextInLine(label) {
+  return `<p class="next-in"><span id="nextin" data-label="${esc(label)}"></span></p>`;
+}
+
 function render() {
+  if (!state) return;
+  render0();
+  wireHostBar();
+  tick();
+}
+
+function render0() {
   if (!state) return;
   const s = state;
   const p = myPlayer();
   if (!p) { app.innerHTML = header() + '<p class="dim center">Joining…</p>'; return; }
   if (s.phase === 'lobby') {
-    app.innerHTML = header() + `<div class="card center"><h1>You're in!</h1><p>Waiting for the host to start.</p></div>
-      <div class="card"><p class="dim small">${s.players.length} player${s.players.length === 1 ? '' : 's'}</p>${s.players.map((x) => `<span class="pill">${esc(x.name)}</span>`).join('')}</div>
+    app.innerHTML = header() + (isHost()
+        ? hostBar()
+        : `<div class="card center"><h1>You're in!</h1><p>Waiting for 👑 ${esc(hostName())} to start.</p></div>`) + `
+      <div class="card"><p class="dim small">${s.players.length} player${s.players.length === 1 ? '' : 's'}</p>${s.players.map((x) => `<span class="pill ${x.id === s.hostId ? 'host' : ''}">${x.id === s.hostId ? '👑 ' : ''}${esc(x.name)}</span>`).join('')}</div>
       <p class="center"><button class="small dim" id="rename" style="background:none;text-decoration:underline">Change name</button></p>`;
     document.getElementById('rename').onclick = () => renderJoin();
     return;
   }
+  if (s.phase === 'question' && s.question) return renderQuestion(s, p);
+  return renderAfter(s, p);
+}
+
+function renderQuestion(s, p) {
   if (s.phase === 'question' && s.question) {
     const mine = pending?.q === s.q ? pending.choice : null;
     const locked = p.answered || mine !== null;
@@ -177,11 +264,13 @@ function render() {
       <div class="timer"><div id="bar"></div></div>
       <div class="prompt">${math(s.question.prompt)}</div>
       <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
-      <p class="center dim">${locked ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : `<span id="left"></span>`}</p>`;
+      <p class="center dim">${locked ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : `<span id="left"></span>`}</p>` + hostBar();
     app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
-    tick();
     return;
   }
+}
+
+function renderAfter(s, p) {
   if (s.phase === 'reveal' && s.question && s.reveal) {
     const r = s.reveal;
     const choice = r.answers[me.id];
@@ -199,7 +288,8 @@ function render() {
       <div class="card"><div class="topic">Answer</div><div class="prompt">${SHAPES[r.correct]} ${math(s.question.options[r.correct])}</div></div>
       <div class="card"><div class="bars">${r.counts.map((c, i) => `<div class="bar"><span>${SHAPES[i]}</span><div class="track"><div class="fill" style="width:${(c / max) * 100}%;background:var(--${'abcd'[i]})"></div></div><span class="n">${c}</span></div>`).join('')}</div>
         <p class="small">${esc(group)} ${r.rightCount} of ${s.players.length} right.</p></div>
-      <div class="card"><div class="topic">Why</div><div>${math(r.explanation)}</div>${r.sayIt ? `<div class="say" style="margin-top:10px"><div class="topic" style="color:var(--amber)">Say it</div>${math(r.sayIt)}</div>` : ''}</div>`;
+      <div class="card"><div class="topic">Why</div><div>${math(r.explanation)}</div>${r.sayIt ? `<div class="say" style="margin-top:10px"><div class="topic" style="color:var(--amber)">Say it</div>${math(r.sayIt)}</div>` : ''}</div>` +
+      nextInLine(s.q + 1 >= s.total ? 'Final results in' : 'Leaderboard in') + hostBar();
     return;
   }
   if (s.phase === 'leaderboard' || s.phase === 'end') {
@@ -209,11 +299,33 @@ function render() {
     app.innerHTML = header() + `
       <div class="card center"><h1>${end ? (mine?.rank === 1 ? '🏆 You won!' : 'Game over') : 'Leaderboard'}</h1>
         ${mine ? `<p>You're <strong>${ordinal(mine.rank)}</strong> of ${s.leaderboard.length} · ${mine.score.toLocaleString()} points</p>` : ''}
-        ${end && s.summary ? `<p class="dim small">The group's choice was right on ${s.summary.groupRightCount} of ${s.summary.questions.length} questions.</p>` : '<p class="dim small">Next question coming up…</p>'}</div>
+        ${end && s.summary ? `<p class="dim small">The group's choice was right on ${s.summary.groupRightCount} of ${s.summary.questions.length} questions.</p>` : ''}</div>
       <div class="card">${top.map((x) => `<div class="rank ${x.id === me.id ? 'me' : ''}"><span>${ordinal(x.rank)} ${esc(x.name)}</span><span>${x.score.toLocaleString()}</span></div>`).join('')}
-      ${mine && mine.rank > 5 ? `<div class="rank me"><span>${ordinal(mine.rank)} ${esc(myPlayer().name)}</span><span>${mine.score.toLocaleString()}</span></div>` : ''}</div>`;
+      ${mine && mine.rank > 5 ? `<div class="rank me"><span>${ordinal(mine.rank)} ${esc(myPlayer().name)}</span><span>${mine.score.toLocaleString()}</span></div>` : ''}</div>` +
+      (end ? reviewHtml(s) : nextInLine(`Question ${s.q + 2} of ${s.total} in`)) + hostBar();
     return;
   }
+}
+
+/** The end of the game: every question again, with the right answer, the votes, the explanation and your answer. */
+function reviewHtml(s) {
+  const list = s.summary?.questions || [];
+  if (!list.length) return '';
+  return `<h2 style="margin-top:6px">Review the questions</h2><p class="dim small" style="margin:0">Tap a question to see the answer and why.</p>` +
+    list.map((q, i) => {
+      const mine = q.answers[me.id];
+      const mark = mine === undefined ? '–' : mine === q.correctIndex ? '✅' : '❌';
+      const group = q.groupChoice === null ? (q.answeredCount ? 'The group was split.' : 'Nobody answered.')
+        : `The group chose ${SHAPES[q.groupChoice]} ${LETTERS[q.groupChoice]}: ${q.groupRight ? 'right.' : 'not right.'}`;
+      return `<details class="review"><summary><span class="mark">${mark}</span><span>${i + 1}. ${math(q.prompt)}</span></summary>
+        <div class="topic">${esc(q.topic)}</div>
+        ${q.options.map((o, k) => `<div class="ropt ${k === q.correctIndex ? 'right' : mine === k ? 'mine-wrong' : ''}"><span class="shape">${SHAPES[k]}</span><span>${math(o)}</span>
+          ${k === q.correctIndex ? '<span class="tag">Answer</span>' : ''}${mine === k ? '<span class="tag">You</span>' : ''}<span class="votes">${q.counts[k] ?? 0}</span></div>`).join('')}
+        <p class="small">${esc(group)} ${q.rightCount} of ${q.answeredCount} right.${mine === undefined ? ' You didn\'t answer.' : ''}</p>
+        <div class="topic">Why</div><div>${math(q.explanation)}</div>
+        ${q.sayIt ? `<div class="say" style="margin-top:10px"><div class="topic" style="color:var(--amber)">Say it</div>${math(q.sayIt)}</div>` : ''}
+      </details>`;
+    }).join('');
 }
 
 async function answer(choice) {
@@ -225,6 +337,8 @@ async function answer(choice) {
 }
 
 function tick() {
+  const next = document.getElementById('nextin');
+  if (next && nextDeadline) next.textContent = `${next.dataset.label} ${Math.max(0, Math.ceil((nextDeadline - Date.now()) / 1000))} s`;
   const bar = document.getElementById('bar');
   if (!bar || state?.phase !== 'question') return;
   const left = Math.max(0, deadline - Date.now());

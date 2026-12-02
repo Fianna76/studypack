@@ -26,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -96,6 +98,7 @@ fun GameScreen(route: GameRoute, onExit: () -> Unit, viewModel: GameViewModel = 
             onNext = viewModel::next,
             onFinish = viewModel::finish,
             onRemove = viewModel::remove,
+            onMakeHost = viewModel::makeHost,
         ),
     )
 }
@@ -108,6 +111,7 @@ class GameActions(
     val onNext: () -> Unit = {},
     val onFinish: () -> Unit = {},
     val onRemove: (String) -> Unit = {},
+    val onMakeHost: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,14 +210,34 @@ private fun Lobby(ui: GameUiState, state: PublicState, actions: GameActions) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (state.players.isEmpty()) Text(stringResource(R.string.game_waiting), color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.players.forEach { p ->
-            InputChip(
-                selected = true,
-                onClick = { actions.onRemove(p.id) },
-                label = { Text(p.name) },
-                trailingIcon = { Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.game_remove, p.name), Modifier.size(16.dp)) },
-            )
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                InputChip(
+                    selected = p.id == state.hostId,
+                    onClick = { menu = true },
+                    label = { Text(if (p.id == state.hostId) "👑 ${p.name}" else p.name) },
+                    trailingIcon = { Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null, Modifier.size(16.dp)) },
+                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (p.id != state.hostId) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.game_make_host, p.name)) }, onClick = {
+                            menu = false
+                            actions.onMakeHost(p.id)
+                        })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.game_remove, p.name)) }, onClick = {
+                        menu = false
+                        actions.onRemove(p.id)
+                    })
+                }
+            }
         }
     }
+    Text(
+        state.players.firstOrNull { it.id == state.hostId }?.let { stringResource(R.string.game_host_is, it.name) } ?: stringResource(R.string.game_host_first),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Text(stringResource(R.string.game_time_per_question), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GameEngine.DURATIONS.forEach { ms ->
@@ -318,6 +342,7 @@ private fun RevealPhase(state: PublicState, actions: GameActions) {
     Button(onClick = actions.onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Text(stringResource(if (state.q + 1 >= state.total) R.string.game_final_results else R.string.game_leaderboard))
     }
+    NextIn(state)
 }
 
 @Composable
@@ -340,6 +365,20 @@ private fun LeaderboardPhase(state: PublicState, actions: GameActions) {
     Text(stringResource(R.string.game_leaderboard), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     Board(state.leaderboard.take(8))
     Button(onClick = actions.onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.game_next_question)) }
+    NextIn(state)
+}
+
+/** "Moves on in 23 s": the reveal and the leaderboard continue by themselves after 30 s. */
+@Composable
+private fun NextIn(state: PublicState) {
+    if (state.nextInMs <= 0) return
+    Text(
+        stringResource(R.string.game_next_in, ((state.nextInMs + 999) / 1000).toInt()),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -366,20 +405,48 @@ private fun EndPhase(state: PublicState, actions: GameActions) {
     }
     if (state.leaderboard.size > 3) Board(state.leaderboard.drop(3))
     state.summary?.let { s ->
-        Text(stringResource(R.string.game_group_summary, s.groupRightCount, s.questions.size), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        s.questions.forEach { q ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MathText(q.prompt, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.game_review_title, s.groupRightCount, s.questions.size), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        s.questions.forEachIndexed { i, q -> ReviewCard(i, q) }
+    }
+    Button(onClick = actions.onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.game_done)) }
+}
+
+/** One question played, to review at the end: tap to see the right answer, the votes and the explanation. */
+@Composable
+private fun ReviewCard(index: Int, q: PublicState.SummaryQuestion) {
+    var open by rememberSaveable(index) { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, onClick = { open = !open }) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (q.groupRight) "✓" else "✗", color = if (q.groupRight) Color(0xFF1B7A3D) else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                MathText("${index + 1}. ${q.prompt}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.game_review_right, q.rightCount, q.answeredCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (open) {
+                Text(q.topic.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Tiles(q.options, q.correctIndex, q.counts)
+                val choice = q.groupChoice
                 Text(
-                    stringResource(if (q.groupRight) R.string.game_summary_right else R.string.game_summary_wrong, q.rightCount, q.answeredCount),
-                    style = MaterialTheme.typography.bodySmall,
+                    when {
+                        choice == null && q.answeredCount == 0 -> stringResource(R.string.game_group_none)
+                        choice == null -> stringResource(R.string.game_group_split)
+                        q.groupRight -> stringResource(R.string.game_group_right, "${SHAPES[choice]} ${LETTERS[choice]}")
+                        else -> stringResource(R.string.game_group_wrong, "${SHAPES[choice]} ${LETTERS[choice]}")
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
                     color = if (q.groupRight) Color(0xFF1B7A3D) else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 8.dp),
                 )
+                Text(stringResource(R.string.quiz_explanation).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MathText(q.explanation)
+                q.sayIt?.let {
+                    Text(stringResource(R.string.quiz_say_it).uppercase(), style = MaterialTheme.typography.labelMedium, color = Color(0xFF8A5300))
+                    MathText(it)
+                }
+            } else {
+                Text(stringResource(R.string.game_review_tap), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
-    Button(onClick = actions.onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.game_done)) }
 }
 
 /** "Join a game": players don't need the app; this opens the host's address in the browser. */

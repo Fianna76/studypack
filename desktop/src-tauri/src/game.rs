@@ -17,7 +17,8 @@ pub const PORTS: std::ops::RangeInclusive<u16> = 8765..=8775;
 const MAX_HEADER: usize = 8 * 1024;
 const MAX_BODY: usize = 4 * 1024;
 
-/// Receives player events as JSON: {"type":"join","id","name"} or {"type":"answer","id","q","choice"}.
+/// Receives player events as JSON: {"type":"join","id","name"}, {"type":"answer","id","q","choice"}, or from the host
+/// player's phone {"type":"control","id","action","to"?,"durationMs"?}.
 pub type EventSink = Arc<dyn Fn(String) + Send + Sync>;
 
 struct Shared {
@@ -251,6 +252,22 @@ fn handle(stream: TcpStream, shared: &Arc<Shared>) -> std::io::Result<()> {
             }
             respond(&stream, "204 No Content", "text/plain", b"")
         }
+        ("POST", "/api/control") => {
+            if let (Some(id), Some(action)) = (field_str(&body, "id"), field_str(&body, "action")) {
+                if valid_id(&id) && action.len() <= 16 && action.bytes().all(|b| b.is_ascii_lowercase()) {
+                    let mut event = format!("{{\"type\":\"control\",\"id\":{},\"action\":{}", json_string(&id), json_string(&action));
+                    if let Some(to) = field_str(&body, "to").filter(|t| valid_id(t)) {
+                        event.push_str(&format!(",\"to\":{}", json_string(&to)));
+                    }
+                    if let Some(ms) = field_int(&body, "durationMs") {
+                        event.push_str(&format!(",\"durationMs\":{ms}"));
+                    }
+                    event.push('}');
+                    (shared.sink)(event);
+                }
+            }
+            respond(&stream, "204 No Content", "text/plain", b"")
+        }
         _ => respond(&stream, "404 Not Found", "text/plain", b"not found"),
     }
 }
@@ -341,6 +358,12 @@ mod tests {
         // Answers go to the host; junk is dropped.
         assert!(request(port, "POST", "/api/answer", &format!(r#"{{"id":"{id}","q":0,"choice":2}}"#)).starts_with("HTTP/1.1 204"));
         assert_eq!(rx.recv().unwrap(), format!(r#"{{"type":"answer","id":"{id}","q":0,"choice":2}}"#));
+        // Controls from the host player's phone go to the host as they are; the engine decides who may.
+        request(port, "POST", "/api/control", &format!(r#"{{"id":"{id}","action":"transfer","to":"0123456789abcdef"}}"#));
+        assert_eq!(rx.recv().unwrap(), format!(r#"{{"type":"control","id":"{id}","action":"transfer","to":"0123456789abcdef"}}"#));
+        request(port, "POST", "/api/control", &format!(r#"{{"id":"{id}","action":"duration","durationMs":20000}}"#));
+        assert_eq!(rx.recv().unwrap(), format!(r#"{{"type":"control","id":"{id}","action":"duration","durationMs":20000}}"#));
+        request(port, "POST", "/api/control", &format!(r#"{{"id":"{id}","action":"drop table"}}"#));
         request(port, "POST", "/api/answer", r#"{"id":"not-an-id","q":0,"choice":2}"#);
         assert!(request(port, "POST", "/api/join", "{}").starts_with("HTTP/1.1 400"));
         assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());

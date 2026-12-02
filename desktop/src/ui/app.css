@@ -1209,3 +1209,30 @@ input[aria-invalid='true'] {
     color: var(--dim);
     font-variant-numeric: tabular-nums;
 }
+.player-chip.is-host {
+    background: var(--primary);
+    color: var(--on-primary);
+}
+.game-review summary {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 600;
+    font-size: 1.05rem;
+}
+.game-review summary::-webkit-details-marker {
+    display: none;
+}
+.game-review[open] summary {
+    margin-bottom: 12px;
+}
+.game-review .tiles {
+    margin: 8px 0;
+}
+.game-review .tile {
+    min-height: 60px;
+    font-size: 1rem;
+    padding: 10px 14px;
+}

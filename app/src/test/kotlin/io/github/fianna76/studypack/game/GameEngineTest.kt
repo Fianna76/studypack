@@ -51,11 +51,12 @@ class GameEngineTest {
             val result: Any? = when (op[0].jsonPrimitive.content) {
                 "join" -> engine.join(args[0].content, args[1].content)
                 "start" -> engine.start(args[0].long).let { null }
+                "control" -> engine.control(args[0].content, args[1].content, args[2].takeIf { it !is JsonNull }?.content, args[3].long)
                 "answer" -> engine.answer(args[0].content, args[1].int, args[2].int, args[3].long)
-                "reveal" -> engine.reveal().let { null }
+                "reveal" -> engine.reveal(args[0].long).let { null }
                 "next" -> engine.next(args[0].long).let { null }
                 "remove" -> engine.remove(args[0].content).let { null }
-                "finish" -> engine.finish().let { null }
+                "finish" -> engine.finish(args[0].long).let { null }
                 "state" -> null
                 else -> error("unknown step ${op[0]}")
             }
@@ -77,8 +78,26 @@ class GameEngineTest {
         assertFalse(engine.publicState(0).toString().contains("\"correct\""))
         assertTrue(engine.answer("a", 0, 1, 100))
         assertTrue(engine.shouldReveal(100))
-        engine.reveal()
+        engine.reveal(100)
         assertEquals(1, engine.publicState(100).getValue("reveal").jsonObject.getValue("correct").jsonPrimitive.int)
+    }
+
+    @Test
+    fun theFirstPlayerHostsAndHandsOver() {
+        val engine = GameEngine("T", questions())
+        assertEquals(30_000L, engine.durationMs)
+        engine.join("a", "Ann")
+        engine.join("b", "Bob")
+        assertEquals("a", engine.hostId)
+        assertFalse(engine.control("b", "start", null, 0))
+        assertTrue(engine.control("a", "start", null, 0))
+        assertTrue(engine.control("a", "reveal", null, 1_000))
+        assertEquals(30_000L, engine.nextInMs(1_000))
+        assertTrue(engine.shouldAdvance(31_000))
+        assertTrue(engine.control("a", "transfer", "b", 2_000))
+        assertFalse(engine.control("a", "next", null, 2_000))
+        engine.remove("b")
+        assertEquals("a", engine.hostId)
     }
 
     @Test

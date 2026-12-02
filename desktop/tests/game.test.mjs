@@ -60,7 +60,7 @@ test('everyone answered ends the question; counts, group choice and ties', () =>
     assert.equal(g.shouldReveal(3000), false);
     g.answer('d', 0, 3, 4000);
     assert.equal(g.shouldReveal(4000), true);
-    g.reveal();
+    g.reveal(4000);
     const s = g.publicState(4000);
     assert.deepEqual(s.reveal.counts, [0, 2, 0, 2]);
     assert.equal(s.reveal.groupChoice, null, 'a tie has no group choice');
@@ -71,7 +71,7 @@ test('everyone answered ends the question; counts, group choice and ties', () =>
     g.answer('a', 1, 2, 5500);
     g.answer('b', 1, 2, 6000);
     g.answer('c', 1, 0, 6000);
-    g.reveal();
+    g.reveal(7000);
     const s2 = g.publicState(7000);
     assert.equal(s2.reveal.groupChoice, 2);
     assert.equal(s2.reveal.groupRight, true);
@@ -91,13 +91,27 @@ test('leaderboard ranks ties together; the end has a summary', () => {
     g.answer('a', 0, 1, 1000);
     g.answer('b', 0, 1, 1000);
     g.answer('c', 0, 0, 1000);
-    g.reveal();
+    g.reveal(1500);
     g.next(2000);
     const s = g.publicState(2000);
     assert.equal(s.phase, 'end');
     assert.deepEqual(s.leaderboard.map((p) => [p.name, p.rank]), [['Ann', 1], ['Bob', 1], ['Cat', 3]]);
     assert.equal(s.summary.groupRightCount, 1);
-    assert.deepEqual(s.summary.questions[0], { prompt: questions[0].prompt, correct: '×4', rightCount: 2, answeredCount: 3, groupRight: true });
+    assert.deepEqual(s.summary.questions[0], {
+        prompt: questions[0].prompt,
+        topic: questions[0].topic,
+        options: questions[0].options,
+        correctIndex: 1,
+        correct: '×4',
+        counts: [1, 2, 0, 0],
+        groupChoice: 1,
+        groupRight: true,
+        rightCount: 2,
+        answeredCount: 3,
+        explanation: questions[0].explanation,
+        sayIt: questions[0].sayIt,
+        answers: { a: 1, b: 1, c: 0 },
+    }, 'the end has every question to review, with each player\'s answer');
 });
 
 test('finishing early scores the open question', () => {
@@ -105,11 +119,76 @@ test('finishing early scores the open question', () => {
     g.join('a', 'A');
     g.start(0);
     g.answer('a', 0, 1, 0);
-    g.finish();
+    g.finish(50);
     const s = g.publicState(100);
     assert.equal(s.phase, 'end');
     assert.equal(s.leaderboard[0].score, 1000);
     assert.equal(s.summary.questions.length, 1);
+});
+
+test('the first player to join is the host; only the host controls the game', () => {
+    const g = new G.GameEngine('T', questions, 10000);
+    assert.equal(g.hostId, null);
+    g.join('a', 'Ann');
+    g.join('b', 'Bob');
+    assert.equal(g.hostId, 'a');
+    assert.equal(g.publicState(0).hostId, 'a');
+    assert.equal(g.control('b', 'start', null, 0), false, 'only the host can start');
+    assert.equal(g.phase, 'lobby');
+    assert.equal(g.control('a', 'duration', 20000, 0), true);
+    assert.equal(g.durationMs, 20000);
+    assert.equal(g.control('a', 'duration', 12345, 0), false, 'only the offered times');
+    assert.equal(g.control('a', 'start', null, 1000), true);
+    assert.equal(g.phase, 'question');
+    assert.equal(g.control('a', 'duration', 60000, 1000), false, 'time is fixed once started');
+    assert.equal(g.control('a', 'reveal', null, 2000), true, 'the host can end a question early');
+    assert.equal(g.phase, 'reveal');
+    assert.equal(g.control('a', 'transfer', 'b', 2500), true);
+    assert.equal(g.hostId, 'b');
+    assert.equal(g.control('a', 'next', null, 2600), false, 'the old host has no controls');
+    assert.equal(g.control('a', 'transfer', 'a', 2600), false);
+    assert.equal(g.control('b', 'transfer', 'nobody', 2600), false, 'only to a player');
+    assert.equal(g.control('b', 'next', null, 3000), true);
+    assert.equal(g.phase, 'leaderboard');
+    assert.equal(g.control('b', 'bogus', null, 3000), false);
+    assert.equal(g.control('b', 'end', null, 3500), true);
+    assert.equal(g.phase, 'end');
+});
+
+test('a removed host is replaced by the next player who joined', () => {
+    const g = new G.GameEngine('T', questions);
+    g.join('a', 'A');
+    g.join('b', 'B');
+    g.join('c', 'C');
+    g.remove('b');
+    assert.equal(g.hostId, 'a', 'removing another player keeps the host');
+    g.remove('a');
+    assert.equal(g.hostId, 'c');
+    g.remove('c');
+    assert.equal(g.hostId, null);
+    g.join('d', 'D');
+    assert.equal(g.hostId, 'd', 'the next to join hosts an empty game');
+});
+
+test('questions last 30 s by default; the reveal and leaderboard move on after 30 s', () => {
+    const g = new G.GameEngine('T', questions);
+    assert.equal(g.durationMs, 30000);
+    g.join('a', 'A');
+    g.start(0);
+    assert.equal(g.shouldReveal(29999), false);
+    assert.equal(g.shouldReveal(30000), true);
+    g.reveal(30000);
+    assert.equal(g.publicState(40000).nextInMs, 20000);
+    assert.equal(g.shouldAdvance(59999), false);
+    assert.equal(g.shouldAdvance(60000), true);
+    g.next(60000);
+    assert.equal(g.phase, 'leaderboard');
+    assert.equal(g.publicState(60000).nextInMs, 30000);
+    assert.equal(g.shouldAdvance(90000), true);
+    g.next(90000);
+    assert.equal(g.phase, 'question');
+    assert.equal(g.publicState(90000).nextInMs, 0, 'no auto-advance while a question is open');
+    assert.equal(g.shouldAdvance(200000), false);
 });
 
 test('scripted game for the Android port (writes game/fixtures/scenario.json)', () => {
@@ -117,28 +196,32 @@ test('scripted game for the Android port (writes game/fixtures/scenario.json)', 
         ['join', 'p1', 'Aoife'],
         ['join', 'p2', 'Ben'],
         ['join', 'p3', 'aoife'],
+        ['control', 'p2', 'start', null, 500],
+        ['control', 'p1', 'duration', 20000, 600],
         ['start', 1000],
         ['answer', 'p1', 0, 1, 3000],
         ['answer', 'p2', 0, 0, 4000],
         ['answer', 'p1', 0, 2, 4500],
         ['state', 6000],
         ['answer', 'p3', 0, 1, 9000],
-        ['reveal'],
-        ['next', 12000],
+        ['reveal', 9500],
+        ['state', 20000],
+        ['control', 'p1', 'transfer', 'p2', 21000],
+        ['control', 'p2', 'next', null, 22000],
         ['join', 'p4', '  Late   Comer '],
-        ['next', 13000],
-        ['answer', 'p1', 1, 2, 14000],
-        ['answer', 'p2', 1, 2, 15000],
-        ['answer', 'p4', 1, 2, 16000],
-        ['state', 23000],
-        ['reveal'],
-        ['next', 24000],
-        ['remove', 'p3'],
-        ['next', 25000],
-        ['answer', 'p2', 2, 0, 26000],
-        ['answer', 'p4', 2, 3, 27000],
-        ['finish'],
-        ['state', 28000],
+        ['next', 22500],
+        ['answer', 'p1', 1, 2, 23000],
+        ['answer', 'p2', 1, 2, 24000],
+        ['answer', 'p4', 1, 2, 25000],
+        ['state', 31000],
+        ['reveal', 31000],
+        ['next', 32000],
+        ['remove', 'p2'],
+        ['next', 33000],
+        ['answer', 'p1', 2, 0, 34000],
+        ['answer', 'p4', 2, 3, 35000],
+        ['control', 'p1', 'end', null, 35500],
+        ['state', 36000],
     ];
     const g = new G.GameEngine('Circuit basics', questions, 10000);
     let now = 0;
@@ -148,15 +231,18 @@ test('scripted game for the Android port (writes game/fixtures/scenario.json)', 
         let result = null;
         if (op === 'join') result = g.join(args[0], args[1]);
         else if (op === 'start') g.start((now = args[0]));
+        else if (op === 'control') result = g.control(args[0], args[1], args[2], (now = args[3]));
         else if (op === 'answer') result = g.answer(args[0], args[1], args[2], (now = args[3]));
-        else if (op === 'reveal') g.reveal();
+        else if (op === 'reveal') g.reveal((now = args[0]));
         else if (op === 'next') g.next((now = args[0]));
         else if (op === 'remove') g.remove(args[0]);
-        else if (op === 'finish') g.finish();
+        else if (op === 'finish') g.finish((now = args[0]));
         else if (op === 'state') now = args[0];
         out.push({ step, result, now, state: g.publicState(now) });
     }
     assert.equal(out.at(-1).state.phase, 'end');
+    for (let i = 1; i < out.length; i++) assert.ok(out[i].now >= out[i - 1].now, `time only moves forward (step ${i})`);
+    assert.equal(out.find((o) => o.step[0] === 'remove').state.hostId, 'p1', 'the removed host was replaced');
     const fixture = { title: 'Circuit basics', durationMs: 10000, questions, steps: out };
     writeFileSync(new URL('../../game/fixtures/scenario.json', import.meta.url), JSON.stringify(fixture, null, 2) + '\n');
 });

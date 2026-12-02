@@ -120,6 +120,7 @@ class GameViewModel(
         when (event) {
             is PlayerEvent.Join -> game.join(event.id, event.name)
             is PlayerEvent.Answer -> if (!game.answer(event.id, event.question, event.choice, clock())) return
+            is PlayerEvent.Control -> if (!game.control(event.id, event.action, event.arg, clock())) return
         }
         publish()
     }
@@ -129,9 +130,16 @@ class GameViewModel(
         val now = clock()
         when {
             game.shouldReveal(now) -> {
-                game.reveal()
+                game.reveal(now)
                 publish()
             }
+            // The reveal or the leaderboard has been up for 30 s: on to the next step.
+            game.shouldAdvance(now) -> {
+                game.next(now)
+                publish()
+            }
+            // The "next in" countdown on this screen.
+            game.phase == GamePhase.REVEAL || game.phase == GamePhase.LEADERBOARD -> show(now)
             // Keeps the time left accurate for players who join or reconnect mid-question.
             game.phase == GamePhase.QUESTION && now - lastBroadcast > 2_000 -> publish()
             // The countdown on this screen.
@@ -158,11 +166,13 @@ class GameViewModel(
 
     fun start() = act { engine?.start(clock()) }
 
-    fun revealNow() = act { engine?.reveal() }
+    fun revealNow() = act { engine?.reveal(clock()) }
 
     fun next() = act { engine?.next(clock()) }
 
-    fun finish() = act { engine?.finish() }
+    fun finish() = act { engine?.finish(clock()) }
+
+    fun makeHost(id: String) = act { engine?.transferHost(id) }
 
     fun remove(id: String) = act { engine?.remove(id) }
 

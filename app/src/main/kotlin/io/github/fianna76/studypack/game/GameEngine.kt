@@ -29,8 +29,10 @@ data class RankedPlayer(val id: String, val name: String, val score: Int, val ra
  * same rules and the same public state (game/fixtures/scenario.json checks both), so either host works with the same
  * player page (game/web/player). See docs/GROUP_GAME.md.
  *
- * - Players join with a name, in the lobby or later. Names are made unique.
- * - Each question runs for [durationMs]; a player's first answer counts. It ends when time is up or everyone answered.
+ * - Players join with a name, in the lobby or later. Names are made unique. The first to join is the host and can run
+ *   the game from their phone ([control]) and hand that role on; a removed host is replaced by the next player.
+ * - Each question runs for [durationMs] (30 s by default); a player's first answer counts. It ends when time is up or
+ *   everyone answered. The reveal and the leaderboard move on by themselves after [AUTO_ADVANCE_MS].
  * - The reveal shows the right answer, the votes for each option and the group's choice (the most-voted option; none
  *   on a tie).
  * - A right answer scores 1000 (instant) down to 500 (at the buzzer), plus 100 per answer in a row after the first
@@ -56,7 +58,11 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
         private set
     var q: Int = -1
         private set
+    /** The player who can run the game from their phone (the first to join), or `null` with no players. */
+    var hostId: String? = null
+        private set
     private var startedAt = 0L
+    private var phaseAt = 0L
     private val players = LinkedHashMap<String, Player>()
     private val results = HashMap<Int, Result>()
 
@@ -64,9 +70,37 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
 
     fun hasPlayer(id: String) = id in players
 
-    /** Changes the time per question, in the lobby only. */
-    fun setDuration(ms: Long) {
-        if (phase == GamePhase.LOBBY) durationMs = ms
+    /** Changes the time per question: in the lobby only, to one of [DURATIONS]. */
+    fun setDuration(ms: Long): Boolean {
+        if (phase != GamePhase.LOBBY || ms !in DURATIONS) return false
+        durationMs = ms
+        return true
+    }
+
+    /** Makes another player the host. */
+    fun transferHost(to: String): Boolean {
+        if (to !in players) return false
+        hostId = to
+        return true
+    }
+
+    /**
+     * A control from a player's phone; only the host's count. Actions: start, reveal, next, end, transfer ([arg]: the
+     * new host's ID), duration ([arg]: milliseconds). Returns whether anything changed.
+     */
+    fun control(id: String, action: String, arg: String?, now: Long): Boolean {
+        if (id != hostId) return false
+        val before = listOf(phase, q, hostId, durationMs)
+        when (action) {
+            "start" -> start(now)
+            "reveal" -> reveal(now)
+            "next" -> next(now)
+            "end" -> finish(now)
+            "transfer" -> transferHost(arg.orEmpty())
+            "duration" -> setDuration(arg?.toDoubleOrNull()?.toLong() ?: -1)
+            else -> return false
+        }
+        return before != listOf(phase, q, hostId, durationMs)
     }
 
     /** Adds a player, or renames one who rejoins. Returns the name used, or `null` when the game is full. */
@@ -86,11 +120,14 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
         }
         if (players.size >= MAX_PLAYERS) return null
         players[id] = Player(id, name)
+        if (hostId == null) hostId = id
         return name
     }
 
+    /** Removes a player. A removed host is replaced by the next player in joining order. */
     fun remove(id: String) {
         players.remove(id)
+        if (hostId == id) hostId = players.keys.firstOrNull()
     }
 
     fun start(now: Long) {
@@ -122,8 +159,9 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
     fun shouldReveal(now: Long): Boolean =
         phase == GamePhase.QUESTION && (remainingMs(now) <= 0 || (players.isNotEmpty() && answeredCount() == players.size))
 
-    fun reveal() {
+    fun reveal(now: Long) {
         if (phase != GamePhase.QUESTION) return
+        phaseAt = now
         val question = questions[q]
         val counts = MutableList(question.options.size) { 0 }
         var right = 0
@@ -157,16 +195,26 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
     /** Reveal → leaderboard (or the end after the last question); leaderboard → next question. */
     fun next(now: Long) {
         when (phase) {
-            GamePhase.REVEAL -> phase = if (q + 1 >= questions.size) GamePhase.END else GamePhase.LEADERBOARD
+            GamePhase.REVEAL -> {
+                phase = if (q + 1 >= questions.size) GamePhase.END else GamePhase.LEADERBOARD
+                phaseAt = now
+            }
             GamePhase.LEADERBOARD -> open(q + 1, now)
             else -> Unit
         }
     }
 
-    fun finish() {
-        if (phase == GamePhase.QUESTION) reveal()
+    fun finish(now: Long) {
+        if (phase == GamePhase.QUESTION) reveal(now)
         phase = GamePhase.END
     }
+
+    /** Time until the reveal or the leaderboard moves on by itself (0 in other phases). */
+    fun nextInMs(now: Long): Long =
+        if (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) maxOf(0, AUTO_ADVANCE_MS - (now - phaseAt)) else 0
+
+    /** The reveal or the leaderboard has been shown for [AUTO_ADVANCE_MS]: time to move on. */
+    fun shouldAdvance(now: Long): Boolean = (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) && nextInMs(now) <= 0
 
     /** By score; ties share a rank and are ordered by name (case-insensitively, then exactly), as on the desktop. */
     fun leaderboard(): List<RankedPlayer> {
@@ -191,6 +239,8 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
             put("total", questions.size)
             put("durationMs", durationMs)
             put("remainingMs", remainingMs(now))
+            put("nextInMs", nextInMs(now))
+            put("hostId", hostId?.let(::JsonPrimitive) ?: JsonNull)
             putJsonArray("players") {
                 players.values.forEach { p ->
                     add(
@@ -249,15 +299,25 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
                 putJsonObject("summary") {
                     put("groupRightCount", done.count { results.getValue(it).groupChoice == questions[it].correct })
                     putJsonArray("questions") {
+                        // Every question played, for reviewing at the end.
                         done.forEach { i ->
                             val r = results.getValue(i)
+                            val question = questions[i]
                             add(
                                 buildJsonObject {
-                                    put("prompt", questions[i].prompt)
-                                    put("correct", questions[i].options[questions[i].correct])
+                                    put("prompt", question.prompt)
+                                    put("topic", question.topic)
+                                    put("options", JsonArray(question.options.map(::JsonPrimitive)))
+                                    put("correctIndex", question.correct)
+                                    put("correct", question.options[question.correct])
+                                    put("counts", JsonArray(r.counts.map(::JsonPrimitive)))
+                                    put("groupChoice", r.groupChoice?.let(::JsonPrimitive) ?: JsonNull)
+                                    put("groupRight", r.groupChoice == question.correct)
                                     put("rightCount", r.rightCount)
                                     put("answeredCount", r.answeredCount)
-                                    put("groupRight", r.groupChoice == questions[i].correct)
+                                    put("explanation", question.explanation)
+                                    put("sayIt", question.sayIt?.let(::JsonPrimitive) ?: JsonNull)
+                                    putJsonObject("answers") { players.values.forEach { p -> p.answers[i]?.let { put(p.id, it.choice) } } }
                                 },
                             )
                         }
@@ -270,8 +330,11 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
     }
 
     companion object {
-        const val PROTOCOL = 1
-        const val DEFAULT_DURATION_MS = 20_000L
+        const val PROTOCOL = 2
+        const val DEFAULT_DURATION_MS = 30_000L
+
+        /** The reveal and the leaderboard move on by themselves after this long. */
+        const val AUTO_ADVANCE_MS = 30_000L
         const val MAX_NAME = 24
         const val MAX_PLAYERS = 60
         val DURATIONS = listOf(10_000L, 20_000L, 30_000L, 60_000L)

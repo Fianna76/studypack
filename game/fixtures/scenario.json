@@ -52,13 +52,15 @@
       "result": "Aoife",
       "now": 0,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "lobby",
         "q": -1,
         "total": 3,
         "durationMs": 10000,
         "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -89,13 +91,15 @@
       "result": "Ben",
       "now": 0,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "lobby",
         "q": -1,
         "total": 3,
         "durationMs": 10000,
         "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -138,13 +142,145 @@
       "result": "aoife 2",
       "now": 0,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "lobby",
         "q": -1,
         "total": 3,
         "durationMs": 10000,
         "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p2",
+        "start",
+        null,
+        500
+      ],
+      "result": false,
+      "now": 500,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "lobby",
+        "q": -1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p1",
+        "duration",
+        20000,
+        600
+      ],
+      "result": true,
+      "now": 600,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "lobby",
+        "q": -1,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -198,13 +334,15 @@
       "result": null,
       "now": 1000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 10000,
+        "durationMs": 20000,
+        "remainingMs": 20000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -270,13 +408,15 @@
       "result": true,
       "now": 3000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 8000,
+        "durationMs": 20000,
+        "remainingMs": 18000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -342,13 +482,15 @@
       "result": true,
       "now": 4000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 7000,
+        "durationMs": 20000,
+        "remainingMs": 17000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -414,13 +556,15 @@
       "result": false,
       "now": 4500,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 6500,
+        "durationMs": 20000,
+        "remainingMs": 16500,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -483,13 +627,15 @@
       "result": null,
       "now": 6000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 5000,
+        "durationMs": 20000,
+        "remainingMs": 15000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -555,13 +701,15 @@
       "result": true,
       "now": 9000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 2000,
+        "durationMs": 20000,
+        "remainingMs": 12000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
@@ -618,23 +766,26 @@
     },
     {
       "step": [
-        "reveal"
+        "reveal",
+        9500
       ],
       "result": null,
-      "now": 9000,
+      "now": 9500,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "reveal",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": false
           },
           {
@@ -646,7 +797,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           }
         ],
@@ -680,9 +831,9 @@
             "p3": 1
           },
           "points": {
-            "p1": 900,
+            "p1": 950,
             "p2": 0,
-            "p3": 600
+            "p3": 800
           },
           "streaks": {
             "p1": 1,
@@ -694,13 +845,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -715,24 +866,26 @@
     },
     {
       "step": [
-        "next",
-        12000
+        "state",
+        20000
       ],
       "result": null,
-      "now": 12000,
+      "now": 20000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
-        "phase": "leaderboard",
+        "phase": "reveal",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 19500,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": false
           },
           {
@@ -744,7 +897,213 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 950,
+            "p2": 0,
+            "p3": 800
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p1",
+        "transfer",
+        "p2",
+        21000
+      ],
+      "result": true,
+      "now": 21000,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 18500,
+        "hostId": "p2",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 950,
+            "p2": 0,
+            "p3": 800
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p2",
+        "next",
+        null,
+        22000
+      ],
+      "result": true,
+      "now": 22000,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p2",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "answered": false
           }
         ],
@@ -754,13 +1113,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -780,20 +1139,22 @@
         "  Late   Comer "
       ],
       "result": "Late Comer",
-      "now": 12000,
+      "now": 22000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "leaderboard",
         "q": 0,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": false
           },
           {
@@ -805,7 +1166,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -821,13 +1182,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -849,23 +1210,25 @@
     {
       "step": [
         "next",
-        13000
+        22500
       ],
       "result": null,
-      "now": 13000,
+      "now": 22500,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 10000,
+        "durationMs": 20000,
+        "remainingMs": 20000,
+        "nextInMs": 0,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": false
           },
           {
@@ -877,7 +1240,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -902,13 +1265,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -933,23 +1296,25 @@
         "p1",
         1,
         2,
-        14000
+        23000
       ],
       "result": true,
-      "now": 14000,
+      "now": 23000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 9000,
+        "durationMs": 20000,
+        "remainingMs": 19500,
+        "nextInMs": 0,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": true
           },
           {
@@ -961,7 +1326,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -986,13 +1351,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -1017,23 +1382,25 @@
         "p2",
         1,
         2,
-        15000
+        24000
       ],
       "result": true,
-      "now": 15000,
+      "now": 24000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 8000,
+        "durationMs": 20000,
+        "remainingMs": 18500,
+        "nextInMs": 0,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": true
           },
           {
@@ -1045,7 +1412,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -1070,13 +1437,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -1101,23 +1468,25 @@
         "p4",
         1,
         2,
-        16000
+        25000
       ],
       "result": true,
-      "now": 16000,
+      "now": 25000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 7000,
+        "durationMs": 20000,
+        "remainingMs": 17500,
+        "nextInMs": 0,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": true
           },
           {
@@ -1129,7 +1498,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -1154,13 +1523,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -1182,23 +1551,25 @@
     {
       "step": [
         "state",
-        23000
+        31000
       ],
       "result": null,
-      "now": 23000,
+      "now": 31000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 0,
+        "durationMs": 20000,
+        "remainingMs": 11500,
+        "nextInMs": 0,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "answered": true
           },
           {
@@ -1210,7 +1581,7 @@
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
@@ -1235,13 +1606,13 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 900,
+            "score": 950,
             "rank": 1
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 2
           },
           {
@@ -1262,41 +1633,44 @@
     },
     {
       "step": [
-        "reveal"
+        "reveal",
+        31000
       ],
       "result": null,
-      "now": 23000,
+      "now": 31000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "reveal",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "answered": false
           },
           {
             "id": "p2",
             "name": "Ben",
-            "score": 900,
+            "score": 963,
             "answered": false
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1330,10 +1704,10 @@
             "p4": 2
           },
           "points": {
-            "p1": 1050,
-            "p2": 900,
+            "p1": 1088,
+            "p2": 963,
             "p3": 0,
-            "p4": 850
+            "p4": 938
           },
           "streaks": {
             "p1": 2,
@@ -1346,25 +1720,25 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
           },
           {
             "id": "p2",
             "name": "Ben",
-            "score": 900,
+            "score": 963,
             "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "rank": 3
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 4
           }
         ],
@@ -1374,41 +1748,43 @@
     {
       "step": [
         "next",
-        24000
+        32000
       ],
       "result": null,
-      "now": 24000,
+      "now": 32000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "leaderboard",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p2",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "answered": false
           },
           {
             "id": "p2",
             "name": "Ben",
-            "score": 900,
+            "score": 963,
             "answered": false
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1418,25 +1794,25 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
           },
           {
             "id": "p2",
             "name": "Ben",
-            "score": 900,
+            "score": 963,
             "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "rank": 3
           },
           {
             "id": "p3",
             "name": "aoife 2",
-            "score": 600,
+            "score": 800,
             "rank": 4
           }
         ],
@@ -1446,35 +1822,37 @@
     {
       "step": [
         "remove",
-        "p3"
+        "p2"
       ],
       "result": null,
-      "now": 24000,
+      "now": 32000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "leaderboard",
         "q": 1,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 30000,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "answered": false
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1484,19 +1862,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1506,35 +1884,37 @@
     {
       "step": [
         "next",
-        25000
+        33000
       ],
       "result": null,
-      "now": 25000,
+      "now": 33000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 2,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 10000,
+        "durationMs": 20000,
+        "remainingMs": 20000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "answered": false
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1553,19 +1933,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1575,38 +1955,40 @@
     {
       "step": [
         "answer",
-        "p2",
+        "p1",
         2,
         0,
-        26000
+        34000
       ],
       "result": true,
-      "now": 26000,
+      "now": 34000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 2,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 9000,
+        "durationMs": 20000,
+        "remainingMs": 19000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
-            "answered": false
+            "score": 2038,
+            "answered": true
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "answered": true
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1625,19 +2007,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1650,35 +2032,37 @@
         "p4",
         2,
         3,
-        27000
+        35000
       ],
       "result": true,
-      "now": 27000,
+      "now": 35000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "question",
         "q": 2,
         "total": 3,
-        "durationMs": 10000,
-        "remainingMs": 8000,
+        "durationMs": 20000,
+        "remainingMs": 18000,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
-            "answered": false
+            "score": 2038,
+            "answered": true
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "answered": true
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": true
           }
         ],
@@ -1697,19 +2081,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 2038,
             "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 900,
-            "rank": 2
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1718,35 +2102,41 @@
     },
     {
       "step": [
-        "finish"
+        "control",
+        "p1",
+        "end",
+        null,
+        35500
       ],
-      "result": null,
-      "now": 27000,
+      "result": true,
+      "now": 35500,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "end",
         "q": 2,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 3213,
             "answered": false
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 1950,
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1756,19 +2146,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
-            "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 1950,
+            "score": 3213,
             "rank": 1
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1777,24 +2167,87 @@
           "questions": [
             {
               "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+              "topic": "Ohm's law",
+              "options": [
+                "×2",
+                "×4",
+                "×½",
+                "No change"
+              ],
+              "correctIndex": 1,
               "correct": "×4",
+              "counts": [
+                1,
+                2,
+                0,
+                0
+              ],
+              "groupChoice": 1,
+              "groupRight": true,
               "rightCount": 2,
               "answeredCount": 3,
-              "groupRight": true
+              "explanation": "$P = V^2/R$.",
+              "sayIt": "Power goes with V squared.",
+              "answers": {
+                "p1": 1,
+                "p3": 1
+              }
             },
             {
               "prompt": "Two 10 kΩ in parallel?",
+              "topic": "Series & parallel",
+              "options": [
+                "20 kΩ",
+                "10 kΩ",
+                "5 kΩ",
+                "2.5 kΩ"
+              ],
+              "correctIndex": 2,
               "correct": "5 kΩ",
+              "counts": [
+                0,
+                0,
+                3,
+                0
+              ],
+              "groupChoice": 2,
+              "groupRight": true,
               "rightCount": 3,
               "answeredCount": 3,
-              "groupRight": true
+              "explanation": "Equal resistors in parallel halve.",
+              "sayIt": null,
+              "answers": {
+                "p1": 2,
+                "p4": 2
+              }
             },
             {
               "prompt": "τ for 1 kΩ and 1 µF?",
+              "topic": "RC circuits",
+              "options": [
+                "1 ms",
+                "1 s",
+                "1 µs",
+                "10 ms"
+              ],
+              "correctIndex": 0,
               "correct": "1 ms",
+              "counts": [
+                1,
+                0,
+                0,
+                1
+              ],
+              "groupChoice": null,
+              "groupRight": false,
               "rightCount": 1,
               "answeredCount": 2,
-              "groupRight": false
+              "explanation": "τ = RC.",
+              "sayIt": null,
+              "answers": {
+                "p1": 0,
+                "p4": 3
+              }
             }
           ]
         }
@@ -1803,35 +2256,37 @@
     {
       "step": [
         "state",
-        28000
+        36000
       ],
       "result": null,
-      "now": 28000,
+      "now": 36000,
       "state": {
-        "v": 1,
+        "v": 2,
         "title": "Circuit basics",
         "phase": "end",
         "q": 2,
         "total": 3,
-        "durationMs": 10000,
+        "durationMs": 20000,
         "remainingMs": 0,
+        "nextInMs": 0,
+        "hostId": "p1",
         "players": [
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
+            "score": 3213,
             "answered": false
           },
           {
-            "id": "p2",
-            "name": "Ben",
-            "score": 1950,
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "answered": false
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
             "answered": false
           }
         ],
@@ -1841,19 +2296,19 @@
           {
             "id": "p1",
             "name": "Aoife",
-            "score": 1950,
-            "rank": 1
-          },
-          {
-            "id": "p2",
-            "name": "Ben",
-            "score": 1950,
+            "score": 3213,
             "rank": 1
           },
           {
             "id": "p4",
             "name": "Late Comer",
-            "score": 850,
+            "score": 938,
+            "rank": 2
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
             "rank": 3
           }
         ],
@@ -1862,24 +2317,87 @@
           "questions": [
             {
               "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+              "topic": "Ohm's law",
+              "options": [
+                "×2",
+                "×4",
+                "×½",
+                "No change"
+              ],
+              "correctIndex": 1,
               "correct": "×4",
+              "counts": [
+                1,
+                2,
+                0,
+                0
+              ],
+              "groupChoice": 1,
+              "groupRight": true,
               "rightCount": 2,
               "answeredCount": 3,
-              "groupRight": true
+              "explanation": "$P = V^2/R$.",
+              "sayIt": "Power goes with V squared.",
+              "answers": {
+                "p1": 1,
+                "p3": 1
+              }
             },
             {
               "prompt": "Two 10 kΩ in parallel?",
+              "topic": "Series & parallel",
+              "options": [
+                "20 kΩ",
+                "10 kΩ",
+                "5 kΩ",
+                "2.5 kΩ"
+              ],
+              "correctIndex": 2,
               "correct": "5 kΩ",
+              "counts": [
+                0,
+                0,
+                3,
+                0
+              ],
+              "groupChoice": 2,
+              "groupRight": true,
               "rightCount": 3,
               "answeredCount": 3,
-              "groupRight": true
+              "explanation": "Equal resistors in parallel halve.",
+              "sayIt": null,
+              "answers": {
+                "p1": 2,
+                "p4": 2
+              }
             },
             {
               "prompt": "τ for 1 kΩ and 1 µF?",
+              "topic": "RC circuits",
+              "options": [
+                "1 ms",
+                "1 s",
+                "1 µs",
+                "10 ms"
+              ],
+              "correctIndex": 0,
               "correct": "1 ms",
+              "counts": [
+                1,
+                0,
+                0,
+                1
+              ],
+              "groupChoice": null,
+              "groupRight": false,
               "rightCount": 1,
               "answeredCount": 2,
-              "groupRight": false
+              "explanation": "τ = RC.",
+              "sayIt": null,
+              "answers": {
+                "p1": 0,
+                "p4": 3
+              }
             }
           ]
         }

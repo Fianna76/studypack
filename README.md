@@ -83,8 +83,10 @@ own webview.
   and offline, follow the theme's text colour, and are read aloud as plain text by screen readers.
 - **Play together** (group game, Kahoot-style): on the quiz setup screen, tap **Play together**. Everyone on the
   same Wi-Fi (or the phone's hotspot) joins from their own phone's browser by scanning the QR code, and votes on each
-  question. The reveal shows the right answer, each option's votes and the group's choice. There are points for speed
-  and streaks, a leaderboard, and a podium at the end. No app or internet is needed to play. See
+  question. The first player to join is the host and can run the game from their phone: start, reveal, next, end,
+  and hand the role to someone else. Each step moves on by itself after 30 s. The reveal shows the right answer, each
+  option's votes and the group's choice. There are points for speed and streaks, a leaderboard, a podium, and a
+  review of every question with its answer and explanation at the end. No app or internet is needed to play. See
   [`docs/GROUP_GAME.md`](docs/GROUP_GAME.md).
 - **Drive sync** (optional): packs and notes PDFs dropped into a Google Drive folder's `packs/`
   appear in the app by themselves, and the app saves its progress to that folder. See
@@ -200,7 +202,7 @@ The relay's API, and why it is a relay rather than the Drive API, are in
 
 ## Install the APK
 
-1. Copy `StudyPack-1.6.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.7.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -215,7 +217,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.6.0-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.7.0-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```

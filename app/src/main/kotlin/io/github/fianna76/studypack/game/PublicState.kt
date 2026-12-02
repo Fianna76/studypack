@@ -17,6 +17,8 @@ data class PublicState(
     val total: Int,
     val durationMs: Long,
     val remainingMs: Long,
+    val nextInMs: Long = 0,
+    val hostId: String? = null,
     val players: List<Player>,
     val question: Question? = null,
     val reveal: Reveal? = null,
@@ -51,7 +53,21 @@ data class PublicState(
     data class Summary(val groupRightCount: Int, val questions: List<SummaryQuestion>)
 
     @Serializable
-    data class SummaryQuestion(val prompt: String, val correct: String, val rightCount: Int, val answeredCount: Int, val groupRight: Boolean)
+    data class SummaryQuestion(
+        val prompt: String,
+        val topic: String = "",
+        val options: List<String> = emptyList(),
+        val correctIndex: Int = 0,
+        val correct: String,
+        val counts: List<Int> = emptyList(),
+        val groupChoice: Int? = null,
+        val groupRight: Boolean,
+        val rightCount: Int,
+        val answeredCount: Int,
+        val explanation: String = "",
+        val sayIt: String? = null,
+        val answers: Map<String, Int> = emptyMap(),
+    )
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

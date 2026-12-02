@@ -51,6 +51,12 @@ class GameServerTest {
 
         post("/api/answer", """{"id":"$id","q":0,"choice":2}""").use { assertEquals(204, it.code) }
         assertEquals(PlayerEvent.Answer(id, 0, 2), events.poll(5, TimeUnit.SECONDS))
+        post("/api/control", """{"id":"$id","action":"transfer","to":"0123456789abcdef"}""").use { assertEquals(204, it.code) }
+        assertEquals(PlayerEvent.Control(id, "transfer", "0123456789abcdef"), events.poll(5, TimeUnit.SECONDS))
+        post("/api/control", """{"id":"$id","action":"duration","durationMs":20000}""").close()
+        assertEquals(PlayerEvent.Control(id, "duration", "20000"), events.poll(5, TimeUnit.SECONDS))
+        post("/api/control", """{"id":"$id","action":"start"}""").close()
+        assertEquals(PlayerEvent.Control(id, "start", null), events.poll(5, TimeUnit.SECONDS))
         post("/api/answer", """{"id":"not-an-id","q":0,"choice":2}""").close()
         post("/api/join", "{}").use { assertEquals(400, it.code) }
         assertNull(events.poll(300, TimeUnit.MILLISECONDS))

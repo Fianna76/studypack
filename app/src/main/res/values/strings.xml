@@ -255,8 +255,12 @@
         <item quantity="one">%d question.</item>
         <item quantity="other">%d questions.</item>
     </plurals>
-    <string name="game_scoring">A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row.</string>
+    <string name="game_scoring">A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row. After each answer and leaderboard the game moves on by itself after 30 s.</string>
     <string name="game_start">Start game</string>
+    <string name="game_make_host">Make %1$s the host</string>
+    <string name="game_host_is">👑 %1$s is the host: they can start and run the game from their phone, and hand it to someone else.</string>
+    <string name="game_host_first">The first player to join becomes the host and can run the game from their phone.</string>
+    <string name="game_next_in">Moves on by itself in %1$d s</string>
     <string name="game_question_of">Question %1$d of %2$d · %3$s</string>
     <string name="game_answered">%1$d of %2$d answered</string>
     <string name="game_reveal_now">Reveal now</string>
@@ -269,9 +273,9 @@
     <string name="game_leaderboard">Leaderboard</string>
     <string name="game_next_question">Next question</string>
     <string name="game_final_results">Final results</string>
-    <string name="game_group_summary">The group\'s choice was right on %1$d of %2$d questions</string>
-    <string name="game_summary_right">Group right · %1$d/%2$d</string>
-    <string name="game_summary_wrong">Group wrong · %1$d/%2$d</string>
+    <string name="game_review_title">Review: the group\'s choice was right on %1$d of %2$d questions</string>
+    <string name="game_review_right">%1$d/%2$d right</string>
+    <string name="game_review_tap">Tap to see the answer and why</string>
     <string name="game_done">Done</string>
     <string name="game_end">End game</string>
     <string name="game_end_title">End the game?</string>

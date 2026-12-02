@@ -3,7 +3,7 @@
  * shell (game.rs) through Tauri commands, turns player events into engine calls, and broadcasts the public state.
  * The UI subscribes to changes.
  */
-import { GameEngine, type GameQuestion } from './engine.ts';
+import { DURATIONS as ENGINE_DURATIONS, GameEngine, type GameQuestion } from './engine.ts';
 
 export type HostInfo = { port: number; addresses: string[] };
 
@@ -39,7 +39,7 @@ export function openExternal(url: string) {
     else window.open(url, '_blank', 'noopener');
 }
 
-export const DURATIONS = [10_000, 20_000, 30_000, 60_000];
+export const DURATIONS = ENGINE_DURATIONS;
 
 export class HostSession {
     readonly engine: GameEngine;
@@ -89,7 +89,7 @@ export class HostSession {
     }
 
     private onEvent(json: string) {
-        let e: { type?: string; id?: string; name?: string; q?: number; choice?: number };
+        let e: { type?: string; id?: string; name?: string; q?: number; choice?: number; action?: string; to?: string; durationMs?: number };
         try {
             e = JSON.parse(json);
         } catch {
@@ -99,6 +99,10 @@ export class HostSession {
         if (e.type === 'join' && typeof e.name === 'string') this.engine.join(e.id, e.name);
         else if (e.type === 'answer' && typeof e.q === 'number' && typeof e.choice === 'number') {
             if (!this.engine.answer(e.id, e.q, e.choice, Date.now())) return;
+        } else if (e.type === 'control' && typeof e.action === 'string') {
+            // From the host player's phone; the engine ignores anyone else.
+            const arg = e.action === 'transfer' ? (e.to ?? null) : e.action === 'duration' ? (e.durationMs ?? null) : null;
+            if (!this.engine.control(e.id, e.action, arg, Date.now())) return;
         } else return;
         this.broadcast();
         this.changed();
@@ -107,8 +111,11 @@ export class HostSession {
     private tick() {
         const now = Date.now();
         if (this.engine.shouldReveal(now)) {
-            // A moment after the last answer, so the last player sees "locked in".
-            this.engine.reveal();
+            this.engine.reveal(now);
+            this.broadcast();
+        } else if (this.engine.shouldAdvance(now)) {
+            // The reveal or the leaderboard has been up for 30 s: on to the next step.
+            this.engine.next(now);
             this.broadcast();
         } else if (this.engine.phase === 'question' && now - this.lastBroadcast > 2000) {
             // Keeps the time left accurate for players who join or reconnect mid-question.
@@ -123,8 +130,7 @@ export class HostSession {
     }
 
     setDuration(ms: number) {
-        if (this.engine.phase !== 'lobby') return;
-        this.engine.durationMs = ms;
+        if (!this.engine.setDuration(ms)) return;
         this.broadcast();
         this.changed();
     }
@@ -136,7 +142,7 @@ export class HostSession {
     }
 
     revealNow() {
-        this.engine.reveal();
+        this.engine.reveal(Date.now());
         this.broadcast();
         this.changed();
     }
@@ -148,13 +154,19 @@ export class HostSession {
     }
 
     finish() {
-        this.engine.finish();
+        this.engine.finish(Date.now());
         this.broadcast();
         this.changed();
     }
 
     remove(id: string) {
         this.engine.remove(id);
+        this.broadcast();
+        this.changed();
+    }
+
+    makeHost(id: string) {
+        if (!this.engine.transferHost(id)) return;
         this.broadcast();
         this.changed();
     }

@@ -25,6 +25,16 @@ export async function startRelay(page, katex, onEvent) {
             onEvent(JSON.stringify({ type: 'join', id, name: b.name }));
             return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ id }));
         }
+        if (req.method === 'POST' && url.pathname === '/api/control') {
+            const b = await read(req);
+            if (b && /^[0-9a-f]{16}$/.test(b.id) && typeof b.action === 'string' && /^[a-z]{1,16}$/.test(b.action)) {
+                const e = { type: 'control', id: b.id, action: b.action };
+                if (typeof b.to === 'string' && /^[0-9a-f]{16}$/.test(b.to)) e.to = b.to;
+                if (Number.isInteger(b.durationMs)) e.durationMs = b.durationMs;
+                onEvent(JSON.stringify(e));
+            }
+            return void res.writeHead(204).end();
+        }
         if (req.method === 'POST' && url.pathname === '/api/answer') {
             const b = await read(req);
             if (b && /^[0-9a-f]{16}$/.test(b.id)) onEvent(JSON.stringify({ type: 'answer', id: b.id, q: b.q, choice: b.choice }));

@@ -16,8 +16,12 @@ export async function startHost({ title, questions, durationMs = 20000, port = 0
         for (const res of clients) res.write(`data: ${last}\n\n`);
     };
     const timer = setInterval(() => {
-        if (engine.shouldReveal(Date.now())) {
-            engine.reveal();
+        const now = Date.now();
+        if (engine.shouldReveal(now)) {
+            engine.reveal(now);
+            broadcast();
+        } else if (engine.shouldAdvance(now)) {
+            engine.next(now);
             broadcast();
         }
     }, 100);
@@ -59,6 +63,12 @@ export async function startHost({ title, questions, durationMs = 20000, port = 0
             res.writeHead(200, { 'Content-Type': 'application/json' });
             return res.end(JSON.stringify({ id }));
         }
+        if (req.method === 'POST' && url.pathname === '/api/control') {
+            const b = await body(req);
+            const arg = b?.action === 'transfer' ? b.to : b?.action === 'duration' ? b.durationMs : null;
+            if (b && typeof b.action === 'string' && engine.control(b.id, b.action, arg ?? null, Date.now())) broadcast();
+            return void res.writeHead(204).end();
+        }
         if (req.method === 'POST' && url.pathname === '/api/answer') {
             const b = await body(req);
             if (b && engine.answer(b.id, b.q, b.choice, Date.now())) broadcast();
@@ -71,7 +81,7 @@ export async function startHost({ title, questions, durationMs = 20000, port = 0
         engine,
         url: `http://127.0.0.1:${server.address().port}/`,
         start: () => (engine.start(Date.now()), broadcast()),
-        reveal: () => (engine.reveal(), broadcast()),
+        reveal: () => (engine.reveal(Date.now()), broadcast()),
         next: () => (engine.next(Date.now()), broadcast()),
         close: () => {
             clearInterval(timer);

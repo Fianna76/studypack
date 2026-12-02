@@ -68,11 +68,12 @@ try {
         await p.goto(url);
         await p.getByPlaceholder('Your name').fill(name);
         await p.getByRole('button', { name: 'Join' }).click();
-        await p.getByText("You're in!").waitFor();
+        await p.locator('.pill').first().waitFor();
         players.push(p);
     }
     await host.getByText('2 players').waitFor();
     ok((await host.locator('.player-chip').count()) === 2, 'both players appear in the lobby');
+    ok((await host.locator('.player-chip.is-host').innerText()).includes('Aoife'), 'the first to join is marked as the host');
     await host.getByRole('button', { name: '10 s' }).click();
     await host.screenshot({ path: join(shots, 'host-01-lobby.png') });
 
@@ -107,6 +108,9 @@ try {
     await host.getByRole('heading', { name: 'Final results' }).waitFor();
     await players[1].locator('.rank').first().waitFor();
     ok((await host.locator('.podium .step').count()) === 3, 'the podium shows');
+    ok((await host.locator('details.game-review').count()) === 2, 'both questions played are listed for review');
+    await host.locator('details.game-review summary').first().click();
+    ok((await host.locator('details.game-review').first().locator('.tile.is-right').count()) === 1 && /why/i.test(await host.locator('details.game-review').first().innerText()), 'a reviewed question shows its right answer and explanation');
     await host.screenshot({ path: join(shots, 'host-05-podium.png') });
     await players[0].screenshot({ path: join(shots, 'host-06-player-end.png') });
     await host.getByRole('button', { name: 'Done' }).click();

@@ -5,9 +5,13 @@
  * docs/GROUP_GAME.md describes the protocol. The Android app has a port of this file (game/GameEngine.kt), and both
  * must produce the same public state; game/fixtures/scenario.json checks it.
  *
- * - Players join with a name, in the lobby or later (they start on 0).
+ * - Players join with a name, in the lobby or later (they start on 0). The first player to join is the game's host: from
+ *   their phone they can set the time per question, start, end a question early, move on, end the game, and hand the
+ *   host role to another player. If the host is removed, the next player (in joining order) takes over. The device
+ *   running the app can do all of this too.
  * - Each question runs for `durationMs`. A player's first answer counts. The question ends when time is up or everyone
- *   has answered, and the host can end it early.
+ *   has answered, and the host can end it early. The reveal and the leaderboard move on by themselves after
+ *   AUTO_ADVANCE_MS (30 s), or sooner when the host says so.
  * - The reveal shows the right answer, how many voted for each option, and the group's choice (the most-voted option;
  *   null on a tie). The group is right when its choice is the right answer.
  * - Points for a right answer: 1000 for an instant answer, down to 500 at the last moment, plus 100 for each answer in
@@ -17,8 +21,12 @@
  * Pure: no imports, no TypeScript-only syntax, so node can load it for the tests.
  */
 
-export const GAME_PROTOCOL = 1;
-export const DEFAULT_DURATION_MS = 20_000;
+export const GAME_PROTOCOL = 2;
+export const DEFAULT_DURATION_MS = 30_000;
+/** The reveal and the leaderboard move on by themselves after this long. */
+export const AUTO_ADVANCE_MS = 30_000;
+/** Times per question the host can choose. */
+export const DURATIONS = [10_000, 20_000, 30_000, 60_000];
 export const MAX_NAME = 24;
 export const MAX_PLAYERS = 60;
 
@@ -51,6 +59,10 @@ export type PublicState = {
     durationMs: number;
     /** Time left on the open question; 0 otherwise. */
     remainingMs: number;
+    /** Time until the reveal or leaderboard moves on by itself; 0 in other phases. */
+    nextInMs: number;
+    /** The player who controls the game from their phone (the first to join), or null with no players. */
+    hostId: string | null;
     players: PublicPlayer[];
     question: { prompt: string; options: string[]; topic: string } | null;
     reveal: {
@@ -68,7 +80,26 @@ export type PublicState = {
         streaks: Record<string, number>;
     } | null;
     leaderboard: RankedPlayer[];
-    summary: { groupRightCount: number; questions: { prompt: string; correct: string; rightCount: number; answeredCount: number; groupRight: boolean }[] } | null;
+    /** At the end: every question played, for reviewing (right answer, votes, explanation, each player's answer). */
+    summary: { groupRightCount: number; questions: ReviewQuestion[] } | null;
+};
+
+export type ReviewQuestion = {
+    prompt: string;
+    topic: string;
+    options: string[];
+    correctIndex: number;
+    /** The right answer's text. */
+    correct: string;
+    counts: number[];
+    groupChoice: number | null;
+    groupRight: boolean;
+    rightCount: number;
+    answeredCount: number;
+    explanation: string;
+    sayIt: string | null;
+    /** Each player's choice (players who did not answer are absent). */
+    answers: Record<string, number>;
 };
 
 /** Trims, collapses spaces, removes control characters and limits a player's name. */
@@ -93,7 +124,10 @@ export class GameEngine {
     durationMs: number;
     phase: GamePhase = 'lobby';
     q = -1;
+    hostId: string | null = null;
     private startedAt = 0;
+    /** When the reveal or the leaderboard started (for moving on by itself). */
+    private phaseAt = 0;
     private players = new Map<string, Player>();
     private results: QuestionResult[] = [];
 
@@ -124,11 +158,44 @@ export class GameEngine {
         }
         if (this.players.size >= MAX_PLAYERS) return null;
         this.players.set(id, { id, name, score: 0, streak: 0, answers: new Map(), points: new Map() });
+        this.hostId ??= id;
         return name;
     }
 
+    /** Removes a player. A removed host is replaced by the next player in joining order. */
     remove(id: string) {
         this.players.delete(id);
+        if (this.hostId === id) this.hostId = this.players.keys().next().value ?? null;
+    }
+
+    /** Makes another player the host. */
+    transferHost(to: string): boolean {
+        if (!this.players.has(to)) return false;
+        this.hostId = to;
+        return true;
+    }
+
+    setDuration(ms: number): boolean {
+        if (this.phase !== 'lobby' || !DURATIONS.includes(ms)) return false;
+        this.durationMs = ms;
+        return true;
+    }
+
+    /**
+     * A control from a player's phone: only the host's count. Actions: start, reveal (end the question now), next,
+     * end, transfer (`arg`: the new host's ID), duration (`arg`: milliseconds). Returns whether anything changed.
+     */
+    control(id: string, action: string, arg: string | number | null, now: number): boolean {
+        if (id !== this.hostId) return false;
+        const before = `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}`;
+        if (action === 'start') this.start(now);
+        else if (action === 'reveal') this.reveal(now);
+        else if (action === 'next') this.next(now);
+        else if (action === 'end') this.finish(now);
+        else if (action === 'transfer') this.transferHost(String(arg));
+        else if (action === 'duration') this.setDuration(Number(arg));
+        else return false;
+        return before !== `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}`;
     }
 
     has(id: string) {
@@ -175,8 +242,9 @@ export class GameEngine {
     }
 
     /** Closes the open question and scores it. */
-    reveal() {
+    reveal(now: number) {
         if (this.phase !== 'question') return;
+        this.phaseAt = now;
         const question = this.questions[this.q];
         const counts = question.options.map(() => 0);
         let rightCount = 0;
@@ -209,13 +277,25 @@ export class GameEngine {
 
     /** Reveal → leaderboard (or the end after the last question); leaderboard → next question. */
     next(now: number) {
-        if (this.phase === 'reveal') this.phase = this.q + 1 >= this.questions.length ? 'end' : 'leaderboard';
-        else if (this.phase === 'leaderboard') this.open(this.q + 1, now);
+        if (this.phase === 'reveal') {
+            this.phase = this.q + 1 >= this.questions.length ? 'end' : 'leaderboard';
+            this.phaseAt = now;
+        } else if (this.phase === 'leaderboard') this.open(this.q + 1, now);
+    }
+
+    /** Time until the reveal or the leaderboard moves on by itself (0 in other phases). */
+    nextInMs(now: number): number {
+        return this.phase === 'reveal' || this.phase === 'leaderboard' ? Math.max(0, AUTO_ADVANCE_MS - (now - this.phaseAt)) : 0;
+    }
+
+    /** The reveal or the leaderboard has been shown for AUTO_ADVANCE_MS: time to move on. */
+    shouldAdvance(now: number): boolean {
+        return (this.phase === 'reveal' || this.phase === 'leaderboard') && this.nextInMs(now) <= 0;
     }
 
     /** Ends the game early (after the current reveal, or straight away). */
-    finish() {
-        if (this.phase === 'question') this.reveal();
+    finish(now: number) {
+        if (this.phase === 'question') this.reveal(now);
         this.phase = 'end';
     }
 
@@ -255,6 +335,8 @@ export class GameEngine {
             total: this.questions.length,
             durationMs: this.durationMs,
             remainingMs: this.remainingMs(now),
+            nextInMs: this.nextInMs(now),
+            hostId: this.hostId,
             players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, score: p.score, answered: this.phase === 'question' && p.answers.has(this.q) })),
             question: showQuestion && question ? { prompt: question.prompt, options: question.options, topic: question.topic } : null,
             reveal:
@@ -278,13 +360,29 @@ export class GameEngine {
                 this.phase === 'end'
                     ? {
                           groupRightCount: done.filter(({ r, i }) => r.groupChoice === this.questions[i].correct).length,
-                          questions: done.map(({ r, i }) => ({
-                              prompt: this.questions[i].prompt,
-                              correct: this.questions[i].options[this.questions[i].correct],
-                              rightCount: r.rightCount,
-                              answeredCount: r.answeredCount,
-                              groupRight: r.groupChoice === this.questions[i].correct,
-                          })),
+                          questions: done.map(({ r, i }) => {
+                              const q = this.questions[i];
+                              const answers: Record<string, number> = {};
+                              for (const p of this.players.values()) {
+                                  const a = p.answers.get(i);
+                                  if (a) answers[p.id] = a.choice;
+                              }
+                              return {
+                                  prompt: q.prompt,
+                                  topic: q.topic,
+                                  options: q.options,
+                                  correctIndex: q.correct,
+                                  correct: q.options[q.correct],
+                                  counts: r.counts,
+                                  groupChoice: r.groupChoice,
+                                  groupRight: r.groupChoice === q.correct,
+                                  rightCount: r.rightCount,
+                                  answeredCount: r.answeredCount,
+                                  explanation: q.explanation,
+                                  sayIt: q.sayIt,
+                                  answers,
+                              };
+                          }),
                       }
                     : null,
         };

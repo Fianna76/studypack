@@ -25,6 +25,9 @@ sealed interface PlayerEvent {
     data class Join(val id: String, val name: String) : PlayerEvent
 
     data class Answer(val id: String, val question: Int, val choice: Int) : PlayerEvent
+
+    /** From the host player's phone: start, reveal, next, end, transfer ([arg] = new host's ID), duration ([arg] = ms). */
+    data class Control(val id: String, val action: String, val arg: String?) : PlayerEvent
 }
 
 /**
@@ -171,6 +174,14 @@ class GameServer(
                 val q = body?.get("q")?.jsonPrimitive?.intOrNull
                 val choice = body?.get("choice")?.jsonPrimitive?.intOrNull
                 if (id != null && validId(id) && q != null && choice != null) onEvent(PlayerEvent.Answer(id, q, choice))
+                respond(socket, "204 No Content", "text/plain", ByteArray(0))
+            }
+            req.method == "POST" && req.path == "/api/control" -> {
+                val body = parse(req.body)
+                val id = body?.get("id")?.jsonPrimitive?.contentOrNull
+                val action = body?.get("action")?.jsonPrimitive?.contentOrNull
+                val arg = (body?.get("to") ?: body?.get("durationMs"))?.jsonPrimitive?.contentOrNull
+                if (id != null && validId(id) && action != null && action.length <= 16) onEvent(PlayerEvent.Control(id, action, arg))
                 respond(socket, "204 No Content", "text/plain", ByteArray(0))
             }
             else -> respond(socket, "404 Not Found", "text/plain", "not found".toByteArray())

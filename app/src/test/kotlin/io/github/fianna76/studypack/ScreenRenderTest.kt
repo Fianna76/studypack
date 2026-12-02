@@ -134,15 +134,16 @@ class ScreenRenderTest {
             start(0)
             val right = questions[0].correct
             answer("a", 0, right, 2_000); answer("b", 0, right, 3_000); answer("c", 0, (right + 1) % 4, 4_000)
-            reveal()
+            reveal(4_000)
         }
         io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 5_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
     }
 
     @Test
     fun gameEnd() = capture("game_end") {
+        // The review starts collapsed; the render shows the list.
         val g = game().apply {
-            start(0); answer("a", 0, questions[0].correct, 1_000); answer("b", 0, questions[0].correct, 4_000); answer("c", 0, questions[0].correct, 9_000); finish()
+            start(0); answer("a", 0, questions[0].correct, 1_000); answer("b", 0, questions[0].correct, 4_000); answer("c", 0, questions[0].correct, 9_000); finish(9_500)
         }
         io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 10_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
     }
