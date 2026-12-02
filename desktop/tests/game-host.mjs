@@ -83,6 +83,10 @@ export async function startHost({ title, questions, durationMs = 20000, port = 0
         start: () => (engine.start(Date.now()), broadcast()),
         reveal: () => (engine.reveal(Date.now()), broadcast()),
         next: () => (engine.next(Date.now()), broadcast()),
+        disconnectPlayers: () => {
+            for (const client of clients) client.end();
+            clients.clear();
+        },
         close: () => {
             clearInterval(timer);
             for (const c of clients) c.end();

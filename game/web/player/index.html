@@ -38,6 +38,7 @@ button { font: inherit; border: none; border-radius: 14px; cursor: pointer; }
 .opt .shape { font-size: 1.6rem; line-height: 1; flex: none; width: 1.4em; text-align: center; }
 .opt0 { background: var(--a); } .opt1 { background: var(--b); } .opt2 { background: var(--c); } .opt3 { background: var(--d); }
 .opt.locked { opacity: .35; } .opt.mine { opacity: 1; outline: 4px solid var(--text); outline-offset: 2px; }
+.opt.mine.pending { outline-color: var(--line); }
 .opt.correct { opacity: 1; } .opt.faded { opacity: .3; }
 .banner { border-radius: 18px; padding: 18px; color: #fff; text-align: center; }
 .banner.right { background: #26890c; } .banner.wrong { background: #c0192f; } .banner.none { background: #6b6b7a; }
@@ -82,6 +83,9 @@ details.review[open] summary { margin-bottom: 10px; }
 'use strict';
 const SHAPES = ['▲', '◆', '●', '■'];
 const LETTERS = 'ABCD';
+const ANSWER_RETRIES = 3;
+const ANSWER_CONFIRMATION_MS = 1500;
+const ANSWER_RETRY_DELAY_MS = 300;
 // On a local network the API is at /api; through the online relay, under /r/<ROOM CODE>/api.
 const BASE = (location.pathname.match(/^\/r\/[A-Za-z0-9]{4,8}/) || [''])[0];
 const ROOM = BASE ? BASE.slice(3).toUpperCase() : '';
@@ -92,7 +96,7 @@ let state = null;
 let events = null;
 let deadline = 0;
 let nextDeadline = 0;
-let pending = null; // { q, choice } sent but not yet in the state
+let pending = null; // The selected answer and its latest submission attempt for this question.
 let joinTried = false;
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
@@ -118,8 +122,8 @@ function math(text) {
   return out + esc(src.slice(last)).replace(/\u0000/g, '$');
 }
 
-async function post(path, body) {
-  const res = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+async function post(path, body, signal) {
+  const res = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.status === 204 ? null : res.json();
 }
@@ -135,8 +139,10 @@ function connect() {
   if (events) events.close();
   events = new EventSource(BASE + '/api/events?id=' + encodeURIComponent(me.id));
   events.onmessage = (e) => {
-    document.getElementById('lost').hidden = true;
-    try { onState(JSON.parse(e.data)); } catch {}
+    try {
+      onState(JSON.parse(e.data));
+      document.getElementById('lost').hidden = true;
+    } catch {}
   };
   events.onerror = () => { document.getElementById('lost').hidden = false; };
 }
@@ -147,9 +153,16 @@ function onState(s) {
   if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
   nextDeadline = s.nextInMs > 0 ? Date.now() + s.nextInMs : 0;
   if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
-  if (changedQuestion) pending = null;
+  const player = myPlayer();
+  // Once sending stops, wait for the host to report that no answer was recorded before letting the player pick again.
+  const clearSelection = changedQuestion || (pending?.finished && player?.answered === false);
+  if (pending && (clearSelection || player?.answered)) {
+    clearTimeout(pending.timer);
+    pending.controller?.abort();
+    if (clearSelection) pending = null;
+  }
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
-  if (me && !s.players.some((p) => p.id === me.id)) {
+  if (me && !player) {
     if (!joinTried) { joinTried = true; join(me.name).catch(() => {}); }
   } else joinTried = false;
   render();
@@ -264,12 +277,13 @@ function renderQuestion(s, p) {
     const mine = pending?.q === s.q ? pending.choice : null;
     const locked = p.answered || mine !== null;
     const answered = s.players.filter((x) => x.answered).length;
+    const mineClass = p.answered ? 'mine' : 'mine pending';
     app.innerHTML = header() + `
       <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
       <div class="timer"><div id="bar"></div></div>
       <div class="prompt">${math(s.question.prompt)}</div>
-      <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
-      <p class="center dim">${locked ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : `<span id="left"></span>`}</p>` + hostBar();
+      <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? mineClass : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
+      <p class="center dim">${p.answered ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : '<span id="left"></span>'}</p>` + hostBar();
     app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
     return;
   }
@@ -333,12 +347,40 @@ function reviewHtml(s) {
     }).join('');
 }
 
-async function answer(choice) {
-  if (!state || state.phase !== 'question' || pending?.q === state.q) return;
-  pending = { q: state.q, choice };
+function answer(choice) {
+  const player = myPlayer();
+  if (state?.phase !== 'question' || !player || player.answered || pending || Date.now() >= deadline) return;
+  const submission = { id: player.id, q: state.q, choice };
+  pending = submission;
   if (navigator.vibrate) navigator.vibrate(30);
   render();
-  try { await post('/api/answer', { id: me.id, q: state.q, choice }); } catch { pending = null; render(); }
+  sendAnswer(submission);
+}
+
+function sendAnswer(submission, retries = 0) {
+  const player = myPlayer();
+  if (pending !== submission || player?.id !== submission.id || player.answered) return;
+  if (Date.now() >= deadline) {
+    submission.finished = true;
+    return;
+  }
+  const controller = new AbortController();
+  submission.controller = controller;
+  const retry = () => {
+    if (controller.signal.aborted) return;
+    clearTimeout(submission.timer);
+    controller.abort();
+    if (retries >= ANSWER_RETRIES) {
+      submission.finished = true;
+      return;
+    }
+    const nextRetry = retries + 1;
+    submission.timer = setTimeout(() => sendAnswer(submission, nextRetry), ANSWER_RETRY_DELAY_MS * nextRetry);
+  };
+  // The POST can succeed before the host records the vote. Wait for the host's state update.
+  submission.timer = setTimeout(retry, ANSWER_CONFIRMATION_MS);
+  const { id, q, choice } = submission;
+  void post('/api/answer', { id, q, choice }, controller.signal).catch(retry);
 }
 
 function tick() {
