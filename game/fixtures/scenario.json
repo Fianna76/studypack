@@ -1,0 +1,1889 @@
+{
+  "title": "Circuit basics",
+  "durationMs": 10000,
+  "questions": [
+    {
+      "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+      "options": [
+        "×2",
+        "×4",
+        "×½",
+        "No change"
+      ],
+      "correct": 1,
+      "explanation": "$P = V^2/R$.",
+      "sayIt": "Power goes with V squared.",
+      "topic": "Ohm's law"
+    },
+    {
+      "prompt": "Two 10 kΩ in parallel?",
+      "options": [
+        "20 kΩ",
+        "10 kΩ",
+        "5 kΩ",
+        "2.5 kΩ"
+      ],
+      "correct": 2,
+      "explanation": "Equal resistors in parallel halve.",
+      "sayIt": null,
+      "topic": "Series & parallel"
+    },
+    {
+      "prompt": "τ for 1 kΩ and 1 µF?",
+      "options": [
+        "1 ms",
+        "1 s",
+        "1 µs",
+        "10 ms"
+      ],
+      "correct": 0,
+      "explanation": "τ = RC.",
+      "sayIt": null,
+      "topic": "RC circuits"
+    }
+  ],
+  "steps": [
+    {
+      "step": [
+        "join",
+        "p1",
+        "Aoife"
+      ],
+      "result": "Aoife",
+      "now": 0,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "lobby",
+        "q": -1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "join",
+        "p2",
+        "Ben"
+      ],
+      "result": "Ben",
+      "now": 0,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "lobby",
+        "q": -1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "join",
+        "p3",
+        "aoife"
+      ],
+      "result": "aoife 2",
+      "now": 0,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "lobby",
+        "q": -1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "start",
+        1000
+      ],
+      "result": null,
+      "now": 1000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 10000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p1",
+        0,
+        1,
+        3000
+      ],
+      "result": true,
+      "now": 3000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 8000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p2",
+        0,
+        0,
+        4000
+      ],
+      "result": true,
+      "now": 4000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 7000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p1",
+        0,
+        2,
+        4500
+      ],
+      "result": false,
+      "now": 4500,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 6500,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "state",
+        6000
+      ],
+      "result": null,
+      "now": 6000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 5000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p3",
+        0,
+        1,
+        9000
+      ],
+      "result": true,
+      "now": 9000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 2000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "answered": true
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 0,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 1
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "reveal"
+      ],
+      "result": null,
+      "now": 9000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 900,
+            "p2": 0,
+            "p3": 600
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "next",
+        12000
+      ],
+      "result": null,
+      "now": 12000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "join",
+        "p4",
+        "  Late   Comer "
+      ],
+      "result": "Late Comer",
+      "now": 12000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 0,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "next",
+        13000
+      ],
+      "result": null,
+      "now": 13000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 10000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p1",
+        1,
+        2,
+        14000
+      ],
+      "result": true,
+      "now": 14000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 9000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p2",
+        1,
+        2,
+        15000
+      ],
+      "result": true,
+      "now": 15000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 8000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p4",
+        1,
+        2,
+        16000
+      ],
+      "result": true,
+      "now": 16000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 7000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": true
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "state",
+        23000
+      ],
+      "result": null,
+      "now": 23000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": true
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "answered": true
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 900,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "reveal"
+      ],
+      "result": null,
+      "now": 23000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Two 10 kΩ in parallel?",
+          "options": [
+            "20 kΩ",
+            "10 kΩ",
+            "5 kΩ",
+            "2.5 kΩ"
+          ],
+          "topic": "Series & parallel"
+        },
+        "reveal": {
+          "correct": 2,
+          "counts": [
+            0,
+            0,
+            3,
+            0
+          ],
+          "groupChoice": 2,
+          "groupRight": true,
+          "rightCount": 3,
+          "answeredCount": 3,
+          "explanation": "Equal resistors in parallel halve.",
+          "sayIt": null,
+          "answers": {
+            "p1": 2,
+            "p2": 2,
+            "p4": 2
+          },
+          "points": {
+            "p1": 1050,
+            "p2": 900,
+            "p3": 0,
+            "p4": 850
+          },
+          "streaks": {
+            "p1": 2,
+            "p2": 1,
+            "p3": 0,
+            "p4": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 4
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "next",
+        24000
+      ],
+      "result": null,
+      "now": 24000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 600,
+            "rank": 4
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "remove",
+        "p3"
+      ],
+      "result": null,
+      "now": 24000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 1,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "next",
+        25000
+      ],
+      "result": null,
+      "now": 25000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 2,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 10000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "τ for 1 kΩ and 1 µF?",
+          "options": [
+            "1 ms",
+            "1 s",
+            "1 µs",
+            "10 ms"
+          ],
+          "topic": "RC circuits"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p2",
+        2,
+        0,
+        26000
+      ],
+      "result": true,
+      "now": 26000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 2,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 9000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "τ for 1 kΩ and 1 µF?",
+          "options": [
+            "1 ms",
+            "1 s",
+            "1 µs",
+            "10 ms"
+          ],
+          "topic": "RC circuits"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "answer",
+        "p4",
+        2,
+        3,
+        27000
+      ],
+      "result": true,
+      "now": 27000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "question",
+        "q": 2,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 8000,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "answered": true
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": true
+          }
+        ],
+        "question": {
+          "prompt": "τ for 1 kΩ and 1 µF?",
+          "options": [
+            "1 ms",
+            "1 s",
+            "1 µs",
+            "10 ms"
+          ],
+          "topic": "RC circuits"
+        },
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 900,
+            "rank": 2
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "finish"
+      ],
+      "result": null,
+      "now": 27000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "end",
+        "q": 2,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": {
+          "groupRightCount": 2,
+          "questions": [
+            {
+              "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+              "correct": "×4",
+              "rightCount": 2,
+              "answeredCount": 3,
+              "groupRight": true
+            },
+            {
+              "prompt": "Two 10 kΩ in parallel?",
+              "correct": "5 kΩ",
+              "rightCount": 3,
+              "answeredCount": 3,
+              "groupRight": true
+            },
+            {
+              "prompt": "τ for 1 kΩ and 1 µF?",
+              "correct": "1 ms",
+              "rightCount": 1,
+              "answeredCount": 2,
+              "groupRight": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step": [
+        "state",
+        28000
+      ],
+      "result": null,
+      "now": 28000,
+      "state": {
+        "v": 1,
+        "title": "Circuit basics",
+        "phase": "end",
+        "q": 2,
+        "total": 3,
+        "durationMs": 10000,
+        "remainingMs": 0,
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 1950,
+            "answered": false
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 1950,
+            "rank": 1
+          },
+          {
+            "id": "p4",
+            "name": "Late Comer",
+            "score": 850,
+            "rank": 3
+          }
+        ],
+        "summary": {
+          "groupRightCount": 2,
+          "questions": [
+            {
+              "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+              "correct": "×4",
+              "rightCount": 2,
+              "answeredCount": 3,
+              "groupRight": true
+            },
+            {
+              "prompt": "Two 10 kΩ in parallel?",
+              "correct": "5 kΩ",
+              "rightCount": 3,
+              "answeredCount": 3,
+              "groupRight": true
+            },
+            {
+              "prompt": "τ for 1 kΩ and 1 µF?",
+              "correct": "1 ms",
+              "rightCount": 1,
+              "answeredCount": 2,
+              "groupRight": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

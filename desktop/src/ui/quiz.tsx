@@ -90,6 +90,21 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
         if (!asked.length) return;
         s.go({ name: 'quiz', session: { moduleCode: code, title, packIds: data.packs.map((p) => p.info.id), asked, examMode, mode: chosen, seed, topicNames: names } });
     }
+    /** A group game with the same questions: players join from their phones and vote. */
+    function playTogether() {
+        if (!data || count === 0) return;
+        const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+        const asked = buildSession(pool, chosen, data.history, seededRandom(seed));
+        const questions = asked.map((a) => ({
+            prompt: a.question.prompt,
+            options: optionsOf(a),
+            correct: correctIndexOf(a),
+            explanation: a.question.explanation,
+            sayIt: a.question.sayIt ?? null,
+            topic: names[a.question.topicId] ?? a.question.topicId,
+        }));
+        s.go({ name: 'game', setup: { title, questions } });
+    }
 
     return (
         <div class="screen">
@@ -145,9 +160,14 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
                 </label>
                 <div class="start-row">
                     <span class="dim">{count ? `${plural(count, 'question', 'questions')} from ${plural(topicCount, 'topic', 'topics')}` : 'No questions match. Pick at least one topic.'}</span>
-                    <button class="filled-btn big" disabled={count === 0} onClick={start} title="Start (Enter)">
-                        Start
-                    </button>
+                    <span class="row">
+                        <button class="tonal-btn big" disabled={count === 0} onClick={playTogether} title="Host a group game: others join from their phones and vote">
+                            <Icon name="group" /> Play together
+                        </button>
+                        <button class="filled-btn big" disabled={count === 0} onClick={start} title="Start (Enter)">
+                            Start
+                        </button>
+                    </span>
                 </div>
             </main>
         </div>

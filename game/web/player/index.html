@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>StudyPack · Play together</title>
+<!--
+    The player's page of a StudyPack group game. The host's app (desktop or Android) serves it on the local network;
+    players open it in any browser. Protocol (docs/GROUP_GAME.md): POST /api/join, GET /api/events (Server-Sent
+    Events carrying the game's public state), POST /api/answer. No dependencies; /katex.js draws formulas when present.
+-->
+<style>
+:root { --bg:#f6f5ff; --card:#fff; --text:#1b1b21; --dim:#5d5e72; --line:#d9d8e6; --primary:#4355b9; --right:#1b7a3d; --wrong:#ba1a1a; --amber:#8a5300;
+  --a:#e21b3c; --b:#1368ce; --c:#d89e00; --d:#26890c; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121318; --card:#1f1f27; --text:#e4e1e9; --dim:#a9a9bc; --line:#3a3a46; --primary:#bac3ff; --right:#7ddc93; --wrong:#ffb4ab; --amber:#ffb951; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+main { max-width: 640px; margin: 0 auto; padding: 14px 16px 32px; min-height: 100vh; display: flex; flex-direction: column; gap: 14px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; color: var(--dim); }
+header strong { color: var(--text); }
+h1 { font-size: 1.5rem; margin: 0; } h2 { font-size: 1.25rem; margin: 0; }
+.card { background: var(--card); border-radius: 18px; padding: 16px; border: 1px solid var(--line); }
+.center { text-align: center; }
+.dim { color: var(--dim); } .small { font-size: .88rem; }
+input { font: inherit; width: 100%; padding: 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font-size: 1.15rem; }
+button { font: inherit; border: none; border-radius: 14px; cursor: pointer; }
+.primary { background: var(--primary); color: var(--bg); padding: 14px; font-weight: 700; font-size: 1.1rem; width: 100%; }
+.primary:disabled { opacity: .5; }
+.prompt { font-size: 1.2rem; font-weight: 650; }
+.topic { color: var(--primary); font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.timer { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.timer > div { height: 100%; background: var(--primary); transition: width .25s linear; }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 420px) { .options { grid-template-columns: 1fr; } }
+.opt { color: #fff; min-height: 84px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 1.02rem; font-weight: 600; box-shadow: 0 3px 0 rgb(0 0 0 / .22); }
+.opt:active { transform: translateY(2px); box-shadow: none; }
+.opt .shape { font-size: 1.6rem; line-height: 1; flex: none; width: 1.4em; text-align: center; }
+.opt0 { background: var(--a); } .opt1 { background: var(--b); } .opt2 { background: var(--c); } .opt3 { background: var(--d); }
+.opt.locked { opacity: .35; } .opt.mine { opacity: 1; outline: 4px solid var(--text); outline-offset: 2px; }
+.opt.correct { opacity: 1; } .opt.faded { opacity: .3; }
+.banner { border-radius: 18px; padding: 18px; color: #fff; text-align: center; }
+.banner.right { background: #26890c; } .banner.wrong { background: #c0192f; } .banner.none { background: #6b6b7a; }
+.banner .big { font-size: 1.6rem; font-weight: 800; }
+.bars { display: grid; gap: 8px; }
+.bar { display: grid; grid-template-columns: 1.6em 1fr 2.2em; align-items: center; gap: 8px; }
+.bar .track { height: 26px; border-radius: 8px; background: var(--line); overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 8px; min-width: 2px; }
+.bar .n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.rank { display: flex; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.rank:last-child { border-bottom: none; } .rank.me { font-weight: 800; color: var(--primary); }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--line); font-size: .85rem; margin: 2px; }
+.say { border-left: 4px solid var(--amber); padding-left: 10px; }
+.lost { position: fixed; inset: auto 12px 12px 12px; background: var(--wrong); color: #fff; padding: 12px 16px; border-radius: 12px; text-align: center; }
+.math-display { display: block; text-align: center; margin: 6px 0; overflow-x: auto; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app"><p class="dim center">Connecting…</p></main>
+<div id="lost" class="lost" hidden>Lost the connection to the host. Reconnecting…</div>
+<script>
+'use strict';
+const SHAPES = ['▲', '◆', '●', '■'];
+const LETTERS = 'ABCD';
+const KEY = 'studypack.game.player';
+const app = document.getElementById('app');
+let me = load();
+let state = null;
+let events = null;
+let deadline = 0;
+let pending = null; // { q, choice } sent but not yet in the state
+let joinTried = false;
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
+function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+
+/** Text with $…$ / $$…$$ / \(…\) / \[…\] formulas, as HTML: formulas through KaTeX (MathML) when it loaded. */
+function math(text) {
+  // \$ is a literal dollar: hidden from the formula pattern (no lookbehind: older iOS Safari cannot parse one).
+  const src = String(text ?? '').replace(/\\\$/g, '\u0000');
+  const re = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index)).replace(/\u0000/g, '$');
+    const display = m[1] !== undefined || m[2] !== undefined;
+    const latex = m[1] ?? m[2] ?? m[3] ?? m[4];
+    let html = null;
+    try { if (window.katex) html = katex.renderToString(latex, { output: 'mathml', throwOnError: true, displayMode: display }); } catch {}
+    out += html ? (display ? `<span class="math-display">${html}</span>` : html) : `<code>${esc(latex.replace(/\u0000/g, '\\$'))}</code>`;
+    last = re.lastIndex;
+  }
+  return out + esc(src.slice(last)).replace(/\u0000/g, '$');
+}
+
+async function post(path, body) {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.status === 204 ? null : res.json();
+}
+
+async function join(name) {
+  const r = await post('/api/join', { id: me?.id ?? null, name });
+  me = { id: r.id, name };
+  save(me);
+  connect();
+}
+
+function connect() {
+  if (events) events.close();
+  events = new EventSource('/api/events?id=' + encodeURIComponent(me.id));
+  events.onmessage = (e) => {
+    document.getElementById('lost').hidden = true;
+    try { onState(JSON.parse(e.data)); } catch {}
+  };
+  events.onerror = () => { document.getElementById('lost').hidden = false; };
+}
+
+function onState(s) {
+  const changedQuestion = !state || state.q !== s.q || state.phase !== s.phase;
+  state = s;
+  if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
+  if (changedQuestion) pending = null;
+  // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
+  if (me && !s.players.some((p) => p.id === me.id)) {
+    if (!joinTried) { joinTried = true; join(me.name).catch(() => {}); }
+  } else joinTried = false;
+  render();
+}
+
+function myPlayer() { return state?.players.find((p) => p.id === me?.id); }
+function rankOf(id) { return state.leaderboard.find((p) => p.id === id); }
+
+function header() {
+  const p = myPlayer();
+  return `<header><span>${esc(state?.title || 'StudyPack')}</span>${p ? `<span><strong>${esc(p.name)}</strong> · ${p.score.toLocaleString()} pts</span>` : ''}</header>`;
+}
+
+function renderJoin(error) {
+  app.innerHTML = `
+    <header><span>StudyPack · Play together</span></header>
+    <div class="card"><h1>Join the game</h1><p class="dim">Pick a name the others will see.</p>
+      <form id="f"><input id="name" maxlength="24" autocomplete="nickname" placeholder="Your name" value="${esc(me?.name || '')}" required>
+      <p class="small" style="color:var(--wrong)">${esc(error || '')}</p>
+      <button class="primary" id="go">Join</button></form></div>`;
+  const form = document.getElementById('f');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('name').value.trim();
+    if (!name) return;
+    document.getElementById('go').disabled = true;
+    try { await join(name); } catch { renderJoin("Couldn't reach the host. Check you're on the same Wi-Fi."); }
+  };
+  document.getElementById('name').focus();
+}
+
+function render() {
+  if (!state) return;
+  const s = state;
+  const p = myPlayer();
+  if (!p) { app.innerHTML = header() + '<p class="dim center">Joining…</p>'; return; }
+  if (s.phase === 'lobby') {
+    app.innerHTML = header() + `<div class="card center"><h1>You're in!</h1><p>Waiting for the host to start.</p></div>
+      <div class="card"><p class="dim small">${s.players.length} player${s.players.length === 1 ? '' : 's'}</p>${s.players.map((x) => `<span class="pill">${esc(x.name)}</span>`).join('')}</div>
+      <p class="center"><button class="small dim" id="rename" style="background:none;text-decoration:underline">Change name</button></p>`;
+    document.getElementById('rename').onclick = () => renderJoin();
+    return;
+  }
+  if (s.phase === 'question' && s.question) {
+    const mine = pending?.q === s.q ? pending.choice : null;
+    const locked = p.answered || mine !== null;
+    const answered = s.players.filter((x) => x.answered).length;
+    app.innerHTML = header() + `
+      <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
+      <div class="timer"><div id="bar"></div></div>
+      <div class="prompt">${math(s.question.prompt)}</div>
+      <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
+      <p class="center dim">${locked ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : `<span id="left"></span>`}</p>`;
+    app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
+    tick();
+    return;
+  }
+  if (s.phase === 'reveal' && s.question && s.reveal) {
+    const r = s.reveal;
+    const choice = r.answers[me.id];
+    const pts = r.points[me.id] || 0;
+    const streak = r.streaks[me.id] || 0;
+    const banner = choice === undefined
+      ? `<div class="banner none"><div class="big">Time's up</div><div>No answer this time</div></div>`
+      : choice === r.correct
+        ? `<div class="banner right"><div class="big">Right! +${pts.toLocaleString()}</div>${streak > 1 ? `<div>🔥 ${streak} in a row</div>` : ''}</div>`
+        : `<div class="banner wrong"><div class="big">Not this time</div><div>You chose ${LETTERS[choice]}</div></div>`;
+    const max = Math.max(1, ...r.counts);
+    const group = r.groupChoice === null ? (r.answeredCount ? 'The group was split.' : 'Nobody answered.')
+      : `The group chose ${LETTERS[r.groupChoice]}: ${r.groupRight ? 'right!' : 'not right.'}`;
+    app.innerHTML = header() + banner + `
+      <div class="card"><div class="topic">Answer</div><div class="prompt">${SHAPES[r.correct]} ${math(s.question.options[r.correct])}</div></div>
+      <div class="card"><div class="bars">${r.counts.map((c, i) => `<div class="bar"><span>${SHAPES[i]}</span><div class="track"><div class="fill" style="width:${(c / max) * 100}%;background:var(--${'abcd'[i]})"></div></div><span class="n">${c}</span></div>`).join('')}</div>
+        <p class="small">${esc(group)} ${r.rightCount} of ${s.players.length} right.</p></div>
+      <div class="card"><div class="topic">Why</div><div>${math(r.explanation)}</div>${r.sayIt ? `<div class="say" style="margin-top:10px"><div class="topic" style="color:var(--amber)">Say it</div>${math(r.sayIt)}</div>` : ''}</div>`;
+    return;
+  }
+  if (s.phase === 'leaderboard' || s.phase === 'end') {
+    const mine = rankOf(me.id);
+    const top = s.leaderboard.slice(0, 5);
+    const end = s.phase === 'end';
+    app.innerHTML = header() + `
+      <div class="card center"><h1>${end ? (mine?.rank === 1 ? '🏆 You won!' : 'Game over') : 'Leaderboard'}</h1>
+        ${mine ? `<p>You're <strong>${ordinal(mine.rank)}</strong> of ${s.leaderboard.length} · ${mine.score.toLocaleString()} points</p>` : ''}
+        ${end && s.summary ? `<p class="dim small">The group's choice was right on ${s.summary.groupRightCount} of ${s.summary.questions.length} questions.</p>` : '<p class="dim small">Next question coming up…</p>'}</div>
+      <div class="card">${top.map((x) => `<div class="rank ${x.id === me.id ? 'me' : ''}"><span>${ordinal(x.rank)} ${esc(x.name)}</span><span>${x.score.toLocaleString()}</span></div>`).join('')}
+      ${mine && mine.rank > 5 ? `<div class="rank me"><span>${ordinal(mine.rank)} ${esc(myPlayer().name)}</span><span>${mine.score.toLocaleString()}</span></div>` : ''}</div>`;
+    return;
+  }
+}
+
+async function answer(choice) {
+  if (!state || state.phase !== 'question' || pending?.q === state.q) return;
+  pending = { q: state.q, choice };
+  if (navigator.vibrate) navigator.vibrate(30);
+  render();
+  try { await post('/api/answer', { id: me.id, q: state.q, choice }); } catch { pending = null; render(); }
+}
+
+function tick() {
+  const bar = document.getElementById('bar');
+  if (!bar || state?.phase !== 'question') return;
+  const left = Math.max(0, deadline - Date.now());
+  bar.style.width = (100 * left / state.durationMs) + '%';
+  const label = document.getElementById('left');
+  if (label) label.textContent = Math.ceil(left / 1000) + ' s left';
+}
+setInterval(tick, 250);
+
+if (me?.id && me?.name) connect(); else renderJoin();
+</script>
+<script src="/katex.js" async onload="render()"></script>
+</body>
+</html>

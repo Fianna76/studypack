@@ -1,10 +1,15 @@
 //! StudyPack desktop: a Tauri shell around the web app in ../src (built to ../dist). Everything is stored by the web app
 //! in the webview's IndexedDB, in this app's own data folder. Rust only does what the webview cannot: call the Drive
-//! sync relay without CORS restrictions, and tell the app the computer's name.
+//! sync relay without CORS restrictions, tell the app the computer's name, and serve a group game to players' browsers
+//! on the local network (game.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod game;
+
 use serde::Serialize;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::{Emitter, State};
 
 #[derive(Serialize)]
 struct RelayResponse {
@@ -56,9 +61,67 @@ fn device_name() -> String {
     gethostname::gethostname().to_string_lossy().into_owned()
 }
 
+/// Opens a web address in the default browser (joining someone else's group game). Only http(s) addresses.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) || url.contains(char::is_whitespace) {
+        return Err("not a web address".into());
+    }
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(&url).spawn();
+    result.map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The running group game server, if any.
+#[derive(Default)]
+struct Game(Mutex<Option<game::GameServer>>);
+
+#[derive(Serialize)]
+struct GameInfo {
+    port: u16,
+    addresses: Vec<String>,
+}
+
+/// Starts serving a group game: `page` is the player page and `katex` the formula renderer it loads. Player events
+/// arrive in the app as "game-event"s. Starting again replaces the running server.
+#[tauri::command]
+fn game_start(app: tauri::AppHandle, game: State<Game>, page: String, katex: String) -> Result<GameInfo, String> {
+    let mut slot = game.0.lock().unwrap();
+    if let Some(old) = slot.take() {
+        old.stop();
+    }
+    let sink: game::EventSink = Arc::new(move |event| {
+        let _ = app.emit("game-event", event);
+    });
+    let server = game::GameServer::start(page.into_bytes(), katex.into_bytes(), sink).map_err(|e| e.to_string())?;
+    let info = GameInfo { port: server.port, addresses: game::local_addresses() };
+    *slot = Some(server);
+    Ok(info)
+}
+
+/// Sends the game's public state to every player.
+#[tauri::command]
+fn game_broadcast(game: State<Game>, state: String) {
+    if let Some(server) = game.0.lock().unwrap().as_ref() {
+        server.broadcast(&state);
+    }
+}
+
+#[tauri::command]
+fn game_stop(game: State<Game>) {
+    if let Some(server) = game.0.lock().unwrap().take() {
+        server.stop();
+    }
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![relay_post, device_name])
+        .manage(Game::default())
+        .invoke_handler(tauri::generate_handler![relay_post, device_name, game_start, game_broadcast, game_stop, open_url])
         .run(tauri::generate_context!())
         .expect("error while running StudyPack");
 }

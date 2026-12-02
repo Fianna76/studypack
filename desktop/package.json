@@ -20,6 +20,7 @@
   "dependencies": {
     "katex": "^0.16.22",
     "pdfjs-dist": "^4.10.38",
-    "preact": "^11.2.0"
+    "preact": "^11.2.0",
+    "qrcode-generator": "^2.0.4"
   }
 }

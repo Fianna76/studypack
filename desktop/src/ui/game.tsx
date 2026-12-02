@@ -1,0 +1,337 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import type { GameQuestion } from '../game/engine.ts';
+import { DURATIONS, HostSession, tauriTransport, type GameTransport } from '../game/host.ts';
+import { qrPath } from '../game/qr.ts';
+import { Confirm, Icon, MathText, TopBar, useKeys, useServices } from './common.tsx';
+
+const SHAPES = ['▲', '◆', '●', '■'];
+const LETTERS = 'ABCD';
+
+export type GameSetup = { title: string; questions: GameQuestion[] };
+
+async function playerAssets() {
+    const [page, katex] = await Promise.all([fetch('player/index.html').then((r) => r.text()), fetch('player/katex.js').then((r) => r.text())]);
+    return { page, katex };
+}
+
+/**
+ * Hosting a group game ("Play together"): players join from their own phones or laptops on the same network, by the
+ * QR code or the address, and vote on each question; this screen is the one everyone watches.
+ */
+export function GameHost({ setup, transport = tauriTransport() }: { setup: GameSetup; transport?: GameTransport | null }) {
+    const s = useServices();
+    const session = useMemo(() => (transport ? new HostSession(transport, setup.title, setup.questions, 20_000) : null), []);
+    const [, setTick] = useState(0);
+    const [ending, setEnding] = useState(false);
+    useEffect(() => {
+        if (!session) return;
+        const off = session.subscribe(() => setTick((t) => t + 1));
+        void playerAssets().then((a) => session.open(a));
+        return () => {
+            off();
+            session.close();
+        };
+    }, [session]);
+
+    const e = session?.engine;
+    useKeys((ev) => {
+        if (!session || !e) return;
+        if (ev.key === 'Escape') setEnding(true);
+        else if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowRight') {
+            if (e.phase === 'lobby' && e.playerCount > 0) session.start();
+            else if (e.phase === 'question') session.revealNow();
+            else if (e.phase === 'reveal' || e.phase === 'leaderboard') session.next();
+            else return;
+        } else return;
+        ev.preventDefault();
+    }, [session]);
+
+    if (!session || !e) {
+        return (
+            <div class="screen">
+                <TopBar title="Play together" onBack={s.back} />
+                <p class="center dim">Hosting a group game needs the StudyPack desktop or Android app: it runs a small server that players' browsers connect to.</p>
+            </div>
+        );
+    }
+    const state = e.publicState(Date.now());
+    const leave = () => (e.phase === 'lobby' || e.phase === 'end' ? s.back() : setEnding(true));
+
+    return (
+        <div class="screen game">
+            <TopBar title={setup.title} onBack={leave}>
+                {e.phase !== 'lobby' && e.phase !== 'end' ? (
+                    <>
+                        <span class="dim">
+                            {session.joinUrl ? `Join: ${session.joinUrl.replace('http://', '')}` : ''} · {e.playerCount} playing
+                        </span>
+                        <button class="text-btn" onClick={() => setEnding(true)}>
+                            End game
+                        </button>
+                    </>
+                ) : null}
+            </TopBar>
+            <main class="content game-main">
+                {e.phase === 'lobby' ? <Lobby session={session} /> : null}
+                {e.phase === 'question' && state.question ? <QuestionView session={session} /> : null}
+                {e.phase === 'reveal' && state.reveal ? <RevealView session={session} /> : null}
+                {e.phase === 'leaderboard' ? <Leaderboard session={session} /> : null}
+                {e.phase === 'end' ? <Podium session={session} onDone={s.back} /> : null}
+            </main>
+            {ending ? (
+                <Confirm
+                    title="End the game?"
+                    body="Players see the final scores. Questions not yet played are skipped."
+                    confirm="End game"
+                    onCancel={() => setEnding(false)}
+                    onConfirm={() => {
+                        setEnding(false);
+                        session.finish();
+                    }}
+                />
+            ) : null}
+        </div>
+    );
+}
+
+function Lobby({ session }: { session: HostSession }) {
+    const e = session.engine;
+    const url = session.joinUrl;
+    const qr = useMemo(() => (url ? qrPath(url) : null), [url]);
+    const players = e.publicState(Date.now()).players;
+    return (
+        <div class="lobby">
+            <section class="join-card">
+                <h2>Join on your phone</h2>
+                <p class="dim">Same Wi-Fi as this computer, then scan or open:</p>
+                {qr ? (
+                    <svg class="qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={`QR code for ${url}`}>
+                        <rect width={qr.size} height={qr.size} fill="#fff" />
+                        <path d={qr.d} fill="#000" />
+                    </svg>
+                ) : null}
+                {url ? <p class="join-url">{url.replace('http://', '')}</p> : session.error ? null : <p class="dim">Starting…</p>}
+                {session.info && session.info.addresses.length > 1 ? (
+                    <p class="dim small">Other networks: {session.info.addresses.slice(1).map((a) => `${a}:${session.info!.port}`).join(' · ')}</p>
+                ) : null}
+                {session.error ? <p class="error">{session.error}</p> : null}
+            </section>
+            <section class="lobby-side">
+                <h2>
+                    {players.length} player{players.length === 1 ? '' : 's'}
+                </h2>
+                <div class="player-chips">
+                    {players.length === 0 ? <p class="dim">Waiting for players…</p> : null}
+                    {players.map((p) => (
+                        <span class="player-chip" key={p.id}>
+                            {p.name}
+                            <button class="chip-x" title={`Remove ${p.name}`} aria-label={`Remove ${p.name}`} onClick={() => session.remove(p.id)}>
+                                <Icon name="close" size={14} />
+                            </button>
+                        </span>
+                    ))}
+                </div>
+                <h3 class="section-title">Time per question</h3>
+                <div class="chips">
+                    {DURATIONS.map((ms) => (
+                        <button key={ms} class={`chip ${e.durationMs === ms ? 'on' : ''}`} aria-pressed={e.durationMs === ms} onClick={() => session.setDuration(ms)}>
+                            {ms / 1000} s
+                        </button>
+                    ))}
+                </div>
+                <p class="dim small">
+                    {e.questions.length} questions. A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row.
+                </p>
+                <button class="filled-btn big" disabled={players.length === 0} onClick={() => session.start()} title="Start (Enter)">
+                    Start game
+                </button>
+            </section>
+        </div>
+    );
+}
+
+function Tiles({ options, correct, counts }: { options: string[]; correct?: number; counts?: number[] }) {
+    const max = counts ? Math.max(1, ...counts) : 1;
+    return (
+        <div class="tiles">
+            {options.map((o, i) => (
+                <div key={i} class={`tile t${i} ${correct === undefined ? '' : i === correct ? 'is-right' : 'is-faded'}`}>
+                    <span class="shape">{SHAPES[i]}</span>
+                    <MathText class="grow" text={o} />
+                    {counts ? (
+                        <span class="votes" title={`${counts[i]} votes`}>
+                            <span class="vote-bar" style={{ width: `${(counts[i] / max) * 100}%` }} />
+                            {counts[i]}
+                        </span>
+                    ) : null}
+                    {correct === i ? <Icon name="check" size={26} /> : null}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+function QuestionView({ session }: { session: HostSession }) {
+    const e = session.engine;
+    const st = e.publicState(Date.now());
+    const q = st.question!;
+    const answered = st.players.filter((p) => p.answered).length;
+    const seconds = Math.ceil(st.remainingMs / 1000);
+    return (
+        <div class="game-question">
+            <div class="row">
+                <span class="topic-label grow">
+                    Question {st.q + 1} of {st.total} · {q.topic}
+                </span>
+                <span class={`countdown ${seconds <= 5 ? 'low' : ''}`}>{seconds}</span>
+            </div>
+            <div class="progress">
+                <div style={{ width: `${(st.remainingMs / st.durationMs) * 100}%` }} />
+            </div>
+            <MathText block class="game-prompt" text={q.prompt} />
+            <Tiles options={q.options} />
+            <div class="row game-foot">
+                <span class="grow">
+                    <strong>{answered}</strong> of {st.players.length} answered
+                    <span class="answered-dots">
+                        {st.players.map((p) => (
+                            <span key={p.id} class={`dot ${p.answered ? 'on' : ''}`} title={p.name} />
+                        ))}
+                    </span>
+                </span>
+                <button class="tonal-btn" onClick={() => session.revealNow()} title="Reveal now (Enter)">
+                    Reveal now
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function RevealView({ session }: { session: HostSession }) {
+    const st = session.engine.publicState(Date.now());
+    const q = st.question!;
+    const r = st.reveal!;
+    const group =
+        r.groupChoice === null
+            ? r.answeredCount
+                ? 'The group was split.'
+                : 'Nobody answered.'
+            : `The group chose ${SHAPES[r.groupChoice]} ${LETTERS[r.groupChoice]}: ${r.groupRight ? 'right!' : 'not right.'}`;
+    const last = st.q + 1 >= st.total;
+    return (
+        <div class="game-question">
+            <span class="topic-label">
+                Question {st.q + 1} of {st.total} · {q.topic}
+            </span>
+            <MathText block class="game-prompt" text={q.prompt} />
+            <Tiles options={q.options} correct={r.correct} counts={r.counts} />
+            <div class={`group-line ${r.groupRight ? 'right' : 'wrong'}`}>
+                {group} {r.rightCount} of {st.players.length} right.
+            </div>
+            <div class="card game-why">
+                <h4>Why</h4>
+                <MathText block text={r.explanation} />
+                {r.sayIt ? (
+                    <div class="say-it">
+                        <h4>Say it</h4>
+                        <MathText block text={r.sayIt} />
+                    </div>
+                ) : null}
+            </div>
+            <div class="row game-foot">
+                <span class="grow" />
+                <button class="filled-btn big" onClick={() => session.next()} title="Next (Enter)">
+                    {last ? 'Final results' : 'Leaderboard'}
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function Leaderboard({ session }: { session: HostSession }) {
+    const st = session.engine.publicState(Date.now());
+    return (
+        <div class="game-board">
+            <h2>Leaderboard</h2>
+            <ol class="board">
+                {st.leaderboard.slice(0, 8).map((p) => (
+                    <li key={p.id}>
+                        <span class="board-rank">{p.rank}</span>
+                        <span class="grow">{p.name}</span>
+                        <span class="board-score">{p.score.toLocaleString()}</span>
+                    </li>
+                ))}
+            </ol>
+            <div class="row game-foot">
+                <span class="grow dim">
+                    Next: question {st.q + 2} of {st.total}
+                </span>
+                <button class="filled-btn big" onClick={() => session.next()} title="Next question (Enter)">
+                    Next question
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function Podium({ session, onDone }: { session: HostSession; onDone: () => void }) {
+    const st = session.engine.publicState(Date.now());
+    const top = st.leaderboard.slice(0, 3);
+    const order = [top[1], top[0], top[2]];
+    const summary = st.summary;
+    return (
+        <div class="game-board">
+            <h2>Final results</h2>
+            <div class="podium">
+                {order.map((p, i) =>
+                    p ? (
+                        <div key={p.id} class={`step step${[2, 1, 3][i]}`}>
+                            <span class="podium-name">{p.name}</span>
+                            <span class="podium-score">{p.score.toLocaleString()}</span>
+                            <div class="block">{p.rank}</div>
+                        </div>
+                    ) : (
+                        <div key={i} class="step empty" />
+                    ),
+                )}
+            </div>
+            {st.leaderboard.length > 3 ? (
+                <ol class="board compact" start={4}>
+                    {st.leaderboard.slice(3).map((p) => (
+                        <li key={p.id}>
+                            <span class="board-rank">{p.rank}</span>
+                            <span class="grow">{p.name}</span>
+                            <span class="board-score">{p.score.toLocaleString()}</span>
+                        </li>
+                    ))}
+                </ol>
+            ) : null}
+            {summary ? (
+                <>
+                    <h3 class="section-title">
+                        The group's choice was right on {summary.groupRightCount} of {summary.questions.length} questions
+                    </h3>
+                    <div class="card topic-table">
+                        {summary.questions.map((q, i) => (
+                            <div class="topic-row" key={i}>
+                                <span class="grow">
+                                    <MathText text={q.prompt} />
+                                </span>
+                                <span class={q.groupRight ? 'right-text' : 'wrong-text'}>{q.groupRight ? 'Group right' : 'Group wrong'}</span>
+                                <span class="num">
+                                    {q.rightCount}/{q.answeredCount}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </>
+            ) : null}
+            <div class="row game-foot">
+                <span class="grow" />
+                <button class="filled-btn big" onClick={onDone}>
+                    Done
+                </button>
+            </div>
+        </div>
+    );
+}

@@ -19,6 +19,9 @@ copyFileSync(join(root, 'index.html'), join(out, 'index.html'));
 copyFileSync(join(root, 'src/ui/app.css'), join(out, 'app.css'));
 copyFileSync(join(root, 'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs'), join(out, 'pdf.worker.mjs'));
 cpSync(join(root, 'public'), out, { recursive: true });
+// The group game's player page, which the app hands to its local server (shared with the Android app).
+mkdirSync(join(out, 'player'), { recursive: true });
+for (const f of ['index.html', 'katex.js']) copyFileSync(join(root, '../game/web/player', f), join(out, 'player', f));
 
 const options = {
     entryPoints: { app: join(root, 'src/main.tsx') },
