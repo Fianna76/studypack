@@ -1,7 +1,46 @@
 import { useState } from 'preact/hooks';
 import type { Db, NoteRecord, PackRecord, SessionRecord } from '../data/db.ts';
 import { isMarkedForRevision, percentOf, studyKey } from '../engine/study.ts';
-import { Confirm, EmptyState, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
+import { openExternal } from '../game/host.ts';
+import { Confirm, Dialog, EmptyState, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
+import { relayUrl } from './game.tsx';
+
+/** "Join a game": a room code (online, through the relay) or a host's address on the same Wi-Fi, opened in the browser. */
+function JoinDialog({ onClose }: { onClose: () => void }) {
+    const relay = useDbQuery((db) => relayUrl(db), []);
+    const [value, setValue] = useState('');
+    const v = value.trim();
+    const isCode = /^[A-Za-z0-9]{4,8}$/.test(v);
+    const url = isCode && relay ? `${relay}/r/${v.toUpperCase()}` : /[.:]/.test(v) ? (/^https?:\/\//.test(v) ? v : `http://${v}`) : null;
+    return (
+        <Dialog
+            title="Join a game"
+            onClose={onClose}
+            actions={
+                <>
+                    <button class="text-btn" onClick={onClose}>
+                        Cancel
+                    </button>
+                    <button
+                        class="filled-btn"
+                        disabled={!url}
+                        onClick={() => {
+                            openExternal(url!);
+                            onClose();
+                        }}>
+                        Open in browser
+                    </button>
+                </>
+            }>
+            <p class="dim">Enter the room code from the host's screen, or the address it shows for the same Wi-Fi. The game opens in your browser.</p>
+            <label class="field">
+                <span>Room code or address</span>
+                <input value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)} placeholder="K7Q2M" autoFocus spellcheck={false} />
+            </label>
+            {isCode && relay === null ? <p class="error small">Room codes need an online relay: set its address in a game's lobby first.</p> : null}
+        </Dialog>
+    );
+}
 
 type ModuleSummary = { code: string; name: string | null; packs: PackRecord[]; notes: NoteRecord[]; questions: number; lastPercent: number | null };
 
@@ -35,6 +74,7 @@ export function Library() {
     const s = useServices();
     const modules = useDbQuery(readModules);
     const [deleting, setDeleting] = useState<ModuleSummary | null>(null);
+    const [joining, setJoining] = useState(false);
     useKeys((e) => {
         if (e.key === 'i' || e.key === 'o') {
             e.preventDefault();
@@ -44,6 +84,9 @@ export function Library() {
     return (
         <div class="screen">
             <TopBar title="StudyPack">
+                <button class="text-btn" onClick={() => setJoining(true)} title="Join someone's group game">
+                    <Icon name="group" /> Join a game
+                </button>
                 <button class="text-btn" onClick={() => s.go({ name: 'sync' })} title="Drive sync">
                     <Icon name="sync" /> Drive sync
                 </button>
@@ -95,6 +138,7 @@ export function Library() {
                 )}
             </main>
             <p class="footer-hint">Drop .studypack.json files or PDFs anywhere on the window to import them.</p>
+            {joining ? <JoinDialog onClose={() => setJoining(false)} /> : null}
             {deleting ? (
                 <Confirm
                     title={`Delete ${deleting.code}?`}

@@ -5,9 +5,9 @@ name: Desktop
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'game/**', 'relay/**', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'game/**', 'relay/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: desktop/package-lock.json
+          cache-dependency-path: |
+            desktop/package-lock.json
+            relay/package-lock.json
       - run: npm ci
       - name: Unit tests (engine, storage, import, sync)
         run: npm test
@@ -47,6 +49,12 @@ jobs:
           node tests/e2e.mjs test-results
           node tests/game-e2e.mjs test-results
           node tests/game-host-e2e.mjs test-results
+      - name: Online rooms (the relay, run locally with wrangler dev)
+        run: |
+          (cd ../relay && npm ci && npm run assets && (npx wrangler dev --port 8787 > ../relay-dev.log 2>&1 &))
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/health && break; sleep 2; done
+          (cd ../relay && node tests/relay.test.mjs)
+          node tests/online-e2e.mjs test-results
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>StudyPack · Join a game</title>
+<style>
+:root { --bg:#f6f5ff; --card:#fff; --text:#1b1b21; --dim:#5d5e72; --line:#d9d8e6; --primary:#4355b9; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121318; --card:#1f1f27; --text:#e4e1e9; --dim:#a9a9bc; --line:#3a3a46; --primary:#bac3ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 440px; margin: 12vh auto 0; padding: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px; }
+h1 { margin: 0 0 6px; font-size: 1.6rem; }
+p { color: var(--dim); margin: 0 0 16px; }
+input { font: inherit; width: 100%; padding: 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font-size: 1.6rem; letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+button { font: inherit; width: 100%; margin-top: 12px; padding: 14px; border: none; border-radius: 14px; background: var(--primary); color: var(--bg); font-weight: 700; font-size: 1.1rem; }
+.err { color: #ba1a1a; min-height: 1.4em; margin: 8px 0 0; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main><div class="card">
+<h1>Join a StudyPack game</h1>
+<p>Type the room code on the host's screen.</p>
+<form id="f"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" required>
+<p class="err" id="err"></p><button>Join</button></form>
+</div></main>
+<script>
+document.getElementById('f').onsubmit = (e) => {
+  e.preventDefault();
+  const code = document.getElementById('code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length < 4) { document.getElementById('err').textContent = 'Room codes have 5 letters and numbers.'; return; }
+  location.href = '/r/' + code;
+};
+document.getElementById('code').focus();
+</script>
+</body>
+</html>

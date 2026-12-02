@@ -9,8 +9,12 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val appVersionName = "1.7.0"
-val appVersionCode = 9
+val appVersionName = "1.8.0"
+val appVersionCode = 10
+
+// The online relay for group games built in by default (game/relay.json); hosts can change it in the game lobby.
+@Suppress("UNCHECKED_CAST")
+val relayUrl = ((groovy.json.JsonSlurper().parse(rootProject.file("game/relay.json")) as Map<String, Any?>)["url"] as String?).orEmpty()
 
 // Release signing credentials come from a git-ignored keystore.properties file or from
 // environment variables (CI). Without them the release build falls back to the debug key,
@@ -37,6 +41,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = appVersionCode
         versionName = appVersionName
+        buildConfigField("String", "RELAY_URL", "\"$relayUrl\"")
     }
 
     signingConfigs {

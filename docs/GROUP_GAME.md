@@ -6,8 +6,9 @@ type the address into a browser.
 
 - **Host:** the StudyPack desktop app or the Android app. On the quiz setup screen, choose the pack, length and
   topics as for a normal quiz, then tap **Play together**.
-- **Players:** any browser on the same network. The Android app's ⋮ → **Join a game** just opens the address in the
-  browser.
+- **Players:** any browser. On the same network they use the host's local address; on any other network (eduroam,
+  mobile data) they use the online room's code, once a relay is set up (see [Online rooms](#online-rooms-eduroam)).
+  **Join a game** in the apps takes a room code or an address and opens the game in the browser.
 
 ## How a game goes
 
@@ -50,15 +51,37 @@ The host's app runs a small web server on port **8765** (or the next free one up
 device is on. Players must be able to reach it:
 
 - **Same Wi-Fi:** works at home and on most hotspots.
-- **Campus and corporate Wi-Fi (eduroam and similar) often block devices from reaching each other** ("client
-  isolation"). If players can't open the address, turn on the host phone's **hotspot**, or a laptop's, and have
-  everyone join that network. Mobile data isn't used: the game runs entirely on the local network, with no internet
-  needed.
+- **Campus and corporate Wi-Fi (eduroam and similar) block devices from reaching each other** ("client
+  isolation"). Use an [online room](#online-rooms-eduroam) there. Without one, turn on the host phone's **hotspot**
+  (or a laptop's) and have everyone join that network.
 - **Windows** asks once whether StudyPack may accept connections. Allow it on **private networks**. **macOS** may ask
   too.
 
 Anyone on the same network who opens the address can join while the game runs. The server stops when the host leaves
 the game screen.
+
+## Online rooms (eduroam)
+
+On eduroam only ports 22, 80, 443 and 8443 go out, and devices can't reach each other at all. So the apps can also
+host through a **relay**: a small Cloudflare Worker ([`relay/`](../relay/README.md)) that everyone reaches over
+HTTPS (port 443).
+
+How it works:
+- The host's app opens a WebSocket to the relay, sends the game's state over it and receives the players' events.
+- Players open `https://<relay>/r/<CODE>`. That is the same player page and the same API as on a local network,
+  just under `/r/<CODE>`.
+- The game logic stays in the host's app.
+
+When a relay is set, every game gets both:
+- an online room, with a 5-letter code and a QR code, shown as **Join from any network**;
+- the local server.
+
+If the relay can't be reached, the lobby says so and the local network still works.
+
+Setting the relay:
+- **Deploy it:** once; see [relay/README.md](../relay/README.md).
+- **Per device:** paste its address into **Online relay address** in a game's lobby (it shows while none is set).
+- **For all installs:** put it in `game/relay.json` and rebuild.
 
 ## Protocol
 
@@ -94,6 +117,8 @@ and broadcasts what it returns. Public state (`v: 2`):
 | Server | `desktop/src-tauri/src/game.rs` (Rust, std only) | `app/.../game/GameServer.kt` (plain sockets) |
 | Host screens | `desktop/src/ui/game.tsx`, `desktop/src/game/host.ts` | `app/.../ui/game/` |
 | Player page | `game/web/player/` (shared) | the same, packaged as `assets/player/` |
+| Online rooms | `desktop/src/game/relay.ts` | `app/.../game/RelayConnection.kt`, `GameSettings.kt` |
+| Relay | `relay/src/index.ts` (Cloudflare Worker, shared) | |
 
 `game/fixtures/scenario.json` is a scripted game with the expected state after every step. The desktop engine tests
 write it, and the Android engine replays it (`GameEngineTest`), so both hosts behave identically.
@@ -103,3 +128,6 @@ write it, and the Android engine replays it (`GameEngineTest`), so both hosts be
 - both servers over real sockets;
 - `desktop/tests/game-e2e.mjs`: three phones play a whole game against a reference host;
 - `desktop/tests/game-host-e2e.mjs`: the desktop host screens with player browsers joining.
+- `relay/tests/relay.test.mjs`: the relay's routes and room ownership.
+- `desktop/tests/online-e2e.mjs`: a whole game through the relay, with the local server off.
+- `RelayConnectionTest` and `RelayLiveTest`: the Android app against a fake relay and a real one.

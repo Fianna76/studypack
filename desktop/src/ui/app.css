@@ -1236,3 +1236,17 @@ input[aria-invalid='true'] {
     font-size: 1rem;
     padding: 10px 14px;
 }
+.room-code {
+    font-size: 3rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    font-variant-numeric: tabular-nums;
+    margin: 4px 0;
+}
+.small-url {
+    font-size: 1.1rem;
+}
+.relay-setting {
+    text-align: left;
+    margin-top: 12px;
+}

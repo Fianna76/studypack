@@ -82,7 +82,10 @@ details.review[open] summary { margin-bottom: 10px; }
 'use strict';
 const SHAPES = ['▲', '◆', '●', '■'];
 const LETTERS = 'ABCD';
-const KEY = 'studypack.game.player';
+// On a local network the API is at /api; through the online relay, under /r/<ROOM CODE>/api.
+const BASE = (location.pathname.match(/^\/r\/[A-Za-z0-9]{4,8}/) || [''])[0];
+const ROOM = BASE ? BASE.slice(3).toUpperCase() : '';
+const KEY = 'studypack.game.player' + (ROOM ? '.' + ROOM : '');
 const app = document.getElementById('app');
 let me = load();
 let state = null;
@@ -116,7 +119,7 @@ function math(text) {
 }
 
 async function post(path, body) {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  const res = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.status === 204 ? null : res.json();
 }
@@ -130,7 +133,7 @@ async function join(name) {
 
 function connect() {
   if (events) events.close();
-  events = new EventSource('/api/events?id=' + encodeURIComponent(me.id));
+  events = new EventSource(BASE + '/api/events?id=' + encodeURIComponent(me.id));
   events.onmessage = (e) => {
     document.getElementById('lost').hidden = true;
     try { onState(JSON.parse(e.data)); } catch {}
@@ -157,7 +160,7 @@ function rankOf(id) { return state.leaderboard.find((p) => p.id === id); }
 
 function header() {
   const p = myPlayer();
-  return `<header><span>${esc(state?.title || 'StudyPack')}</span>${p ? `<span><strong>${esc(p.name)}</strong> · ${p.score.toLocaleString()} pts</span>` : ''}</header>`;
+  return `<header><span>${esc(state?.title || 'StudyPack')}${ROOM ? ` · ${ROOM}` : ''}</span>${p ? `<span><strong>${esc(p.name)}</strong> · ${p.score.toLocaleString()} pts</span>` : ''}</header>`;
 }
 
 function renderJoin(error) {
@@ -173,7 +176,9 @@ function renderJoin(error) {
     const name = document.getElementById('name').value.trim();
     if (!name) return;
     document.getElementById('go').disabled = true;
-    try { await join(name); } catch { renderJoin("Couldn't reach the host. Check you're on the same Wi-Fi."); }
+    try { await join(name); } catch (e) {
+      renderJoin(ROOM ? "Couldn't join room " + ROOM + ". Check the code, and that the host's game is still open." : "Couldn't reach the host. Check you're on the same Wi-Fi.");
+    }
   };
   document.getElementById('name').focus();
 }

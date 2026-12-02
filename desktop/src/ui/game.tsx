@@ -2,7 +2,17 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { DEFAULT_DURATION_MS, type GameQuestion } from '../game/engine.ts';
 import { DURATIONS, HostSession, tauriTransport, type GameTransport } from '../game/host.ts';
 import { qrPath } from '../game/qr.ts';
-import { Confirm, Icon, MathText, TopBar, useKeys, useServices } from './common.tsx';
+import { normalizeRelay, RelayTransport } from '../game/relay.ts';
+import { Confirm, Icon, MathText, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
+
+declare const __RELAY_URL__: string;
+
+/** The relay for online rooms: the one set in the lobby, else the one built in (game/relay.json), else none. */
+export const RELAY_KEY = 'relayUrl';
+export async function relayUrl(db: import('../data/db.ts').Db): Promise<string | null> {
+    const saved = await db.getSetting<string>(RELAY_KEY);
+    return normalizeRelay(saved ?? (typeof __RELAY_URL__ === 'string' ? __RELAY_URL__ : ''));
+}
 
 const SHAPES = ['▲', '◆', '●', '■'];
 const LETTERS = 'ABCD';
@@ -20,7 +30,14 @@ async function playerAssets() {
  */
 export function GameHost({ setup, transport = tauriTransport() }: { setup: GameSetup; transport?: GameTransport | null }) {
     const s = useServices();
-    const session = useMemo(() => (transport ? new HostSession(transport, setup.title, setup.questions, DEFAULT_DURATION_MS) : null), []);
+    // Read once: the relay address decides whether the game also gets an online room.
+    const relay = useDbQuery((db) => relayUrl(db), []);
+    const [session, setSession] = useState<HostSession | null>(null);
+    useEffect(() => {
+        if (relay === undefined || session) return;
+        const online = relay ? new RelayTransport(relay) : null;
+        if (transport || online) setSession(new HostSession(transport, setup.title, setup.questions, DEFAULT_DURATION_MS, online));
+    }, [relay]);
     const [, setTick] = useState(0);
     const [ending, setEnding] = useState(false);
     useEffect(() => {
@@ -35,7 +52,10 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
 
     const e = session?.engine;
     useKeys((ev) => {
-        if (!session || !e) return;
+        if (!session || !e) {
+            if (ev.key === 'Escape') s.back();
+            return;
+        }
         if (ev.key === 'Escape') setEnding(true);
         else if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'ArrowRight') {
             if (e.phase === 'lobby' && e.playerCount > 0) session.start();
@@ -50,7 +70,15 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
         return (
             <div class="screen">
                 <TopBar title="Play together" onBack={s.back} />
-                <p class="center dim">Hosting a group game needs the StudyPack desktop or Android app: it runs a small server that players' browsers connect to.</p>
+                {relay === undefined ? null : (
+                    <div class="content narrow">
+                        <p class="center dim">
+                            Hosting a game needs the StudyPack desktop or Android app (it runs a small server for players on the same Wi-Fi), or an online
+                            relay for players anywhere.
+                        </p>
+                        <RelaySetting />
+                    </div>
+                )}
             </div>
         );
     }
@@ -63,7 +91,12 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
                 {e.phase !== 'lobby' && e.phase !== 'end' ? (
                     <>
                         <span class="dim">
-                            {session.joinUrl ? `Join: ${session.joinUrl.replace('http://', '')}` : ''} · {e.playerCount} playing
+                            {session.online && session.onlineStatus === 'online'
+                                ? `Room ${session.online.code} · ${session.online.url.replace(/^https?:\/\//, '').replace(/\/r\/.*$/, '')}`
+                                : session.localUrl
+                                  ? `Join: ${session.localUrl.replace('http://', '')}`
+                                  : ''}{' '}
+                            · {e.playerCount} playing
                         </span>
                         <button class="text-btn" onClick={() => setEnding(true)}>
                             End game
@@ -94,28 +127,88 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
     );
 }
 
+/** The relay address for online rooms (any network, eduroam included), saved on this computer. */
+function RelaySetting() {
+    const { db } = useServices();
+    const current = useDbQuery((d) => relayUrl(d), []);
+    const [value, setValue] = useState<string | null>(null);
+    const [open, setOpen] = useState(false);
+    const shown = value ?? current ?? '';
+    const valid = shown.trim() === '' || normalizeRelay(shown) !== null;
+    if (current && !open) {
+        return (
+            <p class="dim small">
+                Online relay: {current.replace(/^https:\/\//, '')}{' '}
+                <button class="text-btn small" onClick={() => setOpen(true)}>
+                    Change
+                </button>
+            </p>
+        );
+    }
+    return (
+        <div class="relay-setting">
+            <label class="field">
+                <span>Online relay address (for players on other networks or eduroam)</span>
+                <input type="url" placeholder="https://studypack-relay.your-name.workers.dev" value={shown} onInput={(ev) => setValue((ev.target as HTMLInputElement).value)} spellcheck={false} />
+            </label>
+            {!valid ? <p class="error small">That isn't a web address.</p> : null}
+            <div class="row">
+                <button
+                    class="tonal-btn"
+                    disabled={!valid || value === null}
+                    onClick={async () => {
+                        await db.setSetting(RELAY_KEY, normalizeRelay(shown) ?? '');
+                        setOpen(false);
+                        setValue(null);
+                    }}>
+                    Save
+                </button>
+                <span class="dim small">Takes effect for the next game. Set up once with relay/README.md in the StudyPack repository.</span>
+            </div>
+        </div>
+    );
+}
+
 function Lobby({ session }: { session: HostSession }) {
     const e = session.engine;
     const url = session.joinUrl;
     const qr = useMemo(() => (url ? qrPath(url) : null), [url]);
     const st = e.publicState(Date.now());
     const players = st.players;
+    const online = session.online;
+    const isOnline = !!online && session.onlineStatus === 'online';
     return (
         <div class="lobby">
             <section class="join-card">
-                <h2>Join on your phone</h2>
-                <p class="dim">Same Wi-Fi as this computer, then scan or open:</p>
+                <h2>{isOnline ? 'Join from any network' : 'Join on your phone'}</h2>
+                <p class="dim">{isOnline ? 'Scan the code, or go to the address below and enter the room code:' : 'Same Wi-Fi as this computer, then scan or open:'}</p>
                 {qr ? (
                     <svg class="qr" viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label={`QR code for ${url}`}>
                         <rect width={qr.size} height={qr.size} fill="#fff" />
                         <path d={qr.d} fill="#000" />
                     </svg>
                 ) : null}
-                {url ? <p class="join-url">{url.replace('http://', '')}</p> : session.error ? null : <p class="dim">Starting…</p>}
-                {session.info && session.info.addresses.length > 1 ? (
+                {isOnline ? (
+                    <>
+                        <p class="room-code" aria-label={`Room code ${online!.code}`}>
+                            {online!.code}
+                        </p>
+                        <p class="join-url small-url">{online!.url.replace(/^https?:\/\//, '').replace(/\/r\/.*$/, '')}</p>
+                    </>
+                ) : url ? (
+                    <p class="join-url">{url.replace('http://', '')}</p>
+                ) : session.error ? null : (
+                    <p class="dim">Starting…</p>
+                )}
+                {online && session.onlineStatus !== 'online' ? (
+                    <p class="dim small">{session.onlineStatus === 'connecting' ? 'Connecting the online room…' : 'Online room unavailable (no internet?). Players on the same Wi-Fi can still join.'}</p>
+                ) : null}
+                {isOnline && session.localUrl ? <p class="dim small">Same Wi-Fi also works: {session.localUrl.replace('http://', '')}</p> : null}
+                {!isOnline && session.info && session.info.addresses.length > 1 ? (
                     <p class="dim small">Other networks: {session.info.addresses.slice(1).map((a) => `${a}:${session.info!.port}`).join(' · ')}</p>
                 ) : null}
                 {session.error ? <p class="error">{session.error}</p> : null}
+                {!online ? <RelaySetting /> : null}
             </section>
             <section class="lobby-side">
                 <h2>

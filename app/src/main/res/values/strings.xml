@@ -257,6 +257,15 @@
     </plurals>
     <string name="game_scoring">A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row. After each answer and leaderboard the game moves on by itself after 30 s.</string>
     <string name="game_start">Start game</string>
+    <string name="game_online_title">Join from any network</string>
+    <string name="game_online_body">Scan the code, or go to the address below and enter the room code:</string>
+    <string name="game_same_wifi_too">Same Wi-Fi also works: %1$s</string>
+    <string name="game_online_connecting">Connecting the online room…</string>
+    <string name="game_online_unavailable">Online room unavailable (no internet?). Players on the same Wi-Fi can still join.</string>
+    <string name="game_relay_label">Online relay address (for players on other networks or eduroam)</string>
+    <string name="game_relay_save">Save relay</string>
+    <string name="game_relay_saved">Saved. The next game you host also gets an online room.</string>
+    <string name="game_join_code_needs_relay">Room codes need the online relay: set its address in a game\'s lobby first.</string>
     <string name="game_make_host">Make %1$s the host</string>
     <string name="game_host_is">👑 %1$s is the host: they can start and run the game from their phone, and hand it to someone else.</string>
     <string name="game_host_first">The first player to join becomes the host and can run the game from their phone.</string>
@@ -281,7 +290,7 @@
     <string name="game_end_title">End the game?</string>
     <string name="game_end_body">Players see the final scores. Questions not yet played are skipped.</string>
     <string name="game_join_a_game">Join a game</string>
-    <string name="game_join_help">You don\'t need the app to play: open the address the host\'s screen shows in your browser, or scan its QR code with the camera.</string>
-    <string name="game_join_address">Host\'s address</string>
+    <string name="game_join_help">Enter the room code from the host\'s screen, or the address it shows for the same Wi-Fi. The game opens in your browser (scanning the QR code with the camera works too).</string>
+    <string name="game_join_address">Room code or address</string>
     <string name="game_join_open">Open in browser</string>
 </resources>

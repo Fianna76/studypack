@@ -12,6 +12,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
 const watch = process.argv.includes('--watch');
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+// The online relay built in by default (game/relay.json; hosts can change it in the game lobby).
+const relayUrl = JSON.parse(readFileSync(join(root, '../game/relay.json'), 'utf8')).url ?? '';
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -34,7 +36,7 @@ const options = {
     target: ['es2020', 'chrome105', 'safari15'],
     jsx: 'automatic',
     jsxImportSource: 'preact',
-    define: { __APP_VERSION__: JSON.stringify(version) },
+    define: { __APP_VERSION__: JSON.stringify(version), __RELAY_URL__: JSON.stringify(relayUrl) },
     chunkNames: 'chunks/[name]-[hash]',
     legalComments: 'none',
     logLevel: 'info',

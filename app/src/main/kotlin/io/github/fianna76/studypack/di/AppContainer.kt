@@ -70,6 +70,14 @@ class AppContainer(context: Context) {
 
     val syncScheduler by lazy { SyncScheduler(appContext, syncSettings, applicationScope) }
 
+    /** Group games: the online relay's address (its own DataStore file). */
+    val gameSettings by lazy {
+        io.github.fianna76.studypack.game.GameSettings(
+            PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("game") },
+            builtIn = BuildConfig.RELAY_URL,
+        )
+    }
+
     /** Files from the sync folder that did not import, for the settings screen. */
     fun observeSyncProblems() = database.syncDao().observeProblems()
 }

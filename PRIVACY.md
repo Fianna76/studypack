@@ -32,6 +32,15 @@ answers. It stops when you leave the game screen. Nothing goes over the internet
 opens the address can join while the game runs. When you join someone else's game, your browser sends the name you
 type and your answers to their device.
 
+**Online rooms:** if an online relay is set up (for eduroam and other networks), the game also goes through it:
+- the host's app sends the game's state (questions, player names, answers and scores) to the relay;
+- players' browsers send their names and answers to the relay;
+- the relay passes these on in memory and stores only the room's host secret, forgotten a day after the room was last
+  used.
+
+The relay runs on the Cloudflare account of whoever deployed it (see relay/README.md), and Cloudflare's request logs
+apply. Without a relay, nothing goes over the internet.
+
 ## What stays on your device
 
 The question packs and notes PDFs you import, your answer history, quiz results and

@@ -123,6 +123,17 @@ class ScreenRenderTest {
     }
 
     @Test
+    fun gameLobbyOnline() = capture("game_lobby_online") {
+        val ui = gameUi(game(), 0).copy(
+            onlineCode = "K7P2Q",
+            onlineUrl = "https://studypack-relay.example.workers.dev/r/K7P2Q",
+            onlineStatus = io.github.fianna76.studypack.game.RelayConnection.Status.ONLINE,
+            relay = "https://studypack-relay.example.workers.dev",
+        )
+        io.github.fianna76.studypack.ui.game.GameContent(ui, "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
+    }
+
+    @Test
     fun gameQuestion() = capture("game_question") {
         val g = game().apply { start(0); answer("a", 0, 1, 2_000); answer("b", 0, 0, 3_000) }
         io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 8_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())

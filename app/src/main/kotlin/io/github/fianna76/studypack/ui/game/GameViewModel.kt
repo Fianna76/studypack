@@ -15,6 +15,7 @@ import io.github.fianna76.studypack.game.GameQuestion
 import io.github.fianna76.studypack.game.GameServer
 import io.github.fianna76.studypack.game.PlayerEvent
 import io.github.fianna76.studypack.game.PublicState
+import io.github.fianna76.studypack.game.RelayConnection
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.ui.navigation.GameRoute
@@ -31,11 +32,19 @@ import kotlin.random.Random
 data class GameUiState(
     val loading: Boolean = true,
     val error: String? = null,
-    /** The address players open (also in the QR code); `null` when this device is on no network. */
+    /** The local network address players on the same Wi-Fi open; `null` when this device is on no network. */
     val joinUrl: String? = null,
     val otherAddresses: List<String> = emptyList(),
     val state: PublicState? = null,
-)
+    /** The online room (any network, eduroam included), when a relay is set up. */
+    val onlineCode: String? = null,
+    val onlineUrl: String? = null,
+    val onlineStatus: RelayConnection.Status? = null,
+    /** The relay's address, or `null` when none is set up. */
+    val relay: String? = null,
+) {
+    val isOnline: Boolean get() = onlineStatus == RelayConnection.Status.ONLINE
+}
 
 /**
  * Hosts a group game ("Play together") from a quiz setup: builds the questions as a quiz would, starts [GameServer]
@@ -49,6 +58,9 @@ class GameViewModel(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
     private val addresses: () -> List<String> = GameServer::localAddresses,
+    /** The online relay's address, or `null` for local network only. */
+    private val relayUrl: suspend () -> String? = { null },
+    private val saveRelayUrl: suspend (String) -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -56,6 +68,7 @@ class GameViewModel(
 
     private var engine: GameEngine? = null
     private var server: GameServer? = null
+    private var online: RelayConnection? = null
     private var lastBroadcast = 0L
 
     init {
@@ -70,24 +83,42 @@ class GameViewModel(
         }
         val game = GameEngine(route.title, questions)
         engine = game
-        try {
-            val started = withContext(io) {
+        val relay = relayUrl()
+        if (relay != null) {
+            online = RelayConnection(
+                relay,
+                onEvent = { event -> viewModelScope.launch(Dispatchers.Main.immediate) { onEvent(event) } },
+                onStatus = { status -> viewModelScope.launch(Dispatchers.Main.immediate) { _uiState.value = _uiState.value.copy(onlineStatus = status) } },
+            )
+        }
+        // The local server (players on the same Wi-Fi); if it can't start, an online room still can carry the game.
+        val started = try {
+            withContext(io) {
                 val page = assets.open("player/index.html").use { it.readBytes() }
                 val katex = assets.open("player/katex.js").use { it.readBytes() }
                 GameServer(page, katex) { event -> viewModelScope.launch(Dispatchers.Main.immediate) { onEvent(event) } } to addresses()
             }
-            server = started.first
-            val ips = started.second
-            _uiState.value = GameUiState(
-                loading = false,
-                joinUrl = ips.firstOrNull()?.let { "http://$it:${started.first.port}" },
-                otherAddresses = ips.drop(1).map { "$it:${started.first.port}" },
-                error = if (ips.isEmpty()) "This device is not on a network. Connect to Wi-Fi, or turn on its hotspot and have players join that." else null,
-            )
         } catch (e: Exception) {
-            _uiState.value = GameUiState(loading = false, error = "The game could not start: ${e.message ?: e.javaClass.simpleName}")
-            return
+            if (online == null) {
+                _uiState.value = GameUiState(loading = false, error = "The game could not start: ${e.message ?: e.javaClass.simpleName}")
+                return
+            }
+            null
         }
+        server = started?.first
+        val ips = started?.second.orEmpty()
+        val port = started?.first?.port ?: 0
+        _uiState.value = GameUiState(
+            loading = false,
+            joinUrl = ips.firstOrNull()?.let { "http://$it:$port" },
+            otherAddresses = ips.drop(1).map { "$it:$port" },
+            error = if (ips.isEmpty() && online == null) "This device is not on a network. Connect to Wi-Fi, or turn on its hotspot and have players join that." else null,
+            onlineCode = online?.code,
+            onlineUrl = online?.url,
+            onlineStatus = online?.let { RelayConnection.Status.CONNECTING },
+            relay = relay,
+        )
+        withContext(io) { online?.start() }
         publish()
         viewModelScope.launch {
             while (true) {
@@ -153,7 +184,9 @@ class GameViewModel(
         val now = clock()
         lastBroadcast = now
         val state = game.publicState(now)
-        server?.broadcast(state.toString())
+        val json = state.toString()
+        server?.broadcast(json)
+        online?.broadcast(json)
         _uiState.value = _uiState.value.copy(state = PublicState.from(state))
     }
 
@@ -181,8 +214,14 @@ class GameViewModel(
         publish()
     }
 
+    /** Saves the online relay's address; it is used from the next game. */
+    fun saveRelay(url: String) {
+        viewModelScope.launch { saveRelayUrl(url) }
+    }
+
     override fun onCleared() {
         server?.stop()
+        online?.stop()
     }
 
     companion object {
@@ -191,7 +230,13 @@ class GameViewModel(
         fun factory(route: GameRoute): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as StudyPackApplication
-                GameViewModel(route, app.container.repository, app.assets)
+                GameViewModel(
+                    route,
+                    app.container.repository,
+                    app.assets,
+                    relayUrl = { app.container.gameSettings.currentRelay() },
+                    saveRelayUrl = { app.container.gameSettings.setRelay(it) },
+                )
             }
         }
     }

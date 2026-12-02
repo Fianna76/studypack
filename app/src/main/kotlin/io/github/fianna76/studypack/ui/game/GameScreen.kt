@@ -99,6 +99,7 @@ fun GameScreen(route: GameRoute, onExit: () -> Unit, viewModel: GameViewModel = 
             onFinish = viewModel::finish,
             onRemove = viewModel::remove,
             onMakeHost = viewModel::makeHost,
+            onSaveRelay = viewModel::saveRelay,
         ),
     )
 }
@@ -112,6 +113,7 @@ class GameActions(
     val onFinish: () -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onMakeHost: (String) -> Unit = {},
+    val onSaveRelay: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -194,16 +196,35 @@ fun QrImage(text: String, modifier: Modifier = Modifier) {
 private fun Lobby(ui: GameUiState, state: PublicState, actions: GameActions) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.game_join_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.game_join_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            ui.joinUrl?.let { url ->
-                QrImage(url, Modifier.widthIn(max = 260.dp).fillMaxWidth())
-                Text(url.removePrefix("http://"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
-            if (ui.otherAddresses.isNotEmpty()) {
-                Text(stringResource(R.string.game_other_networks, ui.otherAddresses.joinToString(" · ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ui.isOnline && ui.onlineUrl != null && ui.onlineCode != null) {
+                // The online room: players on any network (eduroam included) join by the QR code or the room code.
+                Text(stringResource(R.string.game_online_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.game_online_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                QrImage(ui.onlineUrl, Modifier.widthIn(max = 260.dp).fillMaxWidth())
+                Text(ui.onlineCode, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp)
+                Text(ui.relay.orEmpty().removePrefix("https://"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                ui.joinUrl?.let { Text(stringResource(R.string.game_same_wifi_too, it.removePrefix("http://")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                Text(stringResource(R.string.game_join_title), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.game_join_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                ui.joinUrl?.let { url ->
+                    QrImage(url, Modifier.widthIn(max = 260.dp).fillMaxWidth())
+                    Text(url.removePrefix("http://"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                }
+                if (ui.otherAddresses.isNotEmpty()) {
+                    Text(stringResource(R.string.game_other_networks, ui.otherAddresses.joinToString(" · ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (ui.onlineStatus != null) {
+                    Text(
+                        stringResource(if (ui.onlineStatus == io.github.fianna76.studypack.game.RelayConnection.Status.CONNECTING) R.string.game_online_connecting else R.string.game_online_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+            if (ui.relay == null) RelaySetting(actions.onSaveRelay)
         }
     }
     Text(pluralStringResource(R.plurals.game_players, state.players.size, state.players.size), style = MaterialTheme.typography.titleMedium)
@@ -449,11 +470,42 @@ private fun ReviewCard(index: Int, q: PublicState.SummaryQuestion) {
     }
 }
 
+/** The online relay's address, for games across networks (eduroam included). Used from the next game. */
+@Composable
+private fun RelaySetting(onSave: (String) -> Unit) {
+    var value by rememberSaveable { mutableStateOf("") }
+    var saved by rememberSaveable { mutableStateOf(false) }
+    val valid = io.github.fianna76.studypack.game.RelayConnection.normalize(value) != null
+    if (saved) {
+        Text(stringResource(R.string.game_relay_saved), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+        return
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            label = { Text(stringResource(R.string.game_relay_label)) },
+            placeholder = { Text("studypack-relay.your-name.workers.dev") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        TextButton(onClick = { onSave(value); saved = true }, enabled = valid) { Text(stringResource(R.string.game_relay_save)) }
+    }
+}
+
 /** "Join a game": players don't need the app; this opens the host's address in the browser. */
 @Composable
-fun JoinGameDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
+fun JoinGameDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit, relay: String? = null) {
     var address by rememberSaveable { mutableStateOf("") }
-    val url = address.trim().let { if (it.isEmpty()) "" else if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it" }
+    val typed = address.trim()
+    // A room code (online, any network) or an address on the same Wi-Fi.
+    val isCode = ROOM_CODE.matches(typed)
+    val url = when {
+        typed.isEmpty() -> ""
+        isCode -> relay?.let { "$it/r/${typed.uppercase()}" } ?: ""
+        typed.startsWith("http://") || typed.startsWith("https://") -> typed
+        else -> "http://$typed"
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.game_join_a_game)) },
@@ -464,13 +516,18 @@ fun JoinGameDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
                     value = address,
                     onValueChange = { address = it },
                     label = { Text(stringResource(R.string.game_join_address)) },
-                    placeholder = { Text("192.168.1.20:8765") },
+                    placeholder = { Text(if (relay != null) "K7P2Q" else "192.168.1.20:8765") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (isCode && relay == null) {
+                    Text(stringResource(R.string.game_join_code_needs_relay), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
             }
         },
         confirmButton = { TextButton(onClick = { onJoin(url) }, enabled = url.isNotEmpty()) { Text(stringResource(R.string.game_join_open)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+private val ROOM_CODE = Regex("^[A-Za-z0-9]{4,8}$")

@@ -82,7 +82,8 @@ own webview.
   `$…$` inline, `$$…$$` on a line of their own (see *Formulas* below). They are drawn natively
   and offline, follow the theme's text colour, and are read aloud as plain text by screen readers.
 - **Play together** (group game, Kahoot-style): on the quiz setup screen, tap **Play together**. Everyone on the
-  same Wi-Fi (or the phone's hotspot) joins from their own phone's browser by scanning the QR code, and votes on each
+  same Wi-Fi joins from their own phone's browser by scanning the QR code, and on eduroam or any other network they
+  join an online room by its code (once the [relay](relay/README.md) is deployed). Everyone votes on each
   question. The first player to join is the host and can run the game from their phone: start, reveal, next, end,
   and hand the role to someone else. Each step moves on by itself after 30 s. The reveal shows the right answer, each
   option's votes and the group's choice. There are points for speed and streaks, a leaderboard, a podium, and a

@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+public/player.html
+public/katex.js
+public/KATEX-LICENSE.txt

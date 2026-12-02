@@ -1,0 +1,19 @@
+# StudyPack relay: deploy with `npm run deploy` (after `npx wrangler login`). See README.md.
+name = "studypack-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# The player page, KaTeX and the "enter a code" page (copied from ../game/web by scripts/assets.mjs).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# One Durable Object per room: it holds the host's connection and the players' event streams.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "GameRoom"
+
+# SQLite-backed Durable Objects are on Cloudflare's free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]

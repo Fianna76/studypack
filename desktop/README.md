@@ -40,7 +40,8 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   - **T** shows the section as text, and clicking a word continues from it;
   - the exact word is remembered.
 - **Play together** (group game): **Play together** on the quiz setup screen hosts a Kahoot-style game. Players on the
-  same network join by QR code or address in any browser and vote. The first to join is the host and can run the game
+  same network join by QR code or address in any browser and vote. With the [relay](../relay/README.md), players on
+  eduroam or any other network join an online room by its code. The first to join is the host and can run the game
   from their phone (and hand that on), each step moves on by itself after 30 s, and everyone can review every question
   at the end. The reveal shows the votes and the group's choice,
   followed by points, a leaderboard and a podium. Show this window on a projector. See
@@ -62,9 +63,9 @@ Installers come from the **Desktop** workflow's build artifacts (Actions → Des
 
 | | File | Notes |
 |---|---|---|
-| Windows 10/11 | `StudyPack_1.2.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
-| macOS 11+ | `StudyPack_1.2.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
-| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.2.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
+| Windows 10/11 | `StudyPack_1.3.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
+| macOS 11+ | `StudyPack_1.3.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
+| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.3.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
 
 ## Build
 

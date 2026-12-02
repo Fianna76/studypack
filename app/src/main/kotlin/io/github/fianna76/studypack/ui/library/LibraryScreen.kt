@@ -58,6 +58,9 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? io.github.fianna76.studypack.StudyPackApplication
+    val relayFlow = androidx.compose.runtime.remember(app) { app?.container?.gameSettings?.relay ?: kotlinx.coroutines.flow.flowOf(null) }
+    val relay by relayFlow.collectAsStateWithLifecycle(null)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.import(uris)
     }
@@ -68,6 +71,7 @@ fun LibraryScreen(
         onLoadSample = viewModel::loadSample,
         onDeleteModule = viewModel::deleteModule,
         onOpenSync = onOpenSync,
+        joinRelay = relay,
     )
 }
 
@@ -80,6 +84,7 @@ fun LibraryContent(
     onLoadSample: () -> Unit,
     onDeleteModule: (String) -> Unit = {},
     onOpenSync: () -> Unit = {},
+    joinRelay: String? = null,
 ) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var joining by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +96,7 @@ fun LibraryContent(
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
             },
             onDismiss = { joining = false },
+            relay = joinRelay,
         )
     }
     Scaffold(
