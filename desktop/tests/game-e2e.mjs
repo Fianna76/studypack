@@ -105,6 +105,8 @@ try {
     await ben.screenshot({ path: join(shots, 'game-06-leaderboard-host.png') });
     await ben.getByRole('button', { name: 'Next question' }).click();
     await cara.locator('.opt').first().waitFor();
+    await aoife.locator('.opt0').click();
+    await aoife.getByText(/Locked in!/).waitFor();
     // Question 2: the host receives neither Cara's first send nor any of her three retries.
     let failedAttempts = 0;
     await cara.route('**/api/answer', (route) => {
@@ -117,18 +119,20 @@ try {
     await cara.locator('.opt0').click();
     await lastFailure;
     await cara.locator('.opt0.mine.pending').waitFor();
-    ok(host.engine.answeredCount() === 0 && (await cara.getByText(/Locked in!/).count()) === 0, 'four failed sends leave the answer muted and unconfirmed');
-    await aoife.locator('.opt0').click();
-    await aoife.getByText(/Locked in!/).waitFor();
+    ok(host.engine.answeredCount() === 1 && (await cara.getByText(/Locked in!/).count()) === 0, 'the choice stays muted until the host sends fresh state');
     host.disconnectPlayers();
     await Promise.all([cara.locator('#lost').waitFor(), aoife.locator('#lost').waitFor()]);
     await cara.unroute('**/api/answer');
     await Promise.all([cara.locator('#lost').waitFor({ state: 'hidden' }), aoife.locator('#lost').waitFor({ state: 'hidden' })]);
     ok((await aoife.locator('.opt0.mine:disabled').count()) === 1, 'a recorded answer stays locked when the player reconnects');
-    ok((await cara.locator('.opt0.mine.pending:disabled').count()) === 1 && (await cara.locator('.opt:disabled').count()) === 4, 'an unconfirmed answer stays selected and cannot be changed after reconnecting');
+    await cara.locator('.opt1:enabled').waitFor();
+    ok((await cara.locator('.opt.mine.pending').count()) === 0, 'fresh state clears the selection when all retries failed and the host has no vote');
+    await cara.locator('.opt1').click();
+    await cara.getByText(/Locked in!/).waitFor();
+    ok(host.engine.answeredCount() === 2, 'the player can submit a new answer after the failed selection clears');
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await ben.locator('.banner.none').waitFor();
-    await cara.locator('.banner.none').waitFor();
+    await cara.getByText('You chose B', { exact: true }).waitFor();
     ok(true, "the host revealed early; no answer shows Time's up");
 
     // Nobody presses Next: the reveal moves on by itself after 30 s.

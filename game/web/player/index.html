@@ -154,10 +154,12 @@ function onState(s) {
   nextDeadline = s.nextInMs > 0 ? Date.now() + s.nextInMs : 0;
   if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
   const player = myPlayer();
-  if (pending && (changedQuestion || player?.answered)) {
+  // Once sending stops, wait for the host to report that no answer was recorded before letting the player pick again.
+  const clearSelection = changedQuestion || (pending?.finished && player?.answered === false);
+  if (pending && (clearSelection || player?.answered)) {
     clearTimeout(pending.timer);
     pending.controller?.abort();
-    if (changedQuestion) pending = null;
+    if (clearSelection) pending = null;
   }
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
   if (me && !player) {
@@ -357,14 +359,21 @@ function answer(choice) {
 
 function sendAnswer(submission, retries = 0) {
   const player = myPlayer();
-  if (pending !== submission || player?.id !== submission.id || player.answered || Date.now() >= deadline) return;
+  if (pending !== submission || player?.id !== submission.id || player.answered) return;
+  if (Date.now() >= deadline) {
+    submission.finished = true;
+    return;
+  }
   const controller = new AbortController();
   submission.controller = controller;
   const retry = () => {
     if (controller.signal.aborted) return;
     clearTimeout(submission.timer);
     controller.abort();
-    if (retries >= ANSWER_RETRIES) return;
+    if (retries >= ANSWER_RETRIES) {
+      submission.finished = true;
+      return;
+    }
     const nextRetry = retries + 1;
     submission.timer = setTimeout(() => sendAnswer(submission, nextRetry), ANSWER_RETRY_DELAY_MS * nextRetry);
   };
