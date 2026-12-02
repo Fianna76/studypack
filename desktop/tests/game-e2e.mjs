@@ -58,9 +58,14 @@ try {
         if (attempts.length === 2) return route.fulfill({ status: 204 });
         return route.continue();
     });
+    const unconfirmedResponse = ben.waitForResponse((response) => response.url().endsWith('/api/answer') && response.status() === 204);
     await ben.locator('.opt1').click();
-    await ben.getByText('Sending answer…', { exact: true }).waitFor();
+    await unconfirmedResponse;
+    const waiting = ben.getByRole('status').filter({ hasText: 'Answer B selected. Waiting for the host to confirm…' });
+    await waiting.waitFor();
+    ok((await ben.locator('.opt1.mine').count()) === 1, 'the selected answer is shown as unconfirmed while the phone retries');
     await ben.getByText(/Locked in!/).waitFor();
+    await waiting.waitFor({ state: 'hidden' });
     ok(attempts.length === 3 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone resends the same answer after a failed request and a missing confirmation');
     ok((await ben.locator('.opt1.mine').count()) === 1 && host.engine.answeredCount() === 2, 'the selected answer stays highlighted and counts once');
     await cara.locator('.opt3').click();
@@ -100,7 +105,7 @@ try {
         return route.abort('failed');
     });
     await cara.locator('.opt0').click();
-    const warning = cara.getByText('Connection unstable. Your answer wasn’t confirmed.', { exact: true });
+    const warning = cara.getByRole('status').filter({ hasText: 'Connection unstable. The host didn’t confirm answer A.' });
     await warning.waitFor();
     ok(failedAttempts === 3 && host.engine.answeredCount() === 0, 'the phone warns after three failed sends');
     await ben.getByRole('button', { name: 'Reveal now' }).click();

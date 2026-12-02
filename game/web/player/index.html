@@ -274,7 +274,9 @@ function renderQuestion(s, p) {
     const status = p.answered
       ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)`
       : mine === null ? ''
-      : pending.failed ? 'Connection unstable. Your answer wasn’t confirmed.' : 'Sending answer…';
+      : pending.failed
+        ? `Connection unstable. The host didn’t confirm answer ${LETTERS[mine]}.`
+        : `Answer ${LETTERS[mine]} selected. Waiting for the host to confirm…`;
     app.innerHTML = header() + `
       <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
       <div class="timer"><div id="bar"></div></div>
