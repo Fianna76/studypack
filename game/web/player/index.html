@@ -38,6 +38,7 @@ button { font: inherit; border: none; border-radius: 14px; cursor: pointer; }
 .opt .shape { font-size: 1.6rem; line-height: 1; flex: none; width: 1.4em; text-align: center; }
 .opt0 { background: var(--a); } .opt1 { background: var(--b); } .opt2 { background: var(--c); } .opt3 { background: var(--d); }
 .opt.locked { opacity: .35; } .opt.mine { opacity: 1; outline: 4px solid var(--text); outline-offset: 2px; }
+.opt.mine.pending { outline-width: 2px; }
 .opt.correct { opacity: 1; } .opt.faded { opacity: .3; }
 .banner { border-radius: 18px; padding: 18px; color: #fff; text-align: center; }
 .banner.right { background: #26890c; } .banner.wrong { background: #c0192f; } .banner.none { background: #6b6b7a; }
@@ -271,19 +272,13 @@ function renderQuestion(s, p) {
     const mine = pending?.q === s.q ? pending.choice : null;
     const locked = p.answered || mine !== null;
     const answered = s.players.filter((x) => x.answered).length;
-    const status = p.answered
-      ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)`
-      : mine === null ? ''
-      : pending.failed
-        ? `Connection unstable. The host didn’t confirm answer ${LETTERS[mine]}.`
-        : `Answer ${LETTERS[mine]} selected. Waiting for the host to confirm…`;
+    const mineClass = p.answered ? 'mine' : 'mine pending';
     app.innerHTML = header() + `
       <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
       <div class="timer"><div id="bar"></div></div>
       <div class="prompt">${math(s.question.prompt)}</div>
-      <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
-      <p class="center dim"><span id="left"></span></p>
-      ${status ? `<p class="center dim" role="status">${status}</p>` : ''}` + hostBar();
+      <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? mineClass : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
+      <p class="center dim">${p.answered ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : '<span id="left"></span>'}</p>` + hostBar();
     app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
     return;
   }
@@ -350,7 +345,7 @@ function reviewHtml(s) {
 function answer(choice) {
   const player = myPlayer();
   if (state?.phase !== 'question' || !player || player.answered || pending || Date.now() >= deadline) return;
-  const submission = { id: player.id, q: state.q, choice, failed: false };
+  const submission = { id: player.id, q: state.q, choice };
   pending = submission;
   if (navigator.vibrate) navigator.vibrate(30);
   render();
@@ -366,11 +361,7 @@ function sendAnswer(submission, attempt) {
     if (controller.signal.aborted) return;
     clearTimeout(submission.timer);
     controller.abort();
-    if (attempt === ANSWER_ATTEMPTS) {
-      submission.failed = true;
-      render();
-      return;
-    }
+    if (attempt === ANSWER_ATTEMPTS) return;
     submission.timer = setTimeout(() => sendAnswer(submission, attempt + 1), ANSWER_RETRY_DELAY_MS * attempt);
   };
   // The POST can succeed before the host records the vote. Wait for the host's state update.

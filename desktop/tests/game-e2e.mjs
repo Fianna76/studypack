@@ -61,11 +61,13 @@ try {
     const unconfirmedResponse = ben.waitForResponse((response) => response.url().endsWith('/api/answer') && response.status() === 204);
     await ben.locator('.opt1').click();
     await unconfirmedResponse;
-    const waiting = ben.getByRole('status').filter({ hasText: 'Answer B selected. Waiting for the host to confirm…' });
+    const waiting = ben.locator('.opt1.mine.pending');
     await waiting.waitFor();
-    ok((await ben.locator('.opt1.mine').count()) === 1, 'the selected answer is shown as unconfirmed while the phone retries');
+    const pendingWidth = await waiting.evaluate((button) => parseFloat(getComputedStyle(button).outlineWidth));
     await ben.getByText(/Locked in!/).waitFor();
     await waiting.waitFor({ state: 'hidden' });
+    const confirmedWidth = await ben.locator('.opt1.mine').evaluate((button) => parseFloat(getComputedStyle(button).outlineWidth));
+    ok(pendingWidth > 0 && pendingWidth * 2 === confirmedWidth, 'the pending answer has half the outline of a confirmed answer');
     ok(attempts.length === 3 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone resends the same answer after a failed request and a missing confirmation');
     ok((await ben.locator('.opt1.mine').count()) === 1 && host.engine.answeredCount() === 2, 'the selected answer stays highlighted and counts once');
     await cara.locator('.opt3').click();
@@ -104,10 +106,13 @@ try {
         failedAttempts++;
         return route.abort('failed');
     });
+    const lastFailure = cara.waitForEvent('requestfailed', {
+        predicate: (request) => request.url().endsWith('/api/answer') && failedAttempts === 3,
+    });
     await cara.locator('.opt0').click();
-    const warning = cara.getByRole('status').filter({ hasText: 'Connection unstable. The host didn’t confirm answer A.' });
-    await warning.waitFor();
-    ok(failedAttempts === 3 && host.engine.answeredCount() === 0, 'the phone warns after three failed sends');
+    await lastFailure;
+    await cara.locator('.opt0.mine.pending').waitFor();
+    ok(host.engine.answeredCount() === 0 && (await cara.getByText(/Locked in!/).count()) === 0, 'three failed sends leave the answer partially highlighted and unconfirmed');
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await cara.locator('.banner.none').waitFor();
     ok(true, "the host revealed early; no answer shows Time's up");
@@ -120,7 +125,7 @@ try {
 
     await ben.getByRole('button', { name: 'Next question' }).click();
     await cara.locator('.opt').first().waitFor();
-    ok(failedAttempts === 3 && (await warning.count()) === 0, 'retries stop and the warning clears on the next question');
+    ok(failedAttempts === 3 && (await cara.locator('.opt.mine.pending').count()) === 0, 'retries stop and the partial highlight clears on the next question');
     await aoife.locator('.opt0').click();
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await ben.getByRole('button', { name: 'Final results' }).click();
