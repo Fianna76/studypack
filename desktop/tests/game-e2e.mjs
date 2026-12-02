@@ -63,11 +63,15 @@ try {
     await unconfirmedResponse;
     const waiting = ben.locator('.opt1.mine.pending');
     await waiting.waitFor();
-    const pendingWidth = await waiting.evaluate((button) => parseFloat(getComputedStyle(button).outlineWidth));
+    const outline = (button) => {
+        const { outlineWidth, outlineColor } = getComputedStyle(button);
+        return { width: outlineWidth, color: outlineColor };
+    };
+    const pendingOutline = await waiting.evaluate(outline);
     await ben.getByText(/Locked in!/).waitFor();
     await waiting.waitFor({ state: 'hidden' });
-    const confirmedWidth = await ben.locator('.opt1.mine').evaluate((button) => parseFloat(getComputedStyle(button).outlineWidth));
-    ok(pendingWidth > 0 && pendingWidth * 2 === confirmedWidth, 'the pending answer has half the outline of a confirmed answer');
+    const confirmedOutline = await ben.locator('.opt1.mine').evaluate(outline);
+    ok(pendingOutline.width === confirmedOutline.width && pendingOutline.color !== confirmedOutline.color, 'confirmation changes the outline color at the same width');
     ok(attempts.length === 3 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone resends the same answer after a failed request and a missing confirmation');
     ok((await ben.locator('.opt1.mine').count()) === 1 && host.engine.answeredCount() === 2, 'the selected answer stays highlighted and counts once');
     await cara.locator('.opt3').click();
