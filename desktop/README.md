@@ -39,6 +39,11 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   - **Space** to play, **←/→** for sentences, **[ ]** for sections, **↑/↓** for ±25 wpm (100–1,000);
   - **T** shows the section as text, and clicking a word continues from it;
   - the exact word is remembered.
+- **Play together** (group game): **Play together** on the quiz setup screen hosts a Kahoot-style game. Players on the
+  same network join by QR code or address in any browser and vote. The reveal shows the votes and the group's choice,
+  followed by points, a leaderboard and a podium. Show this window on a projector. See
+  [`../docs/GROUP_GAME.md`](../docs/GROUP_GAME.md). Windows asks once whether StudyPack may accept connections: allow it
+  on private networks.
 - **Drive sync** (optional, the same relay and folder as the Android app): packs and PDFs put in the folder's `packs/`
   appear by themselves, and progress goes to `devices/<computer name>/progress.json`. It runs when the app opens, every
   hour while it's open, after each quiz, and on **Sync now**. The URL and token stay on the computer. See
@@ -55,9 +60,9 @@ Installers come from the **Desktop** workflow's build artifacts (Actions → Des
 
 | | File | Notes |
 |---|---|---|
-| Windows 10/11 | `StudyPack_1.0.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
-| macOS 11+ | `StudyPack_1.0.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
-| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.0.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
+| Windows 10/11 | `StudyPack_1.1.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
+| macOS 11+ | `StudyPack_1.1.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
+| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.1.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
 
 ## Build
 
@@ -88,7 +93,10 @@ src/engine/   Pure TypeScript, shared logic with no DOM: the pack format and val
 src/data/     IndexedDB storage (db.ts), the import pipeline (importer.ts), pdf.js (pdf.ts, loaded on first use) and
               Drive sync (sync.ts).
 src/ui/       Preact screens: library, module, setup, quiz and results, notes viewer, speed reader, Drive sync.
-src-tauri/    The Rust shell: one window, plus two commands, relay_post (Drive sync without CORS) and device_name.
+src/game/     The group game: its logic (engine.ts, shared rules with the Android app) and the host session (host.ts).
+src-tauri/    The Rust shell: one window, plus commands: relay_post (Drive sync without CORS), device_name, and the
+              group game's local network server (game.rs: game_start, game_broadcast, game_stop) and open_url.
+../game/web/  The group game's player page, served to players' browsers (shared with the Android app).
 ```
 
 | | |

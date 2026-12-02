@@ -13,6 +13,7 @@ import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.SessionBuilder
+import io.github.fianna76.studypack.ui.navigation.GameRoute
 import io.github.fianna76.studypack.ui.navigation.QuizRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,6 +164,21 @@ class SetupViewModel(
             demoAskedOnly = state.demoAskedOnly,
             length = state.length.name,
             examMode = state.examMode,
+            seed = randomSeed(),
+        )
+    }
+
+    /** A group game with the same questions a quiz with these settings would ask. */
+    fun gameRoute(): GameRoute? {
+        val state = uiState.value
+        val loaded = loaded.value ?: return null
+        if (!state.canStart) return null
+        return GameRoute(
+            title = state.packTitle ?: moduleCode,
+            packIds = loaded.packIds,
+            topicIds = if (state.allTopicsSelected) null else state.selectedTopics.toList(),
+            demoAskedOnly = state.demoAskedOnly,
+            length = state.length.name,
             seed = randomSeed(),
         )
     }

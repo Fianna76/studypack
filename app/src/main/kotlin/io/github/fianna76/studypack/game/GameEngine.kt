@@ -1,0 +1,292 @@
+package io.github.fianna76.studypack.game
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/** One question of a group game, with its options in display order. */
+data class GameQuestion(
+    val prompt: String,
+    val options: List<String>,
+    val correct: Int,
+    val explanation: String,
+    val sayIt: String?,
+    val topic: String,
+)
+
+enum class GamePhase(val wire: String) { LOBBY("lobby"), QUESTION("question"), REVEAL("reveal"), LEADERBOARD("leaderboard"), END("end") }
+
+data class RankedPlayer(val id: String, val name: String, val score: Int, val rank: Int)
+
+/**
+ * Group game ("Play together"): the host's game logic. A port of the desktop app's desktop/src/game/engine.ts, with the
+ * same rules and the same public state (game/fixtures/scenario.json checks both), so either host works with the same
+ * player page (game/web/player). See docs/GROUP_GAME.md.
+ *
+ * - Players join with a name, in the lobby or later. Names are made unique.
+ * - Each question runs for [durationMs]; a player's first answer counts. It ends when time is up or everyone answered.
+ * - The reveal shows the right answer, the votes for each option and the group's choice (the most-voted option; none
+ *   on a tie).
+ * - A right answer scores 1000 (instant) down to 500 (at the buzzer), plus 100 per answer in a row after the first
+ *   (at most +500).
+ * - The right answer is not in the state while a question is open.
+ */
+class GameEngine(val title: String, val questions: List<GameQuestion>, durationMs: Long = DEFAULT_DURATION_MS) {
+
+    private class Answer(val choice: Int, val ms: Long)
+
+    private class Player(val id: String, var name: String) {
+        var score = 0
+        var streak = 0
+        val answers = HashMap<Int, Answer>()
+        val points = HashMap<Int, Int>()
+    }
+
+    private class Result(val counts: List<Int>, val groupChoice: Int?, val rightCount: Int, val answeredCount: Int)
+
+    var durationMs: Long = durationMs
+        private set
+    var phase: GamePhase = GamePhase.LOBBY
+        private set
+    var q: Int = -1
+        private set
+    private var startedAt = 0L
+    private val players = LinkedHashMap<String, Player>()
+    private val results = HashMap<Int, Result>()
+
+    val playerCount: Int get() = players.size
+
+    fun hasPlayer(id: String) = id in players
+
+    /** Changes the time per question, in the lobby only. */
+    fun setDuration(ms: Long) {
+        if (phase == GamePhase.LOBBY) durationMs = ms
+    }
+
+    /** Adds a player, or renames one who rejoins. Returns the name used, or `null` when the game is full. */
+    fun join(id: String, rawName: String): String? {
+        val existing = players[id]
+        var name = cleanName(rawName).ifEmpty { existing?.name ?: "Player ${players.size + 1}" }
+        fun taken(n: String) = players.values.any { it.id != id && it.name.equals(n, ignoreCase = true) }
+        if (taken(name)) {
+            val base = name.take(MAX_NAME - 3)
+            var k = 2
+            while (taken("$base $k")) k++
+            name = "$base $k"
+        }
+        if (existing != null) {
+            existing.name = name
+            return name
+        }
+        if (players.size >= MAX_PLAYERS) return null
+        players[id] = Player(id, name)
+        return name
+    }
+
+    fun remove(id: String) {
+        players.remove(id)
+    }
+
+    fun start(now: Long) {
+        if (phase != GamePhase.LOBBY || questions.isEmpty()) return
+        open(0, now)
+    }
+
+    private fun open(index: Int, now: Long) {
+        q = index
+        phase = GamePhase.QUESTION
+        startedAt = now
+    }
+
+    fun remainingMs(now: Long): Long = if (phase == GamePhase.QUESTION) maxOf(0, durationMs - (now - startedAt)) else 0
+
+    /** Records an answer to the open question; only the first one counts, and only while it is open. */
+    fun answer(id: String, question: Int, choice: Int, now: Long): Boolean {
+        val p = players[id] ?: return false
+        if (phase != GamePhase.QUESTION || question != q || q in p.answers) return false
+        if (choice !in questions[q].options.indices) return false
+        val ms = now - startedAt
+        if (ms > durationMs) return false
+        p.answers[q] = Answer(choice, maxOf(0, ms))
+        return true
+    }
+
+    fun answeredCount(): Int = players.values.count { q in it.answers }
+
+    fun shouldReveal(now: Long): Boolean =
+        phase == GamePhase.QUESTION && (remainingMs(now) <= 0 || (players.isNotEmpty() && answeredCount() == players.size))
+
+    fun reveal() {
+        if (phase != GamePhase.QUESTION) return
+        val question = questions[q]
+        val counts = MutableList(question.options.size) { 0 }
+        var right = 0
+        var answered = 0
+        for (p in players.values) {
+            val a = p.answers[q]
+            if (a == null) {
+                p.streak = 0
+                p.points[q] = 0
+                continue
+            }
+            answered++
+            counts[a.choice]++
+            if (a.choice == question.correct) {
+                right++
+                p.streak++
+                val pts = pointsFor(a.ms, durationMs, p.streak)
+                p.score += pts
+                p.points[q] = pts
+            } else {
+                p.streak = 0
+                p.points[q] = 0
+            }
+        }
+        val top = counts.max()
+        val leaders = counts.indices.filter { counts[it] == top && top > 0 }
+        results[q] = Result(counts, leaders.singleOrNull(), right, answered)
+        phase = GamePhase.REVEAL
+    }
+
+    /** Reveal → leaderboard (or the end after the last question); leaderboard → next question. */
+    fun next(now: Long) {
+        when (phase) {
+            GamePhase.REVEAL -> phase = if (q + 1 >= questions.size) GamePhase.END else GamePhase.LEADERBOARD
+            GamePhase.LEADERBOARD -> open(q + 1, now)
+            else -> Unit
+        }
+    }
+
+    fun finish() {
+        if (phase == GamePhase.QUESTION) reveal()
+        phase = GamePhase.END
+    }
+
+    /** By score; ties share a rank and are ordered by name (case-insensitively, then exactly), as on the desktop. */
+    fun leaderboard(): List<RankedPlayer> {
+        val list = players.values.sortedWith(compareByDescending<Player> { it.score }.thenBy { it.name.lowercase() }.thenBy { it.name })
+        var rank = 0
+        return list.mapIndexed { i, p ->
+            if (i == 0 || p.score != list[i - 1].score) rank = i + 1
+            RankedPlayer(p.id, p.name, p.score, rank)
+        }
+    }
+
+    /** What every player sees (and the host screen shows), as the JSON the player page reads. */
+    fun publicState(now: Long): JsonObject {
+        val question = questions.getOrNull(q)
+        val showQuestion = phase == GamePhase.QUESTION || phase == GamePhase.REVEAL
+        val result = results[q]
+        return buildJsonObject {
+            put("v", PROTOCOL)
+            put("title", title)
+            put("phase", phase.wire)
+            put("q", q)
+            put("total", questions.size)
+            put("durationMs", durationMs)
+            put("remainingMs", remainingMs(now))
+            putJsonArray("players") {
+                players.values.forEach { p ->
+                    add(
+                        buildJsonObject {
+                            put("id", p.id)
+                            put("name", p.name)
+                            put("score", p.score)
+                            put("answered", phase == GamePhase.QUESTION && q in p.answers)
+                        },
+                    )
+                }
+            }
+            if (showQuestion && question != null) {
+                putJsonObject("question") {
+                    put("prompt", question.prompt)
+                    put("options", JsonArray(question.options.map(::JsonPrimitive)))
+                    put("topic", question.topic)
+                }
+            } else {
+                put("question", JsonNull)
+            }
+            if (phase == GamePhase.REVEAL && question != null && result != null) {
+                putJsonObject("reveal") {
+                    put("correct", question.correct)
+                    put("counts", JsonArray(result.counts.map(::JsonPrimitive)))
+                    put("groupChoice", result.groupChoice?.let(::JsonPrimitive) ?: JsonNull)
+                    put("groupRight", result.groupChoice == question.correct)
+                    put("rightCount", result.rightCount)
+                    put("answeredCount", result.answeredCount)
+                    put("explanation", question.explanation)
+                    put("sayIt", question.sayIt?.let(::JsonPrimitive) ?: JsonNull)
+                    putJsonObject("answers") { players.values.forEach { p -> p.answers[q]?.let { put(p.id, it.choice) } } }
+                    putJsonObject("points") { players.values.forEach { p -> put(p.id, p.points[q] ?: 0) } }
+                    putJsonObject("streaks") { players.values.forEach { p -> put(p.id, p.streak) } }
+                }
+            } else {
+                put("reveal", JsonNull)
+            }
+            put(
+                "leaderboard",
+                buildJsonArray {
+                    leaderboard().forEach { p ->
+                        add(
+                            buildJsonObject {
+                                put("id", p.id)
+                                put("name", p.name)
+                                put("score", p.score)
+                                put("rank", p.rank)
+                            },
+                        )
+                    }
+                },
+            )
+            if (phase == GamePhase.END) {
+                val done = results.keys.sorted()
+                putJsonObject("summary") {
+                    put("groupRightCount", done.count { results.getValue(it).groupChoice == questions[it].correct })
+                    putJsonArray("questions") {
+                        done.forEach { i ->
+                            val r = results.getValue(i)
+                            add(
+                                buildJsonObject {
+                                    put("prompt", questions[i].prompt)
+                                    put("correct", questions[i].options[questions[i].correct])
+                                    put("rightCount", r.rightCount)
+                                    put("answeredCount", r.answeredCount)
+                                    put("groupRight", r.groupChoice == questions[i].correct)
+                                },
+                            )
+                        }
+                    }
+                }
+            } else {
+                put("summary", JsonNull)
+            }
+        }
+    }
+
+    companion object {
+        const val PROTOCOL = 1
+        const val DEFAULT_DURATION_MS = 20_000L
+        const val MAX_NAME = 24
+        const val MAX_PLAYERS = 60
+        val DURATIONS = listOf(10_000L, 20_000L, 30_000L, 60_000L)
+
+        private val CONTROL = Regex("[\\u0000-\\u001f\\u007f]")
+
+        /** JavaScript's \s, which Java's \s (ASCII only) is not. */
+        private val SPACES = Regex("[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
+
+        /** Trims, collapses spaces, removes control characters and limits a player's name. */
+        fun cleanName(raw: String): String = raw.replace(CONTROL, "").replace(SPACES, " ").trim().take(MAX_NAME).trim()
+
+        fun pointsFor(ms: Long, durationMs: Long, streak: Int): Int {
+            val t = ms.coerceIn(0, durationMs).toDouble() / durationMs
+            return Math.round(1000 * (1 - t / 2)).toInt() + (streak - 1).coerceIn(0, 5) * 100
+        }
+    }
+}

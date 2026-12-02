@@ -24,6 +24,14 @@ the sync in the background: network state (to wait for Wi-Fi), wake lock (to fin
 and run at startup (to keep the hourly schedule after a restart). They do nothing while sync is
 off.
 
+## Play together (group games)
+
+While you host a group game, StudyPack runs a small web server on your local network (port 8765), so other people's
+browsers on the same Wi-Fi or hotspot can join. It serves the game page and receives each player's chosen name and
+answers. It stops when you leave the game screen. Nothing goes over the internet. Anyone on the same network who
+opens the address can join while the game runs. When you join someone else's game, your browser sends the name you
+type and your answers to their device.
+
 ## What stays on your device
 
 The question packs and notes PDFs you import, your answer history, quiz results and

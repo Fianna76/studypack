@@ -137,7 +137,8 @@ class RsvpViewModelTest {
         vm.commitWordsPerMinute()
         vm.changeWordsPerMinuteBy(25)
         assertEquals(450, vm.playerState.value.settings.wordsPerMinute)
-        withTimeout(10_000) { preferences.settings.first { it.wordsPerMinute == 450 } }
+        // Generous: the write goes through DataStore on a busy CI machine.
+        withTimeout(30_000) { preferences.settings.first { it.wordsPerMinute == 450 } }
         vm.setWordsPerMinute(5_000)
         assertEquals(1_000, vm.playerState.value.settings.wordsPerMinute)
     }

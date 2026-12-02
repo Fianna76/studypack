@@ -236,4 +236,48 @@
     <string name="sync_off_hint">Fill in the relay URL and token, switch on Sync automatically and save.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_problems">Files not imported</string>
+
+    <!-- Group game ("Play together") -->
+    <string name="game_play_together">Play together</string>
+    <string name="game_join_title">Join on your phone</string>
+    <string name="game_join_body">Same Wi-Fi as this phone (or its hotspot), then scan the code or open:</string>
+    <string name="game_other_networks">Other networks: %1$s</string>
+    <string name="game_qr_description">QR code for %1$s</string>
+    <plurals name="game_players">
+        <item quantity="one">%d player</item>
+        <item quantity="other">%d players</item>
+    </plurals>
+    <string name="game_waiting">Waiting for players…</string>
+    <string name="game_remove">Remove %1$s</string>
+    <string name="game_time_per_question">Time per question</string>
+    <string name="game_seconds">%1$d s</string>
+    <plurals name="game_question_count">
+        <item quantity="one">%d question.</item>
+        <item quantity="other">%d questions.</item>
+    </plurals>
+    <string name="game_scoring">A right answer scores 500–1,000 points (faster is more), plus a bonus for answers in a row.</string>
+    <string name="game_start">Start game</string>
+    <string name="game_question_of">Question %1$d of %2$d · %3$s</string>
+    <string name="game_answered">%1$d of %2$d answered</string>
+    <string name="game_reveal_now">Reveal now</string>
+    <string name="game_join_short">Join: %1$s</string>
+    <string name="game_group_none">Nobody answered.</string>
+    <string name="game_group_split">The group was split.</string>
+    <string name="game_group_right">The group chose %1$s: right!</string>
+    <string name="game_group_wrong">The group chose %1$s: not right.</string>
+    <string name="game_right_count">%1$d of %2$d right.</string>
+    <string name="game_leaderboard">Leaderboard</string>
+    <string name="game_next_question">Next question</string>
+    <string name="game_final_results">Final results</string>
+    <string name="game_group_summary">The group\'s choice was right on %1$d of %2$d questions</string>
+    <string name="game_summary_right">Group right · %1$d/%2$d</string>
+    <string name="game_summary_wrong">Group wrong · %1$d/%2$d</string>
+    <string name="game_done">Done</string>
+    <string name="game_end">End game</string>
+    <string name="game_end_title">End the game?</string>
+    <string name="game_end_body">Players see the final scores. Questions not yet played are skipped.</string>
+    <string name="game_join_a_game">Join a game</string>
+    <string name="game_join_help">You don\'t need the app to play: open the address the host\'s screen shows in your browser, or scan its QR code with the camera.</string>
+    <string name="game_join_address">Host\'s address</string>
+    <string name="game_join_open">Open in browser</string>
 </resources>

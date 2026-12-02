@@ -9,8 +9,8 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val appVersionName = "1.5.0"
-val appVersionCode = 7
+val appVersionName = "1.6.0"
+val appVersionCode = 8
 
 // Release signing credentials come from a git-ignored keystore.properties file or from
 // environment variables (CI). Without them the release build falls back to the debug key,
@@ -73,6 +73,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The group game's player page (shared with the desktop app), served by GameServer from assets/player/.
+    sourceSets["main"].assets.srcDir(rootProject.file("game/web"))
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -134,6 +137,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime)
     implementation(libs.okhttp)
+    implementation(libs.qrcodegen)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.core)

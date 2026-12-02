@@ -82,6 +82,17 @@ fun LibraryContent(
     onOpenSync: () -> Unit = {},
 ) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (joining) {
+        io.github.fianna76.studypack.ui.game.JoinGameDialog(
+            onJoin = { url ->
+                joining = false
+                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            },
+            onDismiss = { joining = false },
+        )
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -104,6 +115,13 @@ fun LibraryContent(
                             onClick = {
                                 menu = false
                                 onOpenSync()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.game_join_a_game)) },
+                            onClick = {
+                                menu = false
+                                joining = true
                             },
                         )
                     }

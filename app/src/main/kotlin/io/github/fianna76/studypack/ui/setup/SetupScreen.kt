@@ -22,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -45,6 +46,7 @@ import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.ui.components.BackButton
 import io.github.fianna76.studypack.ui.components.SectionHeader
+import io.github.fianna76.studypack.ui.navigation.GameRoute
 import io.github.fianna76.studypack.ui.navigation.QuizRoute
 import io.github.fianna76.studypack.ui.theme.tabular
 
@@ -54,6 +56,7 @@ fun SetupScreen(
     packId: String?,
     onBack: () -> Unit,
     onStart: (QuizRoute) -> Unit,
+    onPlayTogether: (GameRoute) -> Unit = {},
     viewModel: SetupViewModel = viewModel(factory = SetupViewModel.factory(moduleCode, packId)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,6 +71,7 @@ fun SetupScreen(
             onDemoAsked = viewModel::setDemoAskedOnly,
             onExamMode = viewModel::setExamMode,
             onStart = { viewModel.quizRoute()?.let(onStart) },
+            onPlayTogether = { viewModel.gameRoute()?.let(onPlayTogether) },
         ),
     )
 }
@@ -80,6 +84,8 @@ class SetupActions(
     val onDemoAsked: (Boolean) -> Unit = {},
     val onExamMode: (Boolean) -> Unit = {},
     val onStart: () -> Unit = {},
+    /** Host a group game with these settings. */
+    val onPlayTogether: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -134,6 +140,16 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
                     ) {
                         Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
                         Text(stringResource(R.string.setup_start), modifier = Modifier.padding(start = 8.dp))
+                    }
+                    OutlinedButton(
+                        onClick = actions.onPlayTogether,
+                        enabled = state.canStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_group), contentDescription = null)
+                        Text(stringResource(R.string.game_play_together), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }

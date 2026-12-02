@@ -102,6 +102,51 @@ class ScreenRenderTest {
         LibraryContent(LibraryUiState(isLoading = false), onOpenModule = {}, onImport = {}, onLoadSample = {})
     }
 
+    private fun game(): io.github.fianna76.studypack.game.GameEngine {
+        val questions = session().questions.take(3).map { q ->
+            io.github.fianna76.studypack.game.GameQuestion(q.question.prompt, q.options, q.correctIndex, q.question.explanation, q.question.sayIt, topicNames[q.question.topicId].orEmpty())
+        }
+        return io.github.fianna76.studypack.game.GameEngine("DEMO101 · Circuit basics", questions, 20_000).apply {
+            join("a", "Aoife"); join("b", "Ben"); join("c", "Cara"); join("d", "Dara")
+        }
+    }
+
+    private fun gameUi(engine: io.github.fianna76.studypack.game.GameEngine, now: Long) = io.github.fianna76.studypack.ui.game.GameUiState(
+        loading = false,
+        joinUrl = "http://192.168.1.23:8765",
+        state = io.github.fianna76.studypack.game.PublicState.from(engine.publicState(now)),
+    )
+
+    @Test
+    fun gameLobby() = capture("game_lobby") {
+        io.github.fianna76.studypack.ui.game.GameContent(gameUi(game(), 0), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
+    }
+
+    @Test
+    fun gameQuestion() = capture("game_question") {
+        val g = game().apply { start(0); answer("a", 0, 1, 2_000); answer("b", 0, 0, 3_000) }
+        io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 8_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
+    }
+
+    @Test
+    fun gameReveal() = capture("game_reveal") {
+        val g = game().apply {
+            start(0)
+            val right = questions[0].correct
+            answer("a", 0, right, 2_000); answer("b", 0, right, 3_000); answer("c", 0, (right + 1) % 4, 4_000)
+            reveal()
+        }
+        io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 5_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
+    }
+
+    @Test
+    fun gameEnd() = capture("game_end") {
+        val g = game().apply {
+            start(0); answer("a", 0, questions[0].correct, 1_000); answer("b", 0, questions[0].correct, 4_000); answer("c", 0, questions[0].correct, 9_000); finish()
+        }
+        io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 10_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
+    }
+
     @Test
     fun driveSync() = capture("drive_sync") {
         SyncContent(

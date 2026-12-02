@@ -9,6 +9,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.fianna76.studypack.ui.game.GameScreen
 import io.github.fianna76.studypack.ui.library.LibraryScreen
 import io.github.fianna76.studypack.ui.module.ModuleScreen
 import io.github.fianna76.studypack.ui.pdf.PdfScreen
@@ -46,6 +47,20 @@ data class QuizRoute(
     val examMode: Boolean,
     /** For "retry missed": the encoded keys of the questions to ask again. */
     val retryKeys: List<String> = emptyList(),
+    val seed: Long,
+) : NavKey
+
+/**
+ * Hosting a group game ("Play together") with the questions a quiz with these settings would ask. Players join from
+ * their own phones or laptops on the same network.
+ */
+@Serializable
+data class GameRoute(
+    val title: String,
+    val packIds: List<String>,
+    val topicIds: List<String>? = null,
+    val demoAskedOnly: Boolean = false,
+    val length: String,
     val seed: Long,
 ) : NavKey
 
@@ -101,6 +116,7 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
                     packId = route.packId,
                     onBack = { backStack.removeLastOrNull() },
                     onStart = { backStack.navigate(it) },
+                    onPlayTogether = { backStack.navigate(it) },
                 )
             }
             entry<QuizRoute> { route ->
@@ -113,6 +129,9 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
                         backStack.add(retry)
                     },
                 )
+            }
+            entry<GameRoute> { route ->
+                GameScreen(route = route, onExit = { backStack.removeLastOrNull() })
             }
             entry<SyncRoute> {
                 SyncScreen(onBack = { backStack.removeLastOrNull() })

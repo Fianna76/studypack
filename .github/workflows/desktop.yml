@@ -5,9 +5,9 @@ name: Desktop
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 
 permissions:
@@ -45,6 +45,8 @@ jobs:
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
           node tests/e2e.mjs test-results
+          node tests/game-e2e.mjs test-results
+          node tests/game-host-e2e.mjs test-results
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
