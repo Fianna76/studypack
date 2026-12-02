@@ -12,8 +12,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'dist');
 const watch = process.argv.includes('--watch');
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-// The online relay built in by default (game/relay.json; hosts can change it in the game lobby).
-const relayUrl = JSON.parse(readFileSync(join(root, '../game/relay.json'), 'utf8')).url ?? '';
+// The online relay built in by default (game/relay.json; hosts can change it in the game lobby). STUDYPACK_RELAY
+// overrides it, e.g. empty for the tests, which use a local relay.
+const relayUrl = process.env.STUDYPACK_RELAY ?? JSON.parse(readFileSync(join(root, '../game/relay.json'), 'utf8')).url ?? '';
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

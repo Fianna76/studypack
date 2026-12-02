@@ -1,8 +1,8 @@
 # StudyPack downloads
 
-Android 1.8.0 and desktop 1.3.0, with **Play together**:
-- **New: online rooms.** Players on eduroam, other Wi-Fi or mobile data join by a 5-letter room code, once the relay
-  is set up ([relay/README.md](../relay/README.md)).
+Android 1.8.1 and desktop 1.3.1, with **Play together**:
+- **New: online rooms.** Players on eduroam, other Wi-Fi or mobile data join by a 5-letter room code (or at
+  studypack-relay.fianna76.workers.dev). Built in: nothing to set up.
 - A player is the host and runs the game from their phone.
 - Questions move on by themselves after 30 s.
 - At the end, everyone can review every question.
