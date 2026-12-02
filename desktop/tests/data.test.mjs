@@ -49,6 +49,7 @@ test('imports the sample pack and its notes together, notes attached by pack.not
     assert.equal(reports[0].outcome.kind, 'notes', JSON.stringify(reports[0]));
     assert.equal(reports[1].outcome.kind, 'pack');
     assert.equal(reports[0].outcome.moduleCode, 'DEMO101');
+    assert.deepEqual(reports[1].outcome.infos, [], 'no "import the notes" hint when they came together');
     assert.equal((await db.modules())[0].code, 'DEMO101');
     const note = (await db.notes())[0];
     assert.ok(note.pageCount >= 5, `pages ${note.pageCount}`);

@@ -101,6 +101,12 @@ export class Importer {
             }
             reports.push({ index: f.index, report: { fileName: f.name, outcome } });
         }
+        // A pack's "Import X to attach the notes" is moot when X came in the same batch.
+        const notesNow = new Set(reports.filter((r) => r.report.outcome.kind === 'notes').map((r) => r.report.fileName.toLowerCase()));
+        for (const { report } of reports) {
+            const o = report.outcome;
+            if (o.kind === 'pack') o.infos = o.infos.filter((i) => !notesNow.has(/^Import (.+) to attach the notes\.$/.exec(i)?.[1]?.toLowerCase() ?? ''));
+        }
         // In the order the files came, so sync can match reports to downloads.
         return reports.sort((a, b) => a.index - b.index).map((r) => r.report);
     }
