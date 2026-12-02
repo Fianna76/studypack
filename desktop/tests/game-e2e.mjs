@@ -51,24 +51,18 @@ try {
     // Question 1: right answer is option 1 (×4). Aoife and Ben right, Cara wrong.
     await aoife.locator('.opt1').click();
     await aoife.getByText(/Locked in!/).waitFor();
-    let attempts = 0;
+    const attempts = [];
     await ben.route('**/api/answer', (route) => {
-        attempts++;
-        if (attempts === 1) return route.fulfill({ status: 503 });
-        if (attempts === 2) return route.fulfill({ status: 204 });
+        attempts.push(route.request().postDataJSON());
+        if (attempts.length === 1) return route.fulfill({ status: 503 });
+        if (attempts.length === 2) return route.fulfill({ status: 204 });
         return route.continue();
     });
     await ben.locator('.opt1').click();
-    const retry = ben.getByRole('button', { name: 'Retry answer' });
-    await retry.waitFor({ timeout: 2000 });
-    ok((await ben.locator('.opt1.mine').count()) === 1, 'a failed request keeps the selected answer visible');
-    await retry.click();
     await ben.getByText('Sending answer…', { exact: true }).waitFor();
-    await retry.waitFor({ timeout: 6000 });
-    ok(host.engine.answeredCount() === 1, 'a response without host confirmation lets the player retry');
-    await retry.click();
     await ben.getByText(/Locked in!/).waitFor();
-    ok(attempts === 3 && host.engine.answeredCount() === 2, 'retrying records the same answer once');
+    ok(attempts.length === 3 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone resends the same answer after a failed request and a missing confirmation');
+    ok((await ben.locator('.opt1.mine').count()) === 1 && host.engine.answeredCount() === 2, 'the selected answer stays highlighted and counts once');
     await cara.locator('.opt3').click();
     await aoife.locator('.banner.right').waitFor();
     ok(true, 'everyone answered, so the question was revealed');
@@ -99,7 +93,16 @@ try {
     await ben.screenshot({ path: join(shots, 'game-06-leaderboard-host.png') });
     await ben.getByRole('button', { name: 'Next question' }).click();
     await cara.locator('.opt').first().waitFor();
-    // Question 2: nobody answers; the host ends it early.
+    // Question 2: the host receives none of Cara's three attempts.
+    let failedAttempts = 0;
+    await cara.route('**/api/answer', (route) => {
+        failedAttempts++;
+        return route.abort('failed');
+    });
+    await cara.locator('.opt0').click();
+    const warning = cara.getByText('Connection unstable. Your answer wasn’t confirmed.', { exact: true });
+    await warning.waitFor();
+    ok(failedAttempts === 3 && host.engine.answeredCount() === 0, 'the phone warns after three failed sends');
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await cara.locator('.banner.none').waitFor();
     ok(true, "the host revealed early; no answer shows Time's up");
@@ -111,6 +114,8 @@ try {
     ok(waited > 25 && waited < 33, `the reveal moved on by itself after 30 s (${waited.toFixed(1)} s)`);
 
     await ben.getByRole('button', { name: 'Next question' }).click();
+    await cara.locator('.opt').first().waitFor();
+    ok(failedAttempts === 3 && (await warning.count()) === 0, 'retries stop and the warning clears on the next question');
     await aoife.locator('.opt0').click();
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await ben.getByRole('button', { name: 'Final results' }).click();

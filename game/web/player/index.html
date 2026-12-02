@@ -82,6 +82,9 @@ details.review[open] summary { margin-bottom: 10px; }
 'use strict';
 const SHAPES = ['▲', '◆', '●', '■'];
 const LETTERS = 'ABCD';
+const ANSWER_ATTEMPTS = 3;
+const ANSWER_CONFIRMATION_MS = 1500;
+const ANSWER_RETRY_DELAY_MS = 300;
 // On a local network the API is at /api; through the online relay, under /r/<ROOM CODE>/api.
 const BASE = (location.pathname.match(/^\/r\/[A-Za-z0-9]{4,8}/) || [''])[0];
 const ROOM = BASE ? BASE.slice(3).toUpperCase() : '';
@@ -149,7 +152,7 @@ function onState(s) {
   if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
   if (pending && (changedQuestion || myPlayer()?.answered)) {
     clearTimeout(pending.timer);
-    pending.controller.abort();
+    pending.controller?.abort();
     if (changedQuestion) pending = null;
   }
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
@@ -271,18 +274,15 @@ function renderQuestion(s, p) {
     const status = p.answered
       ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)`
       : mine === null ? ''
-      : pending.failed ? 'Answer not confirmed.' : 'Sending answer…';
+      : pending.failed ? 'Connection unstable. Your answer wasn’t confirmed.' : 'Sending answer…';
     app.innerHTML = header() + `
       <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
       <div class="timer"><div id="bar"></div></div>
       <div class="prompt">${math(s.question.prompt)}</div>
       <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
       <p class="center dim"><span id="left"></span></p>
-      ${status ? `<p class="center dim" role="status">${status}</p>` : ''}
-      ${!p.answered && mine !== null && pending.failed ? '<p class="center"><button class="primary" id="retry-answer">Retry answer</button></p>' : ''}` + hostBar();
+      ${status ? `<p class="center dim" role="status">${status}</p>` : ''}` + hostBar();
     app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
-    const retry = document.getElementById('retry-answer');
-    if (retry) retry.onclick = () => answer(mine);
     return;
   }
 }
@@ -345,28 +345,36 @@ function reviewHtml(s) {
     }).join('');
 }
 
-async function answer(choice) {
+function answer(choice) {
   const player = myPlayer();
-  if (state?.phase !== 'question' || !player || player.answered) return;
-  if (pending && (!pending.failed || pending.choice !== choice)) return;
-  const submission = { q: state.q, choice, failed: false, controller: new AbortController() };
+  if (state?.phase !== 'question' || !player || player.answered || pending || Date.now() >= deadline) return;
+  const submission = { id: player.id, q: state.q, choice, failed: false };
   pending = submission;
-  const failed = () => {
-    if (pending !== submission || submission.failed || myPlayer()?.answered) return;
-    clearTimeout(submission.timer);
-    submission.failed = true;
-    submission.controller.abort();
-    render();
-  };
-  // The POST response only acknowledges delivery. The host confirms the vote in its state update.
-  submission.timer = setTimeout(failed, 4000);
   if (navigator.vibrate) navigator.vibrate(30);
   render();
-  try {
-    await post('/api/answer', { id: player.id, q: submission.q, choice }, submission.controller.signal);
-  } catch {
-    failed();
-  }
+  sendAnswer(submission, 1);
+}
+
+function sendAnswer(submission, attempt) {
+  const player = myPlayer();
+  if (pending !== submission || player?.id !== submission.id || player.answered || Date.now() >= deadline) return;
+  const controller = new AbortController();
+  submission.controller = controller;
+  const retry = () => {
+    if (controller.signal.aborted) return;
+    clearTimeout(submission.timer);
+    controller.abort();
+    if (attempt === ANSWER_ATTEMPTS) {
+      submission.failed = true;
+      render();
+      return;
+    }
+    submission.timer = setTimeout(() => sendAnswer(submission, attempt + 1), ANSWER_RETRY_DELAY_MS * attempt);
+  };
+  // The POST can succeed before the host records the vote. Wait for the host's state update.
+  submission.timer = setTimeout(retry, ANSWER_CONFIRMATION_MS);
+  const { id, q, choice } = submission;
+  void post('/api/answer', { id, q, choice }, controller.signal).catch(retry);
 }
 
 function tick() {
