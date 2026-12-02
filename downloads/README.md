@@ -1,7 +1,11 @@
 # StudyPack downloads
 
-Android 1.7.0 and desktop 1.2.0, with **Play together**: a player host, questions that move on by themselves after
-30 s, and a review of every question at the end.
+Android 1.8.0 and desktop 1.3.0, with **Play together**:
+- **New: online rooms.** Players on eduroam, other Wi-Fi or mobile data join by a 5-letter room code, once the relay
+  is set up ([relay/README.md](../relay/README.md)).
+- A player is the host and runs the game from their phone.
+- Questions move on by themselves after 30 s.
+- At the end, everyone can review every question.
 
 Open the link for your device in its browser and the installer itself downloads. There's no zip, and you don't need
 to sign in. These links stay the same when new versions come.
