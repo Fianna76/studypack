@@ -92,7 +92,7 @@ let state = null;
 let events = null;
 let deadline = 0;
 let nextDeadline = 0;
-let pending = null; // { q, choice } sent but not yet in the state
+let pending = null; // The selected answer and its latest submission attempt for this question.
 let joinTried = false;
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
@@ -118,8 +118,8 @@ function math(text) {
   return out + esc(src.slice(last)).replace(/\u0000/g, '$');
 }
 
-async function post(path, body) {
-  const res = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+async function post(path, body, signal) {
+  const res = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return res.status === 204 ? null : res.json();
 }
@@ -147,7 +147,11 @@ function onState(s) {
   if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
   nextDeadline = s.nextInMs > 0 ? Date.now() + s.nextInMs : 0;
   if (!s.players.some((x) => x.id === s.hostId && x.id === me?.id)) handingOver = false;
-  if (changedQuestion) pending = null;
+  if (pending && (changedQuestion || myPlayer()?.answered)) {
+    clearTimeout(pending.timer);
+    pending.controller.abort();
+    if (changedQuestion) pending = null;
+  }
   // Not in the game (removed by the host, or the host restarted): join again once with the saved name.
   if (me && !s.players.some((p) => p.id === me.id)) {
     if (!joinTried) { joinTried = true; join(me.name).catch(() => {}); }
@@ -264,13 +268,21 @@ function renderQuestion(s, p) {
     const mine = pending?.q === s.q ? pending.choice : null;
     const locked = p.answered || mine !== null;
     const answered = s.players.filter((x) => x.answered).length;
+    const status = p.answered
+      ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)`
+      : mine === null ? ''
+      : pending.failed ? 'Answer not confirmed.' : 'Sending answer…';
     app.innerHTML = header() + `
       <div class="topic">Question ${s.q + 1} of ${s.total} · ${esc(s.question.topic)}</div>
       <div class="timer"><div id="bar"></div></div>
       <div class="prompt">${math(s.question.prompt)}</div>
       <div class="options">${s.question.options.map((o, i) => `<button class="opt opt${i} ${locked ? (mine === i ? 'mine' : 'locked') : ''}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="${LETTERS[i]}"><span class="shape">${SHAPES[i]}</span><span>${math(o)}</span></button>`).join('')}</div>
-      <p class="center dim">${locked ? `Locked in! Waiting for the others… (${answered} of ${s.players.length} answered)` : `<span id="left"></span>`}</p>` + hostBar();
+      <p class="center dim"><span id="left"></span></p>
+      ${status ? `<p class="center dim" role="status">${status}</p>` : ''}
+      ${!p.answered && mine !== null && pending.failed ? '<p class="center"><button class="primary" id="retry-answer">Retry answer</button></p>' : ''}` + hostBar();
     app.querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(Number(b.dataset.i))));
+    const retry = document.getElementById('retry-answer');
+    if (retry) retry.onclick = () => answer(mine);
     return;
   }
 }
@@ -334,11 +346,27 @@ function reviewHtml(s) {
 }
 
 async function answer(choice) {
-  if (!state || state.phase !== 'question' || pending?.q === state.q) return;
-  pending = { q: state.q, choice };
+  const player = myPlayer();
+  if (state?.phase !== 'question' || !player || player.answered) return;
+  if (pending && (!pending.failed || pending.choice !== choice)) return;
+  const submission = { q: state.q, choice, failed: false, controller: new AbortController() };
+  pending = submission;
+  const failed = () => {
+    if (pending !== submission || submission.failed || myPlayer()?.answered) return;
+    clearTimeout(submission.timer);
+    submission.failed = true;
+    submission.controller.abort();
+    render();
+  };
+  // The POST response only acknowledges delivery. The host confirms the vote in its state update.
+  submission.timer = setTimeout(failed, 4000);
   if (navigator.vibrate) navigator.vibrate(30);
   render();
-  try { await post('/api/answer', { id: me.id, q: state.q, choice }); } catch { pending = null; render(); }
+  try {
+    await post('/api/answer', { id: player.id, q: submission.q, choice }, submission.controller.signal);
+  } catch {
+    failed();
+  }
 }
 
 function tick() {

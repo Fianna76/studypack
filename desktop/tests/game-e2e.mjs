@@ -51,7 +51,24 @@ try {
     // Question 1: right answer is option 1 (×4). Aoife and Ben right, Cara wrong.
     await aoife.locator('.opt1').click();
     await aoife.getByText(/Locked in!/).waitFor();
+    let attempts = 0;
+    await ben.route('**/api/answer', (route) => {
+        attempts++;
+        if (attempts === 1) return route.fulfill({ status: 503 });
+        if (attempts === 2) return route.fulfill({ status: 204 });
+        return route.continue();
+    });
     await ben.locator('.opt1').click();
+    const retry = ben.getByRole('button', { name: 'Retry answer' });
+    await retry.waitFor({ timeout: 2000 });
+    ok((await ben.locator('.opt1.mine').count()) === 1, 'a failed request keeps the selected answer visible');
+    await retry.click();
+    await ben.getByText('Sending answer…', { exact: true }).waitFor();
+    await retry.waitFor({ timeout: 6000 });
+    ok(host.engine.answeredCount() === 1, 'a response without host confirmation lets the player retry');
+    await retry.click();
+    await ben.getByText(/Locked in!/).waitFor();
+    ok(attempts === 3 && host.engine.answeredCount() === 2, 'retrying records the same answer once');
     await cara.locator('.opt3').click();
     await aoife.locator('.banner.right').waitFor();
     ok(true, 'everyone answered, so the question was revealed');
