@@ -54,7 +54,7 @@ try {
     const attempts = [];
     await ben.route('**/api/answer', (route) => {
         attempts.push(route.request().postDataJSON());
-        if (attempts.length === 1) return route.fulfill({ status: 503 });
+        if (attempts.length === 1 || attempts.length === 3) return route.fulfill({ status: 503 });
         if (attempts.length === 2) return route.fulfill({ status: 204 });
         return route.continue();
     });
@@ -63,6 +63,7 @@ try {
     await unconfirmedResponse;
     const waiting = ben.locator('.opt1.mine.pending');
     await waiting.waitFor();
+    ok((await ben.locator('.opt:disabled').count()) === 4, 'the player cannot switch choices while an answer is being retried');
     const outline = (button) => {
         const { outlineWidth, outlineColor } = getComputedStyle(button);
         return { width: outlineWidth, color: outlineColor };
@@ -72,7 +73,7 @@ try {
     await waiting.waitFor({ state: 'hidden' });
     const confirmedOutline = await ben.locator('.opt1.mine').evaluate(outline);
     ok(pendingOutline.width === confirmedOutline.width && pendingOutline.color !== confirmedOutline.color, 'confirmation changes the outline color at the same width');
-    ok(attempts.length === 3 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone resends the same answer after a failed request and a missing confirmation');
+    ok(attempts.length === 4 && attempts.every((a) => a.id === attempts[0].id && a.q === 0 && a.choice === 1), 'the phone sends the original answer and retries it up to three times');
     ok((await ben.locator('.opt1.mine').count()) === 1 && host.engine.answeredCount() === 2, 'the selected answer stays highlighted and counts once');
     await cara.locator('.opt3').click();
     await aoife.locator('.banner.right').waitFor();
@@ -104,19 +105,19 @@ try {
     await ben.screenshot({ path: join(shots, 'game-06-leaderboard-host.png') });
     await ben.getByRole('button', { name: 'Next question' }).click();
     await cara.locator('.opt').first().waitFor();
-    // Question 2: the host receives none of Cara's three attempts.
+    // Question 2: the host receives neither Cara's first send nor any of her three retries.
     let failedAttempts = 0;
     await cara.route('**/api/answer', (route) => {
         failedAttempts++;
         return route.abort('failed');
     });
     const lastFailure = cara.waitForEvent('requestfailed', {
-        predicate: (request) => request.url().endsWith('/api/answer') && failedAttempts === 3,
+        predicate: (request) => request.url().endsWith('/api/answer') && failedAttempts === 4,
     });
     await cara.locator('.opt0').click();
     await lastFailure;
     await cara.locator('.opt0.mine.pending').waitFor();
-    ok(host.engine.answeredCount() === 0 && (await cara.getByText(/Locked in!/).count()) === 0, 'three failed sends leave the answer partially highlighted and unconfirmed');
+    ok(host.engine.answeredCount() === 0 && (await cara.getByText(/Locked in!/).count()) === 0, 'four failed sends leave the answer muted and unconfirmed');
     await aoife.locator('.opt0').click();
     await aoife.getByText(/Locked in!/).waitFor();
     host.disconnectPlayers();
@@ -124,13 +125,10 @@ try {
     await cara.unroute('**/api/answer');
     await Promise.all([cara.locator('#lost').waitFor({ state: 'hidden' }), aoife.locator('#lost').waitFor({ state: 'hidden' })]);
     ok((await aoife.locator('.opt0.mine:disabled').count()) === 1, 'a recorded answer stays locked when the player reconnects');
-    await cara.locator('.opt1:enabled').waitFor({ timeout: 2000 });
-    await cara.locator('.opt1').click();
-    await cara.getByText(/Locked in!/).waitFor();
-    ok(host.engine.answeredCount() === 2, 'after reconnecting, an unrecorded answer can be replaced');
+    ok((await cara.locator('.opt0.mine.pending:disabled').count()) === 1 && (await cara.locator('.opt:disabled').count()) === 4, 'an unconfirmed answer stays selected and cannot be changed after reconnecting');
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await ben.locator('.banner.none').waitFor();
-    await cara.getByText('You chose B', { exact: true }).waitFor();
+    await cara.locator('.banner.none').waitFor();
     ok(true, "the host revealed early; no answer shows Time's up");
 
     // Nobody presses Next: the reveal moves on by itself after 30 s.
@@ -141,7 +139,7 @@ try {
 
     await ben.getByRole('button', { name: 'Next question' }).click();
     await cara.locator('.opt').first().waitFor();
-    ok(failedAttempts === 3 && (await cara.locator('.opt.mine.pending').count()) === 0, 'retries stop and the partial highlight clears on the next question');
+    ok(failedAttempts === 4 && (await cara.locator('.opt:enabled').count()) === 4, 'retries stop and the next question accepts a new choice');
     await aoife.locator('.opt0').click();
     await ben.getByRole('button', { name: 'Reveal now' }).click();
     await ben.getByRole('button', { name: 'Final results' }).click();
