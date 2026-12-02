@@ -40,7 +40,7 @@ jobs:
         run: npm test
       - name: Typecheck
         run: npm run typecheck
-      - name: Build the web app (no built-in relay: the tests use a local one)
+      - name: Build the web app (no built-in relay, the tests use a local one)
         run: npm run build
         env:
           STUDYPACK_RELAY: ''
