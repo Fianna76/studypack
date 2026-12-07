@@ -32,7 +32,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The release key, from repository secrets. Without them (pull requests from forks, say) the APK is
+      # signed with a debug key, which can't install over the published app.
+      - name: Release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.STUDYPACK_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/studypack-release.jks"
+            echo "STUDYPACK_KEYSTORE_FILE=$RUNNER_TEMP/studypack-release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No STUDYPACK_KEYSTORE_BASE64 secret: the APK is signed with a debug key."
+          fi
+
       - name: Lint, unit tests and release APK
+        env:
+          STUDYPACK_KEYSTORE_PASSWORD: ${{ secrets.STUDYPACK_KEYSTORE_PASSWORD }}
+          STUDYPACK_KEY_ALIAS: ${{ secrets.STUDYPACK_KEY_ALIAS }}
+          STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
       - name: Upload APK

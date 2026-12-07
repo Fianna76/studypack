@@ -290,9 +290,15 @@ keyAlias=…
 keyPassword=…
 ```
 
-In CI, set `STUDYPACK_KEYSTORE_FILE`, `STUDYPACK_KEYSTORE_PASSWORD`, `STUDYPACK_KEY_ALIAS`
-and `STUDYPACK_KEY_PASSWORD` instead. Without either, release builds fall back to the debug
-key.
+Or set the environment variables `STUDYPACK_KEYSTORE_FILE`, `STUDYPACK_KEYSTORE_PASSWORD`,
+`STUDYPACK_KEY_ALIAS` and `STUDYPACK_KEY_PASSWORD`. Without either, release builds fall back to
+the debug key.
+
+CI signs with the repository secrets `STUDYPACK_KEYSTORE_BASE64` (the keystore, base64-encoded),
+`STUDYPACK_KEYSTORE_PASSWORD`, `STUDYPACK_KEY_ALIAS` and `STUDYPACK_KEY_PASSWORD` (Settings →
+Secrets and variables → Actions). Published APKs from 1.9.1 on are signed with the StudyPack
+release key (certificate SHA-256 `C1:E8:DE:E3:…:BA:DE:13:99`); keep the keystore somewhere
+private and backed up, because an APK signed with any other key can't update the app.
 
 ## Project structure
 
