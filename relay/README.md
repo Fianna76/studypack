@@ -13,12 +13,12 @@ a class: 100,000 requests a day.
 
 You need a free Cloudflare account and [Node.js](https://nodejs.org) 20 or newer (the LTS installer is fine).
 
-1. Get this folder. Either `git clone` the repository and switch to the `claude/group-quiz` branch, or download the
-   branch as a ZIP from GitHub (**Code → Download ZIP**) and unzip it.
+1. Get this folder. Either `git clone` the repository, or download it
+   as a ZIP from GitHub (**Code → Download ZIP**) and unzip it.
 2. Open a terminal (on Windows, **PowerShell**) in the `relay` folder:
 
    ```bash
-   cd speed-read/relay
+   cd studypack/relay
    ```
 
 3. Install the tools:
