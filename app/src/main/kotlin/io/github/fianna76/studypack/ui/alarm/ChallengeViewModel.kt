@@ -1,0 +1,170 @@
+package io.github.fianna76.studypack.ui.alarm
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.fianna76.studypack.StudyPackApplication
+import io.github.fianna76.studypack.alarm.ActiveAlarm
+import io.github.fianna76.studypack.alarm.AlarmStore
+import io.github.fianna76.studypack.alarm.ChallengeProgress
+import io.github.fianna76.studypack.alarm.ChallengeRules
+import io.github.fianna76.studypack.data.QuizContent
+import io.github.fianna76.studypack.data.StudyRepository
+import io.github.fianna76.studypack.quiz.QuizLength
+import io.github.fianna76.studypack.quiz.SessionBuilder
+import io.github.fianna76.studypack.quiz.SessionQuestion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.random.Random
+
+data class ChallengeUiState(
+    val loading: Boolean = true,
+    /** No alarm is ringing (opened from an old notification, or already turned off elsewhere). */
+    val notRinging: Boolean = false,
+    /** The packs have no questions left (all deleted): the alarm can be turned off without them. */
+    val noQuestions: Boolean = false,
+    val label: String = "",
+    val rules: ChallengeRules = ChallengeRules(),
+    val progress: ChallengeProgress = ChallengeProgress(),
+    val question: SessionQuestion? = null,
+    val topicName: String? = null,
+    /** The option chosen for [question] (display position), once answered. */
+    val answer: Int? = null,
+    /** The rules are met: the alarm has stopped. */
+    val finished: Boolean = false,
+) {
+    val answered: Boolean get() = answer != null
+    val answeredRight: Boolean get() = question != null && answer == question.correctIndex
+    val endedByWrong: Boolean get() = finished && progress.endedByWrong(rules)
+}
+
+/**
+ * The questions that turn a ringing alarm off. Questions come from the alarm's packs in a shuffled order seeded by the
+ * alarm, so the same questions come back if the screen (or the app) is restarted; every answer is saved at once, and
+ * counts towards the question's history like a tutor-mode quiz answer.
+ */
+class ChallengeViewModel(
+    private val store: AlarmStore,
+    private val repository: StudyRepository,
+    /** How long to wait for an alarm that is only starting ("Try it now" opens this screen straight away). */
+    private val startWaitMs: Long = 3_000,
+) : ViewModel() {
+
+    private val state = MutableStateFlow(ChallengeUiState())
+    val uiState: StateFlow<ChallengeUiState> = state.asStateFlow()
+
+    private val mutex = Mutex()
+    private var content: QuizContent? = null
+    private val rounds = HashMap<Int, List<SessionQuestion>>()
+    private var seed = 0L
+
+    init {
+        viewModelScope.launch { load() }
+    }
+
+    private suspend fun load() {
+        val active = store.currentActive() ?: withTimeoutOrNull(startWaitMs) { store.active.filterNotNull().first() }
+        if (active == null || active.isComplete) {
+            if (active != null) store.clearActive()
+            state.value = ChallengeUiState(loading = false, notRinging = true)
+            return
+        }
+        seed = active.seed
+        val content = repository.quizContent(packIds(active.rules)).also { content = it }
+        if (content.questions.isEmpty()) {
+            state.value = ChallengeUiState(loading = false, noQuestions = true, label = active.label, rules = active.rules, progress = active.progress)
+            return
+        }
+        show(active)
+    }
+
+    /** The alarm's packs that still exist, or every pack when it names none (or none of them is left). */
+    private suspend fun packIds(rules: ChallengeRules): List<String> {
+        val all = repository.allPacks().sortedBy { it.id }.map { it.id }
+        return rules.packIds.filter { it in all }.ifEmpty { all }
+    }
+
+    private fun show(active: ActiveAlarm) {
+        val question = questionAt(active.asked)
+        state.value = ChallengeUiState(
+            loading = false,
+            label = active.label,
+            rules = active.rules,
+            progress = active.progress,
+            question = question,
+            topicName = question?.let { content?.topicNames?.get(it.question.topicId) },
+        )
+    }
+
+    private fun questionAt(index: Int): SessionQuestion? {
+        val pool = content?.questions.orEmpty()
+        if (pool.isEmpty()) return null
+        val size = SessionBuilder.slotCount(pool)
+        val round = index / size
+        // Each pass through the packs is shuffled afresh; answers so far don't change the order.
+        val order = rounds.getOrPut(round) { SessionBuilder.build(pool, QuizLength.EVERYTHING, emptyMap(), Random(seed + round)) }
+        return order.getOrNull(index % size)
+    }
+
+    fun choose(option: Int) {
+        val current = state.value
+        val question = current.question ?: return
+        if (current.answered || current.finished) return
+        val right = option == question.correctIndex
+        state.update { it.copy(answer = option) }
+        viewModelScope.launch {
+            mutex.withLock {
+                repository.recordAnswer(question.question.key, right, tutorMode = true)
+                val updated = store.recordAnswer(right) ?: return@withLock
+                val done = updated.isComplete
+                // Meeting the rules turns the alarm off at once: the ringing service stops when this clears.
+                if (done) store.clearActive()
+                state.update { it.copy(progress = updated.progress, finished = done) }
+            }
+        }
+    }
+
+    /** Moves on to the next question after an answer. */
+    fun next() {
+        if (!state.value.answered || state.value.finished) return
+        viewModelScope.launch {
+            mutex.withLock {
+                val active = store.currentActive()
+                if (active == null) {
+                    state.update { it.copy(notRinging = !it.finished) }
+                    return@withLock
+                }
+                show(active)
+            }
+        }
+    }
+
+    /** With no questions to ask (every pack was deleted), the alarm can be turned off as it is. */
+    fun turnOffWithoutQuestions() {
+        if (!state.value.noQuestions) return
+        viewModelScope.launch {
+            store.clearActive()
+            state.update { it.copy(finished = true) }
+        }
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as StudyPackApplication).container
+                ChallengeViewModel(container.alarmStore, container.repository)
+            }
+        }
+    }
+}

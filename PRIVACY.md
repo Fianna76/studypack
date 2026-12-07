@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 30 November 2026 (version 1.5.0, Drive sync)_
+_Last updated: 7 December 2026 (version 1.9.0, quiz alarms)_
 
 StudyPack is built to work without collecting anything about you.
 
@@ -40,6 +40,26 @@ type and your answers to their device.
 
 The relay runs on the Cloudflare account of whoever deployed it (see relay/README.md), and Cloudflare's request logs
 apply. Without a relay, nothing goes over the internet.
+
+## Quiz alarms
+
+Quiz alarms are set, ring and are answered entirely on your device; nothing about them goes over the internet. They
+need a few permissions, each only used for alarms:
+
+- **Alarms & reminders** (exact alarms), so an alarm rings on time, also after a restart (**run at startup**);
+- **notifications** and **full-screen notifications**, so a ringing alarm can show its questions over the lock screen;
+- **foreground service (media playback)**, **wake lock** and **vibrate**, to keep ringing at alarm volume until the
+  questions are answered. While an alarm rings, StudyPack also keeps the alarm volume from being turned right down.
+
+**Guarding other alarm apps** (optional, off by default) also needs **notification access**, which you switch on
+yourself in Android's settings. With it, Android shows StudyPack every notification, but StudyPack only looks at
+notifications of a ringing alarm (category "alarm" with a full-screen screen) and ignores the rest. It reads the
+alarm's title (shown on the questions screen) and, to silence that alarm once StudyPack is ringing, presses its own
+Dismiss button. Nothing from any notification is stored or sent. You can turn notification access off at any time
+in Android's settings.
+
+Alarms, their settings and the alarm ringing at the moment are kept in the app's settings, which Android's cloud
+backup includes.
 
 ## What stays on your device
 

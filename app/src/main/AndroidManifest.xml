@@ -9,6 +9,31 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+        Quiz alarms (from 1.9.0). They are put in Android's own alarm schedule (setAlarmClock, exact alarms), ring
+        through a foreground service at alarm volume with a full-screen notification over the lock screen, and come back
+        after a reboot. The questions are the only way to turn one off.
+    -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- To name the app that set the phone's next alarm (the Clock app answers these intents). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+    </queries>
+
     <application
         android:name=".StudyPackApplication"
         android:allowBackup="true"
@@ -55,6 +80,67 @@
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+
+        <!-- A ringing alarm's questions, shown over the lock screen. -->
+        <activity
+            android:name=".alarm.AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="${applicationId}.alarm"
+            android:turnScreenOn="true"
+            tools:targetApi="o_mr1" />
+
+        <!--
+            Android's standard "set an alarm" and "show alarms" intents (voice assistants, other apps), so StudyPack
+            can be chosen to set alarms. Callers must hold SET_ALARM, as AlarmClock asks of handlers. There is no
+            DISMISS_ALARM handler on purpose: only the questions turn a quiz alarm off.
+        -->
+        <activity
+            android:name=".alarm.SetAlarmActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:permission="com.android.alarm.permission.SET_ALARM"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SET_ALARM" />
+                <action android:name="android.intent.action.SHOW_ALARMS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".alarm.AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".alarm.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+            Guarding the phone's other alarms: sees the Clock app's ringing-alarm notification (only once the user
+            grants notification access in Settings). Only notifications of ringing alarms are looked at.
+        -->
+        <service
+            android:name=".alarm.ClockAlarmListener"
+            android:exported="true"
+            android:label="@string/alarm_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Hands notes PDFs to another viewer ("Open in another app"), read-only. -->
         <provider

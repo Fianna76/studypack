@@ -1,0 +1,274 @@
+package io.github.fianna76.studypack.ui.alarm
+
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.fianna76.studypack.R
+import io.github.fianna76.studypack.ui.components.MathText
+import io.github.fianna76.studypack.ui.quiz.AnswerDetails
+import io.github.fianna76.studypack.ui.quiz.LETTERS
+import io.github.fianna76.studypack.ui.quiz.OptionCard
+import io.github.fianna76.studypack.ui.quiz.OptionLook
+import io.github.fianna76.studypack.ui.theme.StudyTheme
+import io.github.fianna76.studypack.ui.theme.tabular
+import kotlinx.coroutines.delay
+import java.util.Date
+
+@Composable
+fun ChallengeScreen(
+    onClose: () -> Unit,
+    onOpenApp: () -> Unit,
+    viewModel: ChallengeViewModel = viewModel(factory = ChallengeViewModel.Factory),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    ChallengeContent(
+        state = state,
+        onChoose = viewModel::choose,
+        onNext = viewModel::next,
+        onTurnOffWithoutQuestions = viewModel::turnOffWithoutQuestions,
+        onClose = onClose,
+        onOpenApp = onOpenApp,
+    )
+}
+
+@Composable
+fun ChallengeContent(
+    state: ChallengeUiState,
+    onChoose: (Int) -> Unit,
+    onNext: () -> Unit,
+    onTurnOffWithoutQuestions: () -> Unit,
+    onClose: () -> Unit,
+    onOpenApp: () -> Unit,
+    now: Long? = null,
+) {
+    // Back must not be a way out while the alarm rings.
+    BackHandler(enabled = !state.finished && !state.notRinging) {}
+    when {
+        state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        state.notRinging -> Message(
+            title = stringResource(R.string.alarm_not_ringing_title),
+            body = stringResource(R.string.alarm_not_ringing_body),
+        ) {
+            Button(onClick = onClose) { Text(stringResource(R.string.alarm_close)) }
+        }
+        state.finished && (state.noQuestions || state.question == null || !state.answered) -> Finished(state, onClose, onOpenApp)
+        state.noQuestions -> Message(
+            title = stringResource(R.string.alarm_no_questions_title),
+            body = stringResource(R.string.alarm_no_questions_body),
+        ) {
+            Button(onClick = onTurnOffWithoutQuestions) { Text(stringResource(R.string.alarm_turn_off)) }
+        }
+        else -> QuestionPage(state, onChoose, onNext, onClose, onOpenApp, now)
+    }
+}
+
+@Composable
+private fun QuestionPage(
+    state: ChallengeUiState,
+    onChoose: (Int) -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+    onOpenApp: () -> Unit,
+    now: Long?,
+) {
+    val question = state.question ?: return
+    val scroll = rememberScrollState()
+    LaunchedEffect(question.question.key) { scroll.scrollTo(0) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    if (showDone) {
+        Finished(state, onClose, onOpenApp)
+        return
+    }
+    Scaffold(
+        topBar = { Header(state, now) },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                    Button(
+                        onClick = { if (state.finished) showDone = true else onNext() },
+                        enabled = state.answered,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                    ) {
+                        Text(stringResource(if (state.finished) R.string.alarm_done else R.string.alarm_next_question))
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(scroll)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            state.topicName?.let {
+                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            MathText(question.question.prompt, style = MaterialTheme.typography.titleLarge)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                question.options.forEachIndexed { i, text ->
+                    OptionCard(
+                        letter = LETTERS[i],
+                        text = text,
+                        look = when {
+                            state.answer == null -> OptionLook.NORMAL
+                            i == question.correctIndex -> OptionLook.RIGHT
+                            i == state.answer -> OptionLook.WRONG
+                            else -> OptionLook.DIMMED
+                        },
+                        enabled = !state.answered,
+                        onClick = { onChoose(i) },
+                    )
+                }
+            }
+            if (state.answered) {
+                val colors = StudyTheme.colors
+                Text(
+                    when {
+                        state.answeredRight -> stringResource(R.string.quiz_right)
+                        else -> stringResource(R.string.quiz_wrong, LETTERS[question.correctIndex])
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (state.answeredRight) colors.right else colors.wrong,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+                AnswerDetails(
+                    modelAnswer = question.question.modelAnswer,
+                    explanation = question.question.explanation,
+                    sayIt = question.question.sayIt,
+                    source = null,
+                )
+            }
+        }
+    }
+}
+
+/** The time, the alarm's label and how far the answers have got. */
+@Composable
+private fun Header(state: ChallengeUiState, fixedNow: Long?) {
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(fixedNow ?: System.currentTimeMillis()) }
+    if (fixedNow == null) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1_000)
+            }
+        }
+    }
+    val rules = state.rules
+    val progress = state.progress
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+        Column(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_alarm), contentDescription = null, modifier = Modifier.size(28.dp))
+                Text(
+                    DateFormat.getTimeFormat(context).format(Date(now)),
+                    style = MaterialTheme.typography.displaySmall.tabular,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                state.label.ifBlank { stringResource(R.string.alarm_ringing_title) },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                pluralStringResource(R.plurals.alarm_progress_right, rules.requiredCorrect, progress.correct.coerceAtMost(rules.requiredCorrect), rules.requiredCorrect),
+                style = MaterialTheme.typography.bodyLarge.tabular,
+            )
+            if (rules.maxWrong > 0) {
+                Text(
+                    pluralStringResource(R.plurals.alarm_progress_wrong, rules.maxWrong, progress.wrong.coerceAtMost(rules.maxWrong), rules.maxWrong),
+                    style = MaterialTheme.typography.bodyMedium.tabular,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { (progress.correct.toFloat() / rules.requiredCorrect).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Finished(state: ChallengeUiState, onClose: () -> Unit, onOpenApp: () -> Unit) {
+    val body = when {
+        state.noQuestions -> stringResource(R.string.alarm_off_no_questions)
+        state.endedByWrong -> pluralStringResource(R.plurals.alarm_off_wrong, state.progress.wrong, state.progress.wrong)
+        else -> pluralStringResource(R.plurals.alarm_off_right, state.progress.correct, state.progress.correct)
+    }
+    Message(title = stringResource(R.string.alarm_off_title), body = body, icon = R.drawable.ic_check) {
+        Button(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alarm_close)) }
+        OutlinedButton(onClick = onOpenApp, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.alarm_open_app)) }
+    }
+}
+
+@Composable
+private fun Message(title: String, body: String, icon: Int = R.drawable.ic_alarm, actions: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) { actions() }
+        }
+    }
+}

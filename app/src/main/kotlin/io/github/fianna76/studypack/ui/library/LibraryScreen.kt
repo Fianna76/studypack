@@ -55,6 +55,7 @@ internal val IMPORT_MIME_TYPES = arrayOf("application/json", "application/pdf", 
 fun LibraryScreen(
     onOpenModule: (String) -> Unit,
     onOpenSync: () -> Unit = {},
+    onOpenAlarms: () -> Unit = {},
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,6 +72,7 @@ fun LibraryScreen(
         onLoadSample = viewModel::loadSample,
         onDeleteModule = viewModel::deleteModule,
         onOpenSync = onOpenSync,
+        onOpenAlarms = onOpenAlarms,
         joinRelay = relay,
     )
 }
@@ -84,6 +86,7 @@ fun LibraryContent(
     onLoadSample: () -> Unit,
     onDeleteModule: (String) -> Unit = {},
     onOpenSync: () -> Unit = {},
+    onOpenAlarms: () -> Unit = {},
     joinRelay: String? = null,
 ) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,6 +108,9 @@ fun LibraryContent(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     var menu by remember { mutableStateOf(false) }
+                    IconButton(onClick = onOpenAlarms) {
+                        Icon(painterResource(R.drawable.ic_alarm), contentDescription = stringResource(R.string.alarms_title))
+                    }
                     IconButton(onClick = { menu = true }) {
                         Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_options))
                     }

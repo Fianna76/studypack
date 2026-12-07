@@ -293,4 +293,129 @@
     <string name="game_join_help">Enter the room code from the host\'s screen, or the address it shows for the same Wi-Fi. The game opens in your browser (scanning the QR code with the camera works too).</string>
     <string name="game_join_address">Room code or address</string>
     <string name="game_join_open">Open in browser</string>
+
+    <!-- Quiz alarms -->
+    <string name="alarms_title">Quiz alarms</string>
+    <string name="alarms_intro">An alarm that only stops once you have answered questions from your packs. Answers count towards your history, like a quiz.</string>
+    <string name="alarms_quiz_section">StudyPack alarms</string>
+    <string name="alarms_empty">No quiz alarms yet. Add one with the button below, or guard the alarms you already have in the Clock app.</string>
+    <string name="alarm_add">Add alarm</string>
+    <string name="alarm_rings">Rings %1$s</string>
+    <plurals name="alarm_in_minutes">
+        <item quantity="one">in %d minute</item>
+        <item quantity="other">in %d minutes</item>
+    </plurals>
+    <string name="alarm_in_hours">in %1$d h %2$d min</string>
+    <plurals name="alarm_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <string name="alarm_days_once">Once</string>
+    <string name="alarm_days_every_day">Every day</string>
+    <string name="alarm_days_weekdays">Weekdays</string>
+    <string name="alarm_days_weekends">Weekends</string>
+    <string name="alarm_rules_all_packs">all packs</string>
+    <string name="alarm_rules_one_pack">%1$s</string>
+    <plurals name="alarm_rules_packs">
+        <item quantity="one">%d pack</item>
+        <item quantity="other">%d packs</item>
+    </plurals>
+    <plurals name="alarm_rules_right">
+        <item quantity="one">%1$d right answer from %2$s</item>
+        <item quantity="other">%1$d right answers from %2$s</item>
+    </plurals>
+    <plurals name="alarm_rules_wrong">
+        <item quantity="one">or %d wrong</item>
+        <item quantity="other">or %d wrong</item>
+    </plurals>
+    <string name="alarm_ringing_now">%1$s is ringing.</string>
+    <string name="alarm_answer_questions">Answer questions</string>
+    <string name="alarm_allow">Allow</string>
+    <string name="alarm_need_notifications">Alarms can\'t ring: StudyPack isn\'t allowed to show notifications.</string>
+    <string name="alarm_need_full_screen">Alarms can\'t open their questions over the lock screen: allow full-screen notifications for StudyPack.</string>
+    <string name="alarm_need_exact">Alarms can\'t ring on time: allow \"Alarms &amp; reminders\" for StudyPack.</string>
+    <string name="alarm_battery_hint">For alarms to ring on every phone, let StudyPack run without battery restrictions (choose StudyPack, then \"Don\'t optimise\" or \"Unrestricted\").</string>
+    <string name="alarm_battery_open">Battery settings</string>
+    <string name="alarm_try">Try it now</string>
+    <string name="alarm_try_label">Test alarm</string>
+
+    <string name="alarms_guard_section">The phone\'s own alarms</string>
+    <string name="alarms_guard_intro">Guard the alarms you set in the Clock app (or any other alarm app): when one goes off, StudyPack rings too and won\'t stop until the questions are answered, even if you turn the Clock alarm off.</string>
+    <string name="alarms_guard_switch">Guard other alarm apps</string>
+    <string name="alarms_guard_needs_access">StudyPack needs notification access to see when another app\'s alarm goes off. It only looks at ringing alarms, and nothing is stored or sent.</string>
+    <string name="alarms_guard_allow_access">Allow notification access</string>
+    <string name="alarms_app_info">App info</string>
+    <string name="alarms_guard_restricted_hint">If the switch is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again. Android does this for apps installed from an APK.</string>
+    <string name="alarms_guard_silence">Silence the other app\'s alarm once StudyPack is ringing</string>
+    <string name="alarms_guard_rules">Questions to turn it off</string>
+    <string name="alarms_guard_rules_intro">These rules apply whenever another app\'s alarm goes off while guarding is on.</string>
+    <string name="alarms_next_phone_alarm">Next alarm on this phone: %1$s (%2$s)</string>
+    <string name="alarms_unknown_app">another app</string>
+    <string name="alarm_listener_label">StudyPack alarm guard</string>
+
+    <string name="alarm_new_title">New alarm</string>
+    <string name="alarm_edit_title">Edit alarm</string>
+    <string name="alarm_save">Save</string>
+    <string name="alarm_delete">Delete alarm</string>
+    <string name="alarm_delete_title">Delete this alarm?</string>
+    <string name="alarm_delete_body">It won\'t ring again. Your answer history is kept.</string>
+    <string name="alarm_time">Alarm time</string>
+    <string name="alarm_ok">OK</string>
+    <string name="alarm_cancel">Cancel</string>
+    <string name="alarm_repeat">Repeat: %1$s</string>
+    <string name="alarm_label">Label (optional)</string>
+    <string name="alarm_turn_off_section">To turn it off</string>
+    <plurals name="alarm_required_right">
+        <item quantity="one">Answer %d question right</item>
+        <item quantity="other">Answer %d questions right</item>
+    </plurals>
+    <string name="alarm_wrong_switch">Also turn off after a number of wrong answers</string>
+    <plurals name="alarm_max_wrong">
+        <item quantity="one">or answer %d wrong</item>
+        <item quantity="other">or answer %d wrong</item>
+    </plurals>
+    <string name="alarm_rules_hint">The alarm keeps ringing until enough answers are right. Wrong answers show the right one and move on to another question.</string>
+    <string name="alarm_rules_hint_wrong">The alarm stops at whichever comes first: enough right answers, or enough wrong ones.</string>
+    <string name="alarm_fewer">Fewer</string>
+    <string name="alarm_more">More</string>
+    <string name="alarm_packs_section">Questions from</string>
+    <string name="alarm_all_packs">All packs</string>
+    <string name="alarm_no_packs">No packs yet. Import a pack first; until then the alarm can be turned off without questions.</string>
+    <string name="alarm_set_toast">Quiz alarm set for %1$s</string>
+
+    <string name="alarm_channel">Ringing alarms</string>
+    <string name="alarm_channel_description">A quiz alarm ringing until its questions are answered</string>
+    <string name="alarm_ringing_title">Alarm</string>
+    <string name="alarm_ringing_starting">Ringing</string>
+    <plurals name="alarm_ringing_text">
+        <item quantity="one">Answer %d more question right to turn it off</item>
+        <item quantity="other">Answer %d more questions right to turn it off</item>
+    </plurals>
+    <plurals name="alarm_progress_right">
+        <item quantity="one">%1$d of %2$d right</item>
+        <item quantity="other">%1$d of %2$d right</item>
+    </plurals>
+    <plurals name="alarm_progress_wrong">
+        <item quantity="one">%1$d of %2$d wrong</item>
+        <item quantity="other">%1$d of %2$d wrong</item>
+    </plurals>
+    <string name="alarm_next_question">Next question</string>
+    <string name="alarm_done">Done</string>
+    <string name="alarm_off_title">Alarm off</string>
+    <plurals name="alarm_off_right">
+        <item quantity="one">%d right answer. Good morning!</item>
+        <item quantity="other">%d right answers. Good morning!</item>
+    </plurals>
+    <plurals name="alarm_off_wrong">
+        <item quantity="one">Turned off after %d wrong answer. They\'re marked as weak spots for your next quiz.</item>
+        <item quantity="other">Turned off after %d wrong answers. They\'re marked as weak spots for your next quiz.</item>
+    </plurals>
+    <string name="alarm_off_no_questions">Turned off without questions.</string>
+    <string name="alarm_close">Close</string>
+    <string name="alarm_open_app">Open StudyPack</string>
+    <string name="alarm_not_ringing_title">No alarm is ringing</string>
+    <string name="alarm_not_ringing_body">It has already been turned off.</string>
+    <string name="alarm_no_questions_title">No questions to ask</string>
+    <string name="alarm_no_questions_body">This alarm\'s packs have no questions (they may have been deleted), so it can be turned off as it is.</string>
+    <string name="alarm_turn_off">Turn off</string>
 </resources>

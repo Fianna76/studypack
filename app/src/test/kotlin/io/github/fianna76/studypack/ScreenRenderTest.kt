@@ -159,6 +159,82 @@ class ScreenRenderTest {
         io.github.fianna76.studypack.ui.game.GameContent(gameUi(g, 10_000), "DEMO101 · Circuit basics", io.github.fianna76.studypack.ui.game.GameActions())
     }
 
+    private val alarmPacks = listOf(
+        io.github.fianna76.studypack.data.PackChoice("demo101-circuit-basics", "DEMO101", "Circuit Basics (sample pack)", 19),
+        io.github.fianna76.studypack.data.PackChoice("ee5105-ecg-amp", "EE5105", "ECG Amplifier: Single-Supply Bench Demo", 183),
+        io.github.fianna76.studypack.data.PackChoice("ee5105-filters", "EE5105", "Active Filters", 64),
+    )
+
+    @Test
+    fun alarms() = capture("alarms") {
+        io.github.fianna76.studypack.ui.alarm.AlarmsContent(
+            state = io.github.fianna76.studypack.ui.alarm.AlarmsUiState(
+                loaded = true,
+                alarms = listOf(
+                    io.github.fianna76.studypack.alarm.QuizAlarm(
+                        1, 7, 0, days = io.github.fianna76.studypack.alarm.AlarmTimes.WEEKDAYS, label = "Lectures",
+                        rules = io.github.fianna76.studypack.alarm.ChallengeRules(listOf("ee5105-ecg-amp"), requiredCorrect = 3, maxWrong = 5),
+                    ),
+                    io.github.fianna76.studypack.alarm.QuizAlarm(2, 9, 30, days = io.github.fianna76.studypack.alarm.AlarmTimes.WEEKEND, enabled = false),
+                ),
+                guard = io.github.fianna76.studypack.alarm.GuardSettings(enabled = true),
+                packs = alarmPacks,
+            ),
+            readiness = io.github.fianna76.studypack.alarm.AlarmReadiness(notificationAccess = true),
+            nextPhoneAlarm = io.github.fianna76.studypack.alarm.NextPhoneAlarm(System.currentTimeMillis() + 9 * 3_600_000L, "com.google.android.deskclock", "Clock"),
+            now = System.currentTimeMillis(),
+            actions = io.github.fianna76.studypack.ui.alarm.AlarmsActions(),
+        )
+    }
+
+    @Test
+    fun alarmEdit() = capture("alarm_edit") {
+        io.github.fianna76.studypack.ui.alarm.AlarmEditContent(
+            state = io.github.fianna76.studypack.ui.alarm.AlarmEditUiState(
+                loaded = true,
+                existing = true,
+                form = io.github.fianna76.studypack.ui.alarm.AlarmForm(
+                    7, 0, io.github.fianna76.studypack.alarm.AlarmTimes.WEEKDAYS, "Lectures",
+                    io.github.fianna76.studypack.alarm.ChallengeRules(listOf("ee5105-ecg-amp"), requiredCorrect = 3, maxWrong = 5),
+                ),
+                packs = alarmPacks,
+            ),
+            actions = io.github.fianna76.studypack.ui.alarm.AlarmEditActions(),
+        )
+    }
+
+    private fun challenge(answer: Int?, finished: Boolean = false): io.github.fianna76.studypack.ui.alarm.ChallengeUiState {
+        val question = session().questions.first()
+        return io.github.fianna76.studypack.ui.alarm.ChallengeUiState(
+            loading = false,
+            label = "Lectures",
+            rules = io.github.fianna76.studypack.alarm.ChallengeRules(requiredCorrect = 3, maxWrong = 5),
+            progress = io.github.fianna76.studypack.alarm.ChallengeProgress(correct = if (finished) 3 else 1, wrong = 1),
+            question = question,
+            topicName = topicNames[question.question.topicId],
+            answer = answer?.let { if (it < 0) question.correctIndex else it },
+            finished = finished,
+        )
+    }
+
+    @Test
+    fun alarmChallenge() = capture("alarm_challenge") {
+        io.github.fianna76.studypack.ui.alarm.ChallengeContent(challenge(answer = null), {}, {}, {}, {}, {}, now = 1_765_090_800_000)
+    }
+
+    @Test
+    fun alarmChallengeAnswered() = capture("alarm_challenge_answered") {
+        io.github.fianna76.studypack.ui.alarm.ChallengeContent(challenge(answer = -1), {}, {}, {}, {}, {}, now = 1_765_090_800_000)
+    }
+
+    @Test
+    fun alarmOff() = capture("alarm_off") {
+        io.github.fianna76.studypack.ui.alarm.ChallengeContent(
+            challenge(answer = null, finished = true).copy(question = null),
+            {}, {}, {}, {}, {},
+        )
+    }
+
     @Test
     fun driveSync() = capture("drive_sync") {
         SyncContent(

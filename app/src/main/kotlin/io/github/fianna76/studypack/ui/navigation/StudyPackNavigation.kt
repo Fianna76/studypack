@@ -1,6 +1,7 @@
 package io.github.fianna76.studypack.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -9,6 +10,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.fianna76.studypack.ui.alarm.AlarmEditScreen
+import io.github.fianna76.studypack.ui.alarm.AlarmsScreen
 import io.github.fianna76.studypack.ui.game.GameScreen
 import io.github.fianna76.studypack.ui.library.LibraryScreen
 import io.github.fianna76.studypack.ui.module.ModuleScreen
@@ -68,6 +71,14 @@ data class GameRoute(
 @Serializable
 data object SyncRoute : NavKey
 
+/** Quiz alarms, and guarding the phone's other alarms. */
+@Serializable
+data object AlarmsRoute : NavKey
+
+/** Editing a quiz alarm ([alarmId], or a new one when `null`), or the guard's rules when [guard] is set. */
+@Serializable
+data class AlarmEditRoute(val alarmId: Int? = null, val guard: Boolean = false) : NavKey
+
 /** The notes viewer. */
 @Serializable
 data class PdfRoute(val noteId: Long) : NavKey
@@ -84,8 +95,19 @@ data class RsvpRoute(val noteId: Long, val startPage: Int? = null) : NavKey
  * every entry gets its own ViewModelStore, so screen ViewModels are cleared when popped.
  */
 @Composable
-fun StudyPackNavigation(modifier: Modifier = Modifier) {
+fun StudyPackNavigation(
+    modifier: Modifier = Modifier,
+    /** A screen to open on top (from an intent); [onRouteOpened] is called once it is. */
+    openRoute: NavKey? = null,
+    onRouteOpened: () -> Unit = {},
+) {
     val backStack = rememberNavBackStack(LibraryRoute)
+    LaunchedEffect(openRoute) {
+        if (openRoute != null) {
+            backStack.navigate(openRoute)
+            onRouteOpened()
+        }
+    }
     NavDisplay(
         backStack = backStack,
         modifier = modifier,
@@ -99,6 +121,7 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
                 LibraryScreen(
                     onOpenModule = { backStack.navigate(ModuleRoute(it)) },
                     onOpenSync = { backStack.navigate(SyncRoute) },
+                    onOpenAlarms = { backStack.navigate(AlarmsRoute) },
                 )
             }
             entry<ModuleRoute> { route ->
@@ -132,6 +155,15 @@ fun StudyPackNavigation(modifier: Modifier = Modifier) {
             }
             entry<GameRoute> { route ->
                 GameScreen(route = route, onExit = { backStack.removeLastOrNull() })
+            }
+            entry<AlarmsRoute> {
+                AlarmsScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onEdit = { backStack.navigate(it) },
+                )
+            }
+            entry<AlarmEditRoute> { route ->
+                AlarmEditScreen(route = route, onDone = { backStack.removeLastOrNull() })
             }
             entry<SyncRoute> {
                 SyncScreen(onBack = { backStack.removeLastOrNull() })
