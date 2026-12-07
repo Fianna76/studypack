@@ -151,6 +151,12 @@ fun AlarmEditContent(state: AlarmEditUiState, actions: AlarmEditActions) {
                 Text(stringResource(R.string.alarms_guard_rules_intro), style = MaterialTheme.typography.bodyMedium)
             }
             RulesEditor(form.rules, state.packs, actions)
+            HorizontalDivider()
+            SoundPicker(
+                sound = form.sound,
+                hint = stringResource(if (state.guard) R.string.alarm_sound_guard_hint else R.string.alarm_sound_hint),
+                onChange = { sound -> actions.onEdit { it.copy(sound = sound) } },
+            )
         }
     }
     if (confirmDelete) {

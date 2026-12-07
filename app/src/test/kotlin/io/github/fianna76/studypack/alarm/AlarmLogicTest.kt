@@ -124,6 +124,28 @@ class AlarmLogicTest {
         assertNull(ClockAlarmDetector.dismissActionIndex(listOf("Snooze")))
         assertNull(ClockAlarmDetector.dismissActionIndex(listOf("Foo", "Bar", "Baz")))
     }
+
+    @Test
+    fun studyPackStaysQuietWhileAGuardedAlarmPlaysItsOwnSound() {
+        val keep = GuardSettings(enabled = true)
+        assertTrue("the other app's sound is kept by default", keep.keepOtherAppSound)
+        assertFalse(GuardedAlarms.shouldPlayOwnSound(keep, setOf("0|clock|1")))
+        assertTrue("the Clock alarm was turned off, snoozed or timed out", GuardedAlarms.shouldPlayOwnSound(keep, emptySet()))
+        assertTrue("the other alarm is silenced instead", GuardedAlarms.shouldPlayOwnSound(keep.copy(keepOtherAppSound = false), setOf("0|clock|1")))
+        assertTrue("StudyPack's own alarms", GuardedAlarms.shouldPlayOwnSound(GuardSettings(enabled = false), setOf("0|clock|1")))
+    }
+
+    @Test
+    fun guardedAlarmsAreTrackedUntilTheyStop() {
+        GuardedAlarms.unknown()
+        GuardedAlarms.ringing("a")
+        GuardedAlarms.ringing("b")
+        GuardedAlarms.stopped("a")
+        assertEquals(setOf("b"), GuardedAlarms.ringing.value)
+        // Losing the listener means not knowing: StudyPack then rings itself rather than risk silence.
+        GuardedAlarms.unknown()
+        assertTrue(GuardedAlarms.ringing.value.isEmpty())
+    }
 }
 
 private const val OWN = "io.github.fianna76.studypack"

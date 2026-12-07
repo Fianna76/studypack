@@ -110,4 +110,19 @@ class AlarmStoreTest {
         }
         assertNull(AlarmReceiver.decode("not json"))
     }
+
+    @Test
+    fun soundsAreKept() = runBlocking {
+        val song = AlarmSound("content://media/external/audio/media/42", "Morning song")
+        val alarm = store.save(QuizAlarm(0, 7, 0, sound = song))
+        assertEquals(song, store.alarm(alarm.id)?.sound)
+        assertNull("the phone's default sound", store.save(QuizAlarm(0, 8, 0)).let { store.alarm(it.id)?.sound })
+
+        val chime = AlarmSound("content://media/internal/audio/media/7", "Chime")
+        store.saveGuard(GuardSettings(enabled = true, keepOtherAppSound = false, sound = chime))
+        assertEquals(GuardSettings(enabled = true, keepOtherAppSound = false, sound = chime), store.currentGuard())
+
+        store.startRinging(active().copy(sound = song))
+        assertEquals(song, store.currentActive()?.sound)
+    }
 }

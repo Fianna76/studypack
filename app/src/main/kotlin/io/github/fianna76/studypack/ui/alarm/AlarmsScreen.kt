@@ -297,10 +297,15 @@ private fun GuardCard(state: AlarmsUiState, readiness: AlarmReadiness, nextPhone
                 )
             }
             SwitchRow(
-                label = stringResource(R.string.alarms_guard_silence),
-                checked = guard.silenceOtherApp,
+                label = stringResource(R.string.alarms_guard_keep_sound),
+                checked = guard.keepOtherAppSound,
                 enabled = guard.enabled,
-                onChange = { on -> actions.onGuardChange { it.copy(silenceOtherApp = on) } },
+                onChange = { on -> actions.onGuardChange { it.copy(keepOtherAppSound = on) } },
+            )
+            Text(
+                stringResource(if (guard.keepOtherAppSound) R.string.alarms_guard_keep_sound_on else R.string.alarms_guard_keep_sound_off),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Column(
                 Modifier

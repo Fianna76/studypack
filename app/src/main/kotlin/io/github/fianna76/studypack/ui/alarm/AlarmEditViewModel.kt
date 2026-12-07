@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.alarm.AlarmScheduler
+import io.github.fianna76.studypack.alarm.AlarmSound
 import io.github.fianna76.studypack.alarm.AlarmStore
 import io.github.fianna76.studypack.alarm.ChallengeRules
 import io.github.fianna76.studypack.alarm.QuizAlarm
@@ -29,6 +30,8 @@ data class AlarmForm(
     val days: Set<Int> = emptySet(),
     val label: String = "",
     val rules: ChallengeRules = ChallengeRules(),
+    /** What StudyPack plays (`null`: the phone's default alarm sound). */
+    val sound: AlarmSound? = null,
 )
 
 data class AlarmEditUiState(
@@ -60,9 +63,9 @@ class AlarmEditViewModel(
     init {
         viewModelScope.launch {
             val form = when {
-                route.guard -> AlarmForm(rules = store.currentGuard().rules)
+                route.guard -> store.currentGuard().let { AlarmForm(rules = it.rules, sound = it.sound) }
                 route.alarmId != null -> store.alarm(route.alarmId)?.also { original = it }?.let {
-                    AlarmForm(it.hour, it.minute, it.days, it.label, it.rules)
+                    AlarmForm(it.hour, it.minute, it.days, it.label, it.rules, it.sound)
                 }
                 else -> null
             } ?: AlarmForm(rules = store.defaultRules())
@@ -96,7 +99,7 @@ class AlarmEditViewModel(
         val form = state.value.form
         viewModelScope.launch {
             if (route.guard) {
-                store.saveGuard(store.currentGuard().copy(rules = form.rules))
+                store.saveGuard(store.currentGuard().copy(rules = form.rules, sound = form.sound))
             } else {
                 val saved = store.save(
                     QuizAlarm(
@@ -108,6 +111,7 @@ class AlarmEditViewModel(
                         // Saving an alarm switches it on: that is nearly always why it was edited.
                         enabled = true,
                         rules = form.rules,
+                        sound = form.sound,
                     ),
                 )
                 scheduler.schedule(saved)

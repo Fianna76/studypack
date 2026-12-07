@@ -346,7 +346,9 @@
     <string name="alarms_guard_allow_access">Allow notification access</string>
     <string name="alarms_app_info">App info</string>
     <string name="alarms_guard_restricted_hint">If the switch is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again. Android does this for apps installed from an APK.</string>
-    <string name="alarms_guard_silence">Silence the other app\'s alarm once StudyPack is ringing</string>
+    <string name="alarms_guard_keep_sound">Keep the other app\'s alarm sound</string>
+    <string name="alarms_guard_keep_sound_on">Your Clock alarm plays its own sound (a Spotify song too) and StudyPack stays quiet while it rings. If you turn it off, snooze it or it times out before the questions are done, StudyPack takes over with its own sound.</string>
+    <string name="alarms_guard_keep_sound_off">StudyPack turns the other app\'s alarm off as soon as it starts ringing, and plays its own sound instead.</string>
     <string name="alarms_guard_rules">Questions to turn it off</string>
     <string name="alarms_guard_rules_intro">These rules apply whenever another app\'s alarm goes off while guarding is on.</string>
     <string name="alarms_next_phone_alarm">Next alarm on this phone: %1$s (%2$s)</string>
@@ -364,6 +366,13 @@
     <string name="alarm_cancel">Cancel</string>
     <string name="alarm_repeat">Repeat: %1$s</string>
     <string name="alarm_label">Label (optional)</string>
+    <string name="alarm_sound">Sound</string>
+    <string name="alarm_sound_default">The phone\'s default alarm sound</string>
+    <string name="alarm_sound_system">Alarm sounds</string>
+    <string name="alarm_sound_file">Audio file</string>
+    <string name="alarm_sound_reset">Use default</string>
+    <string name="alarm_sound_hint">Pick one of the phone\'s alarm sounds or any song saved on the phone. Songs streamed in Spotify can\'t be picked: they aren\'t files other apps can play.</string>
+    <string name="alarm_sound_guard_hint">Played only when StudyPack has to ring on its own: when \"Keep the other app\'s alarm sound\" is off, or the other alarm stops before the questions are done.</string>
     <string name="alarm_turn_off_section">To turn it off</string>
     <plurals name="alarm_required_right">
         <item quantity="one">Answer %d question right</item>

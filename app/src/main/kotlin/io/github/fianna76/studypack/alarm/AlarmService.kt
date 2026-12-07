@@ -27,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.StudyPackApplication
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -60,6 +63,9 @@ class AlarmService : Service() {
     private var hushJob: Job? = null
     private var volumeJob: Job? = null
     private var hushed = false
+    /** Another app's guarded alarm is playing its own sound, so StudyPack's is held back ([GuardedAlarms]). */
+    private var deferred = false
+    private var deferJob: Job? = null
     private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -103,17 +109,20 @@ class AlarmService : Service() {
         } else {
             container.alarmStore.setEnabled(alarm.id, false)
         }
-        start(ActiveAlarm(AlarmSource.Quiz(alarm.id), alarm.label, alarm.rules, System.currentTimeMillis(), Random.nextLong()))
+        start(ActiveAlarm(AlarmSource.Quiz(alarm.id), alarm.label, alarm.rules, System.currentTimeMillis(), Random.nextLong(), sound = alarm.sound))
     }
 
     private suspend fun ring(source: AlarmSource, label: String) {
         val store = container.alarmStore
-        val rules = when (source) {
-            is AlarmSource.Quiz -> store.alarm(source.alarmId)?.rules
-            is AlarmSource.Test -> source.alarmId?.let { store.alarm(it)?.rules }
+        val alarm = when (source) {
+            is AlarmSource.Quiz -> store.alarm(source.alarmId)
+            is AlarmSource.Test -> source.alarmId?.let { store.alarm(it) }
             is AlarmSource.System -> null
-        } ?: store.currentGuard().rules
-        start(ActiveAlarm(source, label, rules, System.currentTimeMillis(), Random.nextLong()))
+        }
+        val guard = store.currentGuard()
+        val rules = alarm?.rules ?: guard.rules
+        val sound = if (alarm != null) alarm.sound else guard.sound
+        start(ActiveAlarm(source, label, rules, System.currentTimeMillis(), Random.nextLong(), sound = sound))
     }
 
     /** Carries on ringing the alarm saved in [AlarmStore], if any (after a restart or a reboot). */
@@ -131,7 +140,9 @@ class AlarmService : Service() {
         val ringing = container.alarmStore.startRinging(candidate)
         current.value = ringing
         notify(ringing)
-        startSound()
+        // Decided before any sound starts, so a guarded alarm's own sound is never talked over, even briefly.
+        deferred = !GuardedAlarms.shouldPlayOwnSound(container.alarmStore.currentGuard(), GuardedAlarms.ringing.value)
+        startSound(ringing.sound)
         if (watching == null) {
             // Stop exactly when the challenge screen clears the ringing alarm.
             watching = scope.launch {
@@ -216,25 +227,43 @@ class AlarmService : Service() {
 
     // Sound, vibration and volume
 
-    private fun startSound() {
+    private fun startSound(sound: AlarmSound?) {
         if (wakeLock == null) {
             wakeLock = getSystemService<PowerManager>()?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "StudyPack:alarm")?.apply {
                 setReferenceCounted(false)
                 acquire(WAKE_LOCK_MS)
             }
         }
-        if (player == null) player = createPlayer()
+        if (player == null) player = createPlayer(sound)
         if (vibrator == null) vibrator = vibratorService()
-        if (!hushed) play()
+        updateSound()
         if (volumeJob == null) volumeJob = scope.launch { holdVolume() }
+        if (deferJob == null) {
+            // The guarded alarm stopping (turned off, snoozed, timed out) brings in StudyPack's own sound.
+            deferJob = scope.launch {
+                combine(GuardedAlarms.ringing, container.alarmStore.guard) { others, guard -> !GuardedAlarms.shouldPlayOwnSound(guard, others) }
+                    .distinctUntilChanged()
+                    .collect {
+                        deferred = it
+                        updateSound()
+                    }
+            }
+        }
     }
 
-    private fun createPlayer(): MediaPlayer? {
+    /** Plays unless held back by a guarded alarm's own sound or by answering questions ([hush]). */
+    private fun updateSound() {
+        if (hushed || deferred) pause() else play()
+    }
+
+    /** A player for [sound], falling back to the phone's alarm sound (and then others) if it can't be played. */
+    private fun createPlayer(sound: AlarmSound?): MediaPlayer? {
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val candidates = listOfNotNull(
+            sound?.uri?.toUri(),
             RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM),
             Settings.System.DEFAULT_ALARM_ALERT_URI,
             RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE),
@@ -292,7 +321,8 @@ class AlarmService : Service() {
             try {
                 val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
                 val floor = (max * MIN_VOLUME_FRACTION).toInt().coerceAtLeast(1)
-                if (audio.getStreamVolume(AudioManager.STREAM_ALARM) < floor) {
+                // Not while another app's alarm plays its own sound: that one rings at the volume the user chose.
+                if (!deferred && audio.getStreamVolume(AudioManager.STREAM_ALARM) < floor) {
                     audio.setStreamVolume(AudioManager.STREAM_ALARM, floor, 0)
                 }
             } catch (e: SecurityException) {
@@ -312,7 +342,7 @@ class AlarmService : Service() {
         hushJob = scope.launch {
             delay(HUSH_MS)
             hushed = false
-            if (current.value != null) play()
+            if (current.value != null) updateSound()
         }
     }
 
@@ -320,6 +350,8 @@ class AlarmService : Service() {
         watching?.cancel()
         watching = null
         hushJob?.cancel()
+        deferJob?.cancel()
+        deferJob = null
         volumeJob?.cancel()
         volumeJob = null
         player?.run {

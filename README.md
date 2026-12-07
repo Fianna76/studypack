@@ -185,15 +185,21 @@ An alarm that keeps ringing until you've answered questions from your packs: wak
   first stops the alarm. Without it, wrong answers just show the right one and move on to another question;
 - **which packs the questions come from**: all of them, whole modules, or single packs (any mix across modules).
 
+and **the sound**: one of the phone's alarm sounds or any audio file on the phone (the phone's default alarm sound if
+you pick nothing).
+
 The alarms go into Android's own alarm schedule (the same call the Clock app uses): they ring on time in Doze and
 after a restart, show the alarm icon in the status bar and are the phone's "next alarm". StudyPack can also be
 picked as the app that sets alarms, so "set an alarm for 7" from a voice assistant (or another app's alarm shortcut)
 makes a quiz alarm with the rules you used last.
 
 **The phone's own alarms.** Switch on **Guard other alarm apps** to keep the alarms you already have in the Clock
-app (or any other alarm app). When one goes off, StudyPack starts ringing with its questions and then silences the
-Clock alarm with its own Dismiss button, so only one alarm sounds (switch that off to hear both). Turning the Clock
-alarm off, or snoozing it, doesn't help: StudyPack keeps ringing until the questions are done. Android has no API to
+app (or any other alarm app). When one goes off, StudyPack opens its questions and the Clock alarm **keeps its own
+sound**, Spotify alarms included: StudyPack stays quiet while it rings. Turning the Clock alarm off, snoozing it or
+letting it time out doesn't help: StudyPack then rings with its own sound (pick it under **Questions to turn it off**)
+until the questions are done, and turns the Clock alarm off when they are. Switch off **Keep the other app's alarm
+sound** to have StudyPack turn the Clock alarm off straight away and play its own sound instead. (StudyPack can't
+play a Spotify song itself: streamed songs aren't files other apps can play.) Android has no API to
 take over another app's alarm, so this works by watching for the alarm app's full-screen "alarm" notification, which
 needs **notification access**. If Android greys the switch out as a *restricted setting* (it does for APKs installed
 from a browser or file manager): App info → ⋮ → **Allow restricted settings**, then switch it on. Timers are left
@@ -250,7 +256,7 @@ The relay's API, and why it is a relay rather than the Drive API, are in
 
 ## Install the APK
 
-1. Copy `StudyPack-1.9.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.9.1-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -265,7 +271,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.0-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.1-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```

@@ -1,5 +1,8 @@
 package io.github.fianna76.studypack.alarm
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.DayOfWeek
@@ -44,6 +47,10 @@ data class ChallengeProgress(val correct: Int = 0, val wrong: Int = 0) {
         correct < rules.requiredCorrect && rules.maxWrong > 0 && wrong >= rules.maxWrong
 }
 
+/** A sound StudyPack plays: a system alarm sound or an audio file picked by the user (a content URI). */
+@Serializable
+data class AlarmSound(val uri: String, val title: String)
+
 /** One of StudyPack's own alarms. [days] holds ISO day numbers (1 = Monday … 7 = Sunday); empty means once. */
 @Serializable
 data class QuizAlarm(
@@ -54,6 +61,8 @@ data class QuizAlarm(
     val label: String = "",
     val enabled: Boolean = true,
     val rules: ChallengeRules = ChallengeRules(),
+    /** What it plays; `null` is the phone's default alarm sound. */
+    val sound: AlarmSound? = null,
 ) {
     val repeats: Boolean get() = days.isNotEmpty()
 
@@ -68,9 +77,15 @@ data class QuizAlarm(
 @Serializable
 data class GuardSettings(
     val enabled: Boolean = false,
-    /** Turn the other app's alarm off once StudyPack is ringing, so only one alarm sounds. */
-    val silenceOtherApp: Boolean = true,
+    /**
+     * Let the other app's alarm keep playing its own sound (a Spotify song in the Clock app, say) while StudyPack stays
+     * quiet; StudyPack only plays [sound] if that alarm stops (turned off, snoozed, timed out) before the questions are
+     * done. When off, the other alarm is turned off at once and StudyPack plays [sound] instead.
+     */
+    val keepOtherAppSound: Boolean = true,
     val rules: ChallengeRules = ChallengeRules(),
+    /** StudyPack's own sound for guarded alarms; `null` is the phone's default alarm sound. */
+    val sound: AlarmSound? = null,
 )
 
 /** What started the alarm that is ringing now. */
@@ -104,8 +119,33 @@ data class ActiveAlarm(
     val progress: ChallengeProgress = ChallengeProgress(),
     /** Questions asked so far; the next one is at this position in the seeded order. */
     val asked: Int = 0,
+    /** What StudyPack plays; `null` is the phone's default alarm sound. */
+    val sound: AlarmSound? = null,
 ) {
     val isComplete: Boolean get() = progress.isComplete(rules)
+}
+
+/**
+ * Other apps' alarms that StudyPack is guarding and that are still ringing (filled in by [ClockAlarmListener]). While
+ * one is, and the guard keeps the other app's sound, StudyPack stays quiet and lets that sound play.
+ */
+object GuardedAlarms {
+    private val keys = MutableStateFlow<Set<String>>(emptySet())
+
+    val ringing: StateFlow<Set<String>> get() = keys
+
+    fun ringing(key: String) = keys.update { it + key }
+
+    fun stopped(key: String) = keys.update { it - key }
+
+    /** The listener lost its connection: StudyPack can no longer tell, so it rings itself rather than risk silence. */
+    fun unknown() {
+        keys.value = emptySet()
+    }
+
+    /** Whether StudyPack should play its own sound now (rather than leave it to the other app's alarm). */
+    fun shouldPlayOwnSound(guard: GuardSettings, othersRinging: Set<String>): Boolean =
+        !(guard.enabled && guard.keepOtherAppSound && othersRinging.isNotEmpty())
 }
 
 object AlarmTimes {

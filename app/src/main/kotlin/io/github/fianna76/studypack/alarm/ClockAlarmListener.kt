@@ -28,10 +28,11 @@ import java.util.Locale
  * in Settings) sees it. When the Clock app's alarm (or any other app's) goes off:
  *
  * 1. StudyPack starts ringing with the guard's rules ([AlarmScheduler.ringNow]);
- * 2. once it is, the other app's alarm is turned off with its own Dismiss button, so only StudyPack sounds
- *    ([GuardSettings.silenceOtherApp]);
- * 3. turning the other alarm off in its own app does not help: StudyPack keeps ringing until the questions are done,
- *    and then dismisses the other alarm if it is still there.
+ * 2. by default ([GuardSettings.keepOtherAppSound]) the other alarm keeps playing its own sound (a Spotify song, say)
+ *    and StudyPack stays quiet while it does ([GuardedAlarms]); otherwise, once StudyPack is ringing, the other alarm
+ *    is turned off with its own Dismiss button so only StudyPack sounds;
+ * 3. turning the other alarm off (or snoozing it) in its own app does not help: StudyPack then rings with its own
+ *    sound until the questions are done, and then dismisses the other alarm if it is still there.
  *
  * Only notifications that [ClockAlarmDetector] recognises as a ringing alarm are looked at; nothing is stored or sent.
  */
@@ -50,6 +51,9 @@ class ClockAlarmListener : NotificationListenerService() {
             AlarmService.ringing.map { it != null }.distinctUntilChanged().drop(1).collect { ringing ->
                 if (!ringing) {
                     guarded.toList().forEach { dismiss(it) }
+                    // Whatever happens to them now is a new alarm.
+                    guarded.forEach(GuardedAlarms::stopped)
+                    guarded.clear()
                 }
             }
         }
@@ -61,16 +65,28 @@ class ClockAlarmListener : NotificationListenerService() {
         runCatching { activeNotifications }.getOrNull()?.forEach { onNotificationPosted(it) }
     }
 
+    override fun onListenerDisconnected() {
+        GuardedAlarms.unknown()
+        super.onListenerDisconnected()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (!ClockAlarmDetector.isRingingAlarm(sbn, packageName)) return
-        if (sbn.key in guarded) return
+        val ringing = ClockAlarmDetector.isRingingAlarm(sbn, packageName)
+        if (sbn.key in guarded) {
+            // A guarded alarm's notification changed: snoozed ("Snoozed until 7:10") or ringing again.
+            if (ringing) GuardedAlarms.ringing(sbn.key) else GuardedAlarms.stopped(sbn.key)
+            return
+        }
+        if (!ringing) return
         scope.launch {
             val guard = container.alarmStore.currentGuard()
             if (!guard.enabled || !guarded.add(sbn.key)) return@launch
+            // Marked before StudyPack starts, so it doesn't play its own sound over the other alarm's even briefly.
+            if (guard.keepOtherAppSound) GuardedAlarms.ringing(sbn.key)
             val appName = appLabel(sbn.packageName)
             val title = sbn.notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
             container.alarmScheduler.ringNow(AlarmSource.System(sbn.packageName, appName, sbn.key), title.ifBlank { appName })
-            if (guard.silenceOtherApp) {
+            if (!guard.keepOtherAppSound) {
                 // Silence the other alarm only once StudyPack is ringing, so there is never a moment of no alarm.
                 val started = withTimeoutOrNull(START_TIMEOUT_MS) { AlarmService.ringing.first { it != null } }
                 if (started != null) dismiss(sbn.key)
@@ -79,7 +95,9 @@ class ClockAlarmListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        // Turned off in its own app, or timed out: StudyPack carries on with its own sound.
         guarded.remove(sbn.key)
+        GuardedAlarms.stopped(sbn.key)
     }
 
     /** Presses the other alarm's own Dismiss (or Stop) button. */

@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 7 December 2026 (version 1.9.0, quiz alarms)_
+_Last updated: 7 December 2026 (version 1.9.1, quiz alarm sounds)_
 
 StudyPack is built to work without collecting anything about you.
 
@@ -54,9 +54,13 @@ need a few permissions, each only used for alarms:
 **Guarding other alarm apps** (optional, off by default) also needs **notification access**, which you switch on
 yourself in Android's settings. With it, Android shows StudyPack every notification, but StudyPack only looks at
 notifications of a ringing alarm (category "alarm" with a full-screen screen) and ignores the rest. It reads the
-alarm's title (shown on the questions screen) and, to silence that alarm once StudyPack is ringing, presses its own
-Dismiss button. Nothing from any notification is stored or sent. You can turn notification access off at any time
+alarm's title (shown on the questions screen), notices when that alarm stops or is snoozed (so StudyPack's own sound
+takes over), and presses the alarm's own Dismiss button to turn it off once the questions are done (or straight away,
+if you chose not to keep its sound). Nothing from any notification is stored or sent. You can turn notification access off at any time
 in Android's settings.
+
+If you pick an audio file as an alarm sound, StudyPack keeps permission to read that one file so it can play it when
+the alarm rings; it is only played, never copied or sent.
 
 Alarms, their settings and the alarm ringing at the moment are kept in the app's settings, which Android's cloud
 backup includes.
