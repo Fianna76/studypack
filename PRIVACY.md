@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 7 December 2026 (version 1.9.1, quiz alarm sounds)_
+_Last updated: 7 December 2026 (version 1.9.2, quiz alarms: sideload-only build)_
 
 StudyPack is built to work without collecting anything about you.
 

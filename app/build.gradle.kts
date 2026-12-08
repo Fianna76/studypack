@@ -9,8 +9,8 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val appVersionName = "1.9.1"
-val appVersionCode = 13
+val appVersionName = "1.9.2"
+val appVersionCode = 15
 
 // The online relay for group games built in by default (game/relay.json); hosts can change it in the game lobby.
 @Suppress("UNCHECKED_CAST")

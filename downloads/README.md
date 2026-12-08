@@ -1,31 +1,36 @@
-# StudyPack downloads
+# StudyPack with quiz alarms (sideload-only)
 
-Android 1.9.1 and desktop 1.3.1.
+This is the **sideload-alarms** branch: Android 1.9.2, which is StudyPack plus **quiz alarms**. The everyday app,
+without alarms, is on the [main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads).
 
-**New on Android: quiz alarms.** Alarms that only turn off once you've answered enough questions from your packs.
+**Quiz alarms** only turn off once you've answered enough questions from your packs.
 - Set StudyPack's own alarms, or guard the alarms you already have in the Clock app. Those keep their own sound,
   Spotify songs included, while the questions show.
 - Choose how many right answers turn it off, and optionally how many wrong ones also do. Questions can come from
   all your packs, whole modules or single packs.
 - Each alarm can use one of the phone's alarm sounds or any audio file.
 
-**Play together**, from 1.8: online rooms by 5-letter code (on eduroam, other Wi-Fi or mobile data), a player host,
-questions that move on after 30 s, and a review of every question at the end.
+## Why it's separate, and how to install it
 
-> **Updating from 1.8.1 or earlier on Android: uninstall first, once.** From 1.9.1, StudyPack is signed with a
-> new, permanent key. The key used for earlier versions was lost, so Android won't install 1.9.1 over them
-> ("App not installed"). Uninstalling deletes your answer history, reading positions and settings. Packs come back
-> with **⋮ → Drive sync** if you use it; otherwise re-import them. Later updates install over 1.9.1 as normal and
-> keep your data.
+Guarding the Clock app's alarms needs **notification access**. Google Play Protect blocks any app downloaded in a
+browser that asks for it ("App blocked to protect your device") and offers no "Install anyway". Two ways past it:
 
-Open the link for your device in its browser and the installer itself downloads. There's no zip, and you don't need
-to sign in. These links stay the same when new versions come.
+1. **Pause Play Protect for one install.** Play Store → your profile picture → **Play Protect** → ⚙ → switch off
+   **Scan apps with Play Protect**. Install the APK below, then switch scanning back on.
+2. **Install from a computer with adb**, with USB debugging on:
+
+   ```bash
+   adb install -r StudyPack-Android.apk
+   ```
+
+Then, to guard the Clock app's alarms: App info → ⋮ → **Allow restricted settings**, and allow notification
+access from StudyPack's alarms screen.
 
 | Device | Download |
 |---|---|
-| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/main/downloads/StudyPack-Android.apk). Open it after downloading. Coming from 1.8.1 or earlier? Uninstall that first (see above). |
-| **Windows 10/11** | [StudyPack-Windows-setup.exe](https://github.com/Fianna76/studypack/raw/main/downloads/StudyPack-Windows-setup.exe). If "Windows protected your PC" appears: **More info → Run anyway**. ([.msi version](https://github.com/Fianna76/studypack/raw/main/downloads/StudyPack-Windows.msi)) |
-| **Mac** | [StudyPack-macOS.dmg](https://github.com/Fianna76/studypack/raw/main/downloads/StudyPack-macOS.dmg). The first time, right-click the app → **Open** → **Open**. |
-| **Linux (Ubuntu/Debian)** | [StudyPack-Linux.deb](https://github.com/Fianna76/studypack/raw/main/downloads/StudyPack-Linux.deb). Install with `sudo apt install ./StudyPack-Linux.deb`. |
+| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Android.apk) (1.9.2, with quiz alarms). It installs over the main StudyPack 1.8.2 and keeps your data. Coming from 1.8.1 or earlier? Uninstall that first: it was signed with an older key. |
 
-How to play together: [docs/GROUP_GAME.md](../docs/GROUP_GAME.md).
+**Going back to the main app** installs as an update only once main's version code is higher than this one's
+(1.8.2 is lower, so for now that means uninstalling, which deletes your history). For maintainers: keep this branch
+ahead by bringing main's changes in with `git merge origin/main` and then raising `appVersionCode` above main's
+in `app/build.gradle.kts`.

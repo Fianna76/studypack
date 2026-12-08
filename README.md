@@ -178,6 +178,9 @@ checks measure the formula as shown, not its source.
 An alarm that keeps ringing until you've answered questions from your packs: wake up and revise in one go. Open the
 ⏰ button in the library.
 
+> Quiz alarms are only on the `sideload-alarms` branch. Guarding other apps' alarms needs notification access,
+> which makes Play Protect block browser installs; see [`downloads/README.md`](downloads/README.md) for installing.
+
 **StudyPack's own alarms.** **Add alarm** → set the time, the days it repeats (none = once) and a label. Then choose:
 
 - **how many right answers turn it off** (1–50);
@@ -256,7 +259,7 @@ The relay's API, and why it is a relay rather than the Drive API, are in
 
 ## Install the APK
 
-1. Copy `StudyPack-1.9.1-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.9.2-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -271,7 +274,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.1-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.2-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```
@@ -296,7 +299,7 @@ the debug key.
 
 CI signs with the repository secrets `STUDYPACK_KEYSTORE_BASE64` (the keystore, base64-encoded),
 `STUDYPACK_KEYSTORE_PASSWORD`, `STUDYPACK_KEY_ALIAS` and `STUDYPACK_KEY_PASSWORD` (Settings →
-Secrets and variables → Actions). Published APKs from 1.9.1 on are signed with the StudyPack
+Secrets and variables → Actions). Published APKs from 1.8.2 on are signed with the StudyPack
 release key (certificate SHA-256 `C1:E8:DE:E3:…:BA:DE:13:99`); keep the keystore somewhere
 private and backed up, because an APK signed with any other key can't update the app.
 
