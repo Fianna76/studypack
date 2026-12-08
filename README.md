@@ -178,7 +178,7 @@ checks measure the formula as shown, not its source.
 
 ### Diagrams
 
-From 1.9.0 a pack can carry a `diagrams` list: small declarative drawings (a `canvas` of boxes
+From 1.10.0 a pack can carry a `diagrams` list: small declarative drawings (a `canvas` of boxes
 and arrows, or an `axes` plot of curves, points and circles) that the
 study-pack-builder skill also draws into the notes PDF. The app draws them
 natively, in theme colours for light and dark, with a full-screen pinch-zoom view. Labels are

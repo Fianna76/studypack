@@ -85,7 +85,7 @@ private class DiagramPalette(val ink: Color, val background: Color, val dark: Bo
     val highlight: Color = if (dark) Color(0x80F6E05E) else Color(0x80F6C343)
 }
 
-private const val DIM_ALPHA = 0.3f
+private const val DIM_ALPHA = 0.4f
 private const val TINT_ALPHA = 0.15f
 
 /**
