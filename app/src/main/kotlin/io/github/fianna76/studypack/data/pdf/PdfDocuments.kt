@@ -49,23 +49,40 @@ class PdfDocuments(context: Context) {
      * The text of every page, as raw lines (to find headings and the contents page) and as
      * cleaned paragraphs (to read), plus the top-level bookmarks.
      */
-    fun extract(file: File): ExtractedPdf = open(file).use { document ->
-        val stripper = PDFTextStripper().apply {
-            paragraphStart = ""
-            paragraphEnd = PdfTextCleaner.PARAGRAPH_MARK.toString()
-            lineSeparator = "\n"
-            pageEnd = "\n"
+    fun extract(file: File): ExtractedPdf = open(file).use { document -> ExtractedPdf(pageTexts(document), outline(document)) }
+
+    /**
+     * The places to tap in the viewer: the PDF's own internal links, and the entries of its contents page leading to
+     * their sections. [pages] is the PDF's text, as [extract] gives it.
+     */
+    fun links(file: File, pages: List<PageText>): List<PdfLink> = open(file).use { document -> PdfLinkFinder.find(document, pages) }
+
+    companion object {
+        private const val MAX_MAIN_MEMORY_BYTES = 32L * 1024 * 1024
+        private val WHITESPACE = Regex("[\\s\\p{Z}]+")
+
+        /**
+         * The text of every page. [inReadingOrder] sorts it by position on the page, rather than in the order the PDF
+         * draws it (which can put a contents row's page number before its title).
+         */
+        internal fun pageTexts(document: PDDocument, inReadingOrder: Boolean = false): List<PageText> {
+            val stripper = PDFTextStripper().apply {
+                paragraphStart = ""
+                paragraphEnd = PdfTextCleaner.PARAGRAPH_MARK.toString()
+                lineSeparator = "\n"
+                pageEnd = "\n"
+                sortByPosition = inReadingOrder
+            }
+            return (1..document.numberOfPages).map { page ->
+                stripper.startPage = page
+                stripper.endPage = page
+                val raw = stripper.getText(document)
+                val lines = raw.split('\n', PdfTextCleaner.PARAGRAPH_MARK)
+                    .map { it.replace("\u00AD", "").replace(WHITESPACE, " ").trim() }
+                    .filter { it.isNotEmpty() }
+                PageText(lines, PdfTextCleaner.paragraphs(raw))
+            }
         }
-        val pages = (1..document.numberOfPages).map { page ->
-            stripper.startPage = page
-            stripper.endPage = page
-            val raw = stripper.getText(document)
-            val lines = raw.split('\n', PdfTextCleaner.PARAGRAPH_MARK)
-                .map { it.replace("\u00AD", "").replace(WHITESPACE, " ").trim() }
-                .filter { it.isNotEmpty() }
-            PageText(lines, PdfTextCleaner.paragraphs(raw))
-        }
-        ExtractedPdf(pages, outline(document))
     }
 
     /** (zero-based page, title) of the top-level bookmarks, in page order. */
@@ -87,8 +104,4 @@ class PdfDocuments(context: Context) {
         throw PdfException("This file is not a readable PDF.", e)
     }
 
-    private companion object {
-        const val MAX_MAIN_MEMORY_BYTES = 32L * 1024 * 1024
-        val WHITESPACE = Regex("[\\s\\p{Z}]+")
-    }
 }

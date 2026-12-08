@@ -113,9 +113,45 @@ try {
     ok((await host.locator('details.game-review').first().locator('.tile.is-right').count()) === 1 && /why/i.test(await host.locator('details.game-review').first().innerText()), 'a reviewed question shows its right answer and explanation');
     await host.screenshot({ path: join(shots, 'host-05-podium.png') });
     await players[0].screenshot({ path: join(shots, 'host-06-player-end.png') });
-    await host.getByRole('button', { name: 'Done' }).click();
+    // Another quiz in the same game: everyone stays in, and its lobby opens on their screens.
+    await host.getByRole('button', { name: 'Play another quiz' }).click();
+    await host.getByText('Pick the next quiz for this game').waitFor();
+    await host.locator('.pick-row').first().click();
+    await host.getByRole('button', { name: 'Use in the lobby' }).waitFor();
+    await host.locator('.count-slider').fill('3');
+    await host.getByRole('button', { name: 'Use in the lobby' }).click();
+    await host.getByRole('button', { name: 'Start game' }).waitFor();
+    ok((await host.locator('.player-chip').count()) === 2, 'the next quiz opens in the same lobby, with both players still in');
+    await players[1].getByText("You're in!").waitFor();
+    await players[0].getByRole('button', { name: 'Start game' }).waitFor();
+    ok(/3 questions/.test(await host.locator('.game-main').innerText()), 'the lobby has the next quiz (3 questions)');
+    await host.screenshot({ path: join(shots, 'host-07-next-lobby.png') });
+    // Someone joins from the desktop app: the game opens inside it, and Leave takes them out and back to the library.
+    const desk = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
+    desk.setDefaultTimeout(15000);
+    desk.on('pageerror', (e) => errors.push(`desk: ${e.message}`));
+    await desk.goto(`http://127.0.0.1:${app.address().port}/`);
+    await desk.getByRole('button', { name: 'Join a game' }).click();
+    await desk.getByLabel('Room code or address').fill(url.replace('http://', ''));
+    await desk.getByRole('button', { name: 'Join', exact: true }).click();
+    const frame = desk.frameLocator('iframe.player-frame');
+    await frame.getByPlaceholder('Your name').fill('Cara');
+    await frame.getByRole('button', { name: 'Join' }).click();
+    await host.waitForFunction(() => document.querySelectorAll('.player-chip').length === 3);
+    ok(true, 'a player joins from inside the desktop app');
+    await desk.screenshot({ path: join(shots, 'host-08-joined-in-app.png') });
+    await desk.getByRole('button', { name: 'Leave' }).click();
+    await desk.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+    await desk.getByRole('button', { name: 'Join a game' }).waitFor();
+    await host.waitForFunction(() => document.querySelectorAll('.player-chip').length === 2);
+    ok(true, 'Leave in the app takes the player out of the game and back to the library');
+    // A player leaves (as the app's Leave does): the host's lobby drops them.
+    await players[1].evaluate(() => window.studypackLeave());
+    await host.waitForFunction(() => document.querySelectorAll('.player-chip').length === 1);
+    ok(true, 'a player who leaves is taken out of the lobby');
+    await host.getByRole('button', { name: 'Back' }).click();
     await host.getByText('New quiz').waitFor();
-    ok(true, 'Done returns to the quiz setup');
+    ok(true, 'Back from the lobby returns to the quiz setup');
 } catch (e) {
     ok(false, `ERROR ${e.message}`);
 }

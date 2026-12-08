@@ -763,6 +763,7 @@ input[aria-invalid='true'] {
     gap: 12px;
 }
 .pdf-page {
+    position: relative;
     background: #fff;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
     flex: none;
@@ -1249,4 +1250,80 @@ input[aria-invalid='true'] {
 .relay-setting {
     text-align: left;
     margin-top: 12px;
+}
+
+/* Quiz setup: the number of questions */
+.count-slider {
+    width: calc(100% - 48px);
+    margin: 4px 24px 10px;
+    accent-color: var(--primary);
+}
+
+/* Notes viewer: contents entries and the PDF's own links */
+.pdf-link {
+    position: absolute;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+.pdf-link:hover,
+.pdf-link:focus-visible {
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+    outline: none;
+}
+
+/* Notes viewer: search (Ctrl+F) */
+.pdf-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+}
+.pdf-search input {
+    flex: 1;
+    max-width: 420px;
+    font: inherit;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+}
+.pdf-search-count {
+    min-width: 6em;
+    font-variant-numeric: tabular-nums;
+}
+.pdf-hit {
+    position: absolute;
+    pointer-events: none;
+    background: rgb(255 200 0 / 0.38);
+    border-radius: 2px;
+}
+.pdf-hit.active {
+    background: rgb(255 140 0 / 0.55);
+    outline: 2px solid rgb(230 110 0);
+}
+
+/* "Play another quiz": modules and packs to pick from. */
+.pick-row {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.pick-row:hover {
+    border-color: var(--primary);
+}
+
+/* A game joined in the app: the host's player page. */
+.player-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: var(--surface);
 }

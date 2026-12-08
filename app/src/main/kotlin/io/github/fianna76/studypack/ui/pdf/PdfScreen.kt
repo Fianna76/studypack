@@ -3,6 +3,7 @@ package io.github.fianna76.studypack.ui.pdf
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,8 +62,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -69,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
+import io.github.fianna76.studypack.data.pdf.PdfLink
 import io.github.fianna76.studypack.ui.components.BackButton
 import io.github.fianna76.studypack.ui.components.EmptyState
 import io.github.fianna76.studypack.ui.module.openPdfExternally
@@ -172,6 +178,7 @@ private fun PdfPages(
 ) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.initialPage)
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
 
@@ -249,6 +256,14 @@ private fun PdfPages(
                     aspectRatio = state.aspectRatios.getOrElse(index) { 1.414f },
                     renderWidth = widthPx * quality,
                     loadPage = loadPage,
+                    links = state.links[index].orEmpty(),
+                    onLink = { link ->
+                        // To the section's heading when known (a little above it), else the top of its page.
+                        val pageWidth = widthPx - with(density) { 16.dp.toPx() }
+                        val pageHeight = pageWidth * state.aspectRatios.getOrElse(link.targetPage) { 1.414f }
+                        val offset = link.targetTop?.let { ((it * pageHeight) - with(density) { 24.dp.toPx() }).toInt().coerceAtLeast(0) } ?: 0
+                        scope.launch { listState.animateScrollToItem(link.targetPage, offset) }
+                    },
                 )
             }
         }
@@ -285,7 +300,14 @@ private fun PdfPages(
 }
 
 @Composable
-private fun PdfPage(index: Int, aspectRatio: Float, renderWidth: Int, loadPage: suspend (Int, Int) -> Bitmap?) {
+private fun PdfPage(
+    index: Int,
+    aspectRatio: Float,
+    renderWidth: Int,
+    loadPage: suspend (Int, Int) -> Bitmap?,
+    links: List<PdfLink> = emptyList(),
+    onLink: (PdfLink) -> Unit = {},
+) {
     val description = stringResource(R.string.pdf_page_description, index + 1)
     // Keep showing the previous rendering while a sharper one is produced.
     val bitmap by produceState<Bitmap?>(initialValue = null, index, renderWidth) {
@@ -301,6 +323,26 @@ private fun PdfPage(index: Int, aspectRatio: Float, renderWidth: Int, loadPage: 
     ) {
         bitmap?.let {
             Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        }
+        if (links.isNotEmpty()) PageLinks(links, onLink)
+    }
+}
+
+/** Contents entries and the PDF's own links: tap one to go to its section. */
+@Composable
+private fun PageLinks(links: List<PdfLink>, onLink: (PdfLink) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth
+        val h = maxHeight
+        links.forEach { link ->
+            val label = stringResource(R.string.pdf_link_description, link.targetPage + 1)
+            Box(
+                Modifier
+                    .offset(x = w * link.left, y = h * link.top)
+                    .size(width = w * (link.right - link.left), height = h * (link.bottom - link.top))
+                    .clickable(onClickLabel = label, role = Role.Button) { onLink(link) }
+                    .semantics { contentDescription = label },
+            )
         }
     }
 }

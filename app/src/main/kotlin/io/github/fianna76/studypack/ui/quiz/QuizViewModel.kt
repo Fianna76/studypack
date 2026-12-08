@@ -155,7 +155,7 @@ class QuizViewModel(
             // Weak spots and revision quizzes are chosen from the answer history.
             val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
             val history = if (needsHistory) repository.history(route.packIds) else emptyMap()
-            SessionBuilder.build(pool, length, history, random)
+            SessionBuilder.build(pool, length, history, random, route.count)
         }
         val built = _uiState.value.copy(
             isLoading = false,

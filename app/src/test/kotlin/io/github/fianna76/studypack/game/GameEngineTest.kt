@@ -101,6 +101,40 @@ class GameEngineTest {
     }
 
     @Test
+    fun aPlayerCanLeaveAndTheHostMovesOn() {
+        val engine = GameEngine("T", questions())
+        engine.join("a", "Ann")
+        engine.join("b", "Bob")
+        assertTrue(engine.control("a", "leave", null, 0))
+        assertEquals(1, engine.playerCount)
+        assertEquals("b", engine.hostId)
+        assertFalse(engine.control("a", "leave", null, 0))
+    }
+
+    @Test
+    fun anotherQuizOpensInTheSameLobby() {
+        val engine = GameEngine("First", questions(), 20_000)
+        engine.join("a", "Ann")
+        engine.join("b", "Bob")
+        engine.start(0)
+        engine.answer("a", 0, questions()[0].correct, 1_000)
+        engine.finish(2_000)
+        assertEquals(GamePhase.END, engine.phase)
+        engine.load("Second", questions().take(1))
+        val state = PublicState.from(engine.publicState(3_000))
+        assertEquals("Second", state.title)
+        assertEquals("lobby", state.phase)
+        assertEquals(1, state.total)
+        assertEquals(20_000L, state.durationMs)
+        assertEquals("a", state.hostId)
+        // Everyone is still in, scores back to zero.
+        assertEquals(listOf("Ann", "Bob"), state.players.map { it.name })
+        assertTrue(state.leaderboard.all { it.score == 0 })
+        assertTrue(engine.control("a", "start", null, 4_000))
+        assertEquals(GamePhase.QUESTION, engine.phase)
+    }
+
+    @Test
     fun namesAndPoints() {
         val engine = GameEngine("T", questions())
         assertEquals("Sam OBrien", engine.join("a", "  Sam\n  O\u0007Brien  "))

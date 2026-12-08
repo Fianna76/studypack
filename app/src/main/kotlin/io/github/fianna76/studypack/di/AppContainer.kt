@@ -45,6 +45,13 @@ class AppContainer(context: Context) {
         ReadingPreferences(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("settings") })
     }
 
+    /** The topic filters each quiz setup screen last had (its own DataStore file). */
+    val quizFilters by lazy {
+        io.github.fianna76.studypack.data.settings.QuizFilterPreferences(
+            PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("quiz_filters") },
+        )
+    }
+
     val importCoordinator by lazy {
         ImportCoordinator(appContext.contentResolver, appContext.assets, repository, files, pdfDocuments, applicationScope)
     }
@@ -77,6 +84,12 @@ class AppContainer(context: Context) {
             builtIn = BuildConfig.RELAY_URL,
         )
     }
+
+    /**
+     * The next quiz for the group game being hosted, set up on a setup screen opened from the game ("Play another
+     * quiz"). The game's screen collects it and opens it in the same lobby.
+     */
+    val nextGame = kotlinx.coroutines.flow.MutableSharedFlow<io.github.fianna76.studypack.ui.navigation.GameRoute>(extraBufferCapacity = 1)
 
     /** Files from the sync folder that did not import, for the settings screen. */
     fun observeSyncProblems() = database.syncDao().observeProblems()

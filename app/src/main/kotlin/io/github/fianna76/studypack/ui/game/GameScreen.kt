@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -79,7 +80,12 @@ private val SHAPES = listOf("▲", "◆", "●", "■")
 private const val LETTERS = "ABCD"
 
 @Composable
-fun GameScreen(route: GameRoute, onExit: () -> Unit, viewModel: GameViewModel = viewModel(factory = GameViewModel.factory(route))) {
+fun GameScreen(
+    route: GameRoute,
+    onExit: () -> Unit,
+    /** Opens the screen to pick the next quiz of this game, which then opens in the same lobby. */
+    onPickNext: () -> Unit = {},
+    viewModel: GameViewModel = viewModel(factory = GameViewModel.factory(route))) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     // Everyone watches this screen: it stays on while hosting.
     val view = LocalView.current
@@ -89,9 +95,12 @@ fun GameScreen(route: GameRoute, onExit: () -> Unit, viewModel: GameViewModel = 
     }
     GameContent(
         ui = ui,
-        title = route.title,
+        // The quiz being played: the game may have moved on to another one since it started.
+        title = ui.state?.title ?: route.title,
         actions = GameActions(
             onExit = onExit,
+            onPickNext = onPickNext,
+            onOpenQueued = viewModel::openQueued,
             onDuration = viewModel::setDuration,
             onStart = viewModel::start,
             onReveal = viewModel::revealNow,
@@ -114,6 +123,10 @@ class GameActions(
     val onRemove: (String) -> Unit = {},
     val onMakeHost: (String) -> Unit = {},
     val onSaveRelay: (String) -> Unit = {},
+    /** Pick another quiz for this game; everyone stays in. */
+    val onPickNext: () -> Unit = {},
+    /** Open the lobby of the quiz queued to play next. */
+    val onOpenQueued: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,6 +142,8 @@ fun GameContent(ui: GameUiState, title: String, actions: GameActions) {
                 navigationIcon = { BackButton { if (playing) ending = true else actions.onExit() } },
                 actions = {
                     if (playing) {
+                        // Queue the next quiz while this one plays: its lobby opens when this one ends.
+                        TextButton(onClick = actions.onPickNext) { Text(stringResource(R.string.game_queue_next)) }
                         TextButton(onClick = { ending = true }) { Text(stringResource(R.string.game_end)) }
                     }
                 },
@@ -151,7 +166,16 @@ fun GameContent(ui: GameUiState, title: String, actions: GameActions) {
                 state.phase == "question" && state.question != null -> QuestionPhase(ui, state, actions)
                 state.phase == "reveal" && state.question != null && state.reveal != null -> RevealPhase(state, actions)
                 state.phase == "leaderboard" -> LeaderboardPhase(state, actions)
-                state.phase == "end" -> EndPhase(state, actions)
+                state.phase == "end" -> EndPhase(ui, state, actions)
+            }
+            if (playing && ui.upNext != null) {
+                Text(
+                    stringResource(R.string.game_up_next, ui.upNext),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -268,6 +292,9 @@ private fun Lobby(ui: GameUiState, state: PublicState, actions: GameActions) {
     Text(pluralStringResource(R.plurals.game_question_count, state.total, state.total) + " " + stringResource(R.string.game_scoring), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Button(onClick = actions.onStart, enabled = state.players.isNotEmpty() && ui.joinUrl != null, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Text(stringResource(R.string.game_start))
+    }
+    OutlinedButton(onClick = actions.onPickNext, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.game_change_quiz))
     }
 }
 
@@ -403,7 +430,7 @@ private fun NextIn(state: PublicState) {
 }
 
 @Composable
-private fun EndPhase(state: PublicState, actions: GameActions) {
+private fun EndPhase(ui: GameUiState, state: PublicState, actions: GameActions) {
     Text(stringResource(R.string.game_final_results), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     val top = state.leaderboard.take(3)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
@@ -429,7 +456,17 @@ private fun EndPhase(state: PublicState, actions: GameActions) {
         Text(stringResource(R.string.game_review_title, s.groupRightCount, s.questions.size), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         s.questions.forEachIndexed { i, q -> ReviewCard(i, q) }
     }
-    Button(onClick = actions.onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.game_done)) }
+    // Another quiz in the same game: everyone stays, and its lobby opens on their screens.
+    if (ui.upNext != null) {
+        Button(onClick = actions.onOpenQueued, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(stringResource(R.string.game_open_next, ui.upNext))
+        }
+    } else {
+        Button(onClick = actions.onPickNext, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(stringResource(R.string.game_play_another))
+        }
+    }
+    OutlinedButton(onClick = actions.onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(stringResource(R.string.game_done)) }
 }
 
 /** One question played, to review at the end: tap to see the right answer, the votes and the explanation. */

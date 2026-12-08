@@ -42,9 +42,12 @@ own webview.
 - **Quizzes** that behave like the web quiz:
   - questions shuffled, answer options shuffled;
   - picks spread across topics (a stratified round-robin), so a short exam still covers every topic;
-  - lengths: Warm-up 12, Bench demo 25, Full mock 45, Everything, and **My weak spots**
-    (the most-missed questions, worst first);
+  - length: a **slider** from 1 question to every question the topics leave (20 to start with), plus
+    **My weak spots** (the most-missed questions, worst first);
   - topic chips with counts, and a **Demo-asked only** chip when a pack tags questions `demo-asked`;
+    **Deselect all** to pick one or two topics, and **Clear filters** to switch everything back on;
+  - **the filters are kept**: topics switched off, Demo-asked only and the slider's number stay as you left them
+    for that pack or module, whether the quiz was started, cancelled or the app closed;
   - **tutor mode** (the answer, model answer, explanation and say-it box after each question)
     or **exam conditions** (change your answer until Next, feedback only at the end);
   - **calculation variants**: questions sharing a `variantGroup` fill one slot, with a
@@ -62,7 +65,8 @@ own webview.
   quiz's weak-spot rule. Re-importing a newer version of a pack keeps history for question
   IDs that did not change.
 - **Notes viewer** with page swiping, pinch zoom (double-tap to toggle), a page indicator,
-  go to page, and the last page remembered. **Open in another app** hands the PDF to any
+  go to page, and the last page remembered. **The contents page is clickable**: tap an entry to
+  scroll to its section's heading (the PDF's own links work too). **Open in another app** hands the PDF to any
   other viewer.
 - **Speed reading** (secondary tool): read a notes PDF with RSVP, the reader from SpeedRead.
   Words flash at a fixed point, aligned on their optimal recognition point (the red letter).
@@ -83,7 +87,10 @@ own webview.
   and offline, follow the theme's text colour, and are read aloud as plain text by screen readers.
 - **Play together** (group game, Kahoot-style): on the quiz setup screen, tap **Play together**. Everyone on the
   same Wi-Fi joins from their own phone's browser by scanning the QR code, and on eduroam or any other network they
-  join an online room by its code (once the [relay](relay/README.md) is deployed). Everyone votes on each
+  join an online room by its code (once the [relay](relay/README.md) is deployed). **Join a game** in the app plays
+  someone else's game inside the app, and **Leave** takes you out, ready for the next one. The lobby lasts: the host
+  picks **Play another quiz** (or **Change quiz** in the lobby, or **Queue next quiz** mid-game) and its lobby opens
+  with everyone still in, so nobody joins again. Everyone votes on each
   question. The first player to join is the host and can run the game from their phone: start, reveal, next, end,
   and hand the role to someone else. Each step moves on by itself after 30 s. The reveal shows the right answer, each
   option's votes and the group's choice. There are points for speed and streaks, a leaderboard, a podium, and a

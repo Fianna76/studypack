@@ -185,6 +185,19 @@ test('stratified picks cover every topic when long enough (1,000 seeds)', () => 
     }
 });
 
+test('mixed asks as many as the slider says, across topics', () => {
+    const p = pool(10, 8);
+    for (const count of [1, 10, 37, 80]) {
+        const s = S.buildSession(p, 'mixed', {}, S.seededRandom(count), count);
+        assert.equal(s.length, count);
+        assert.equal(S.sessionSize(p, 'mixed', {}, count), count);
+        assert.equal(new Set(s.map((a) => S.studyKey(a.question))).size, s.length);
+        if (count >= 10) assert.equal(new Set(s.map((a) => a.question.topicId)).size, 10);
+    }
+    assert.equal(S.buildSession(p, 'mixed', {}, S.seededRandom(1), 500).length, 80);
+    assert.equal(S.buildSession(p, 'mixed', {}, S.seededRandom(1)).length, 80);
+});
+
 test('variant groups fill one slot, and the instance varies', () => {
     const p = [
         q('v1', 't', { variantGroup: 'g' }),

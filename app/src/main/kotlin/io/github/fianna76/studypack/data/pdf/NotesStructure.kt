@@ -24,6 +24,12 @@ data class NotesSection(
 )
 
 /**
+ * An entry of a notes PDF's contents page: [line] (as extracted) on page [contentsPage] leads to [targetPage], where
+ * its section starts with the line [heading] (`null` when only the printed page number placed it).
+ */
+data class ContentsLink(val contentsPage: Int, val line: String, val targetPage: Int, val heading: String?)
+
+/**
  * Finds the sections of a notes PDF, so speed reading can offer them as chapters and skip the
  * front matter.
  *
@@ -70,7 +76,7 @@ object NotesStructure {
         RegexOption.IGNORE_CASE,
     )
 
-    private data class Entry(val number: String?, val title: String) {
+    private data class Entry(val number: String?, val title: String, val printedPage: Int? = null) {
         val isTopLevel: Boolean get() = number == null || '.' !in number
     }
 
@@ -149,22 +155,79 @@ object NotesStructure {
         return start..end
     }
 
-    private fun contentsEntries(pages: List<PageText>, range: IntRange): List<Entry> {
-        val entries = ArrayList<Entry>()
+    private fun contentsEntries(pages: List<PageText>, range: IntRange): List<Entry> =
+        contentsLines(pages, range).map { it.entry }.filter { it.isTopLevel }
+
+    /** A contents entry with where it is: page [page] of the contents, its line [line] as extracted. */
+    private class ContentsLine(val page: Int, val line: String, val entry: Entry)
+
+    /** Every entry of the contents list, nested ones ("2.1 …") included, in order. */
+    private fun contentsLines(pages: List<PageText>, range: IntRange): List<ContentsLine> {
+        val entries = ArrayList<ContentsLine>()
         for (page in range) {
             val lines = pages[page].lines
             val from = if (page == range.first) lines.indexOfFirst { CONTENTS_HEADING.matches(it.trim()) } + 1 else 0
             for (line in lines.drop(from)) {
                 val text = line.trim()
                 if (text.all { it.isDigit() || it.isWhitespace() }) continue // a page number on its own line
-                val entry = ENTRY_WITH_PAGE.matchEntire(text)?.let { Entry(it.groupValues[1].ifEmpty { null }, it.groupValues[2].trim()) }
+                val entry = ENTRY_WITH_PAGE.matchEntire(text)?.let {
+                    Entry(it.groupValues[1].ifEmpty { null }, it.groupValues[2].trim(), it.groupValues[3].toIntOrNull())
+                }
                     ?: ENTRY_NUMBERED.matchEntire(text)?.let { Entry(it.groupValues[1], it.groupValues[2].trim()) }
                     ?: text.takeIf { it.split(' ').size <= 6 && it.first().isLetter() }?.let { Entry(null, it) }
                     ?: continue
-                if (entry.isTopLevel) entries += entry
+                entries += ContentsLine(page, line, entry)
             }
         }
         return entries
+    }
+
+    /**
+     * The entries of the contents page(s), each with the page its section starts on, so tapping an entry in the
+     * notes viewer can go there. The section is found as speed reading finds it (its heading line in the body, in
+     * order); an entry whose heading isn't found goes by its printed page number, corrected by how far printed numbers
+     * are from PDF pages for the entries that were found. Empty when the PDF has no contents page.
+     */
+    fun contentsLinks(rawPages: List<PageText>): List<ContentsLink> {
+        if (rawPages.isEmpty()) return emptyList()
+        val pages = withoutRunningLines(rawPages)
+        val contents = findContents(pages) ?: return emptyList()
+        val bodyStart = contents.last + 1
+        if (bodyStart >= pages.size) return emptyList()
+        var cursor = Cursor(bodyStart, 0)
+        val found = contentsLines(pages, contents).map { line ->
+            val hit = if (normalize(line.entry.title).isEmpty()) null else findHeadingLine(pages, cursor, headingMatcher(line.entry))
+            if (hit != null) cursor = Cursor(hit.page, hit.paragraph + 1)
+            line to hit
+        }
+        // How far the printed page numbers are from the PDF's pages (a title page often goes unnumbered).
+        val offset = found.mapNotNull { (line, hit) -> line.entry.printedPage?.let { printed -> hit?.let { it.page - (printed - 1) } } }
+            .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: 0
+        return found.mapNotNull { (line, hit) ->
+            when {
+                hit != null -> ContentsLink(line.page, line.line, hit.page, hit.line)
+                line.entry.printedPage != null -> {
+                    val page = line.entry.printedPage - 1 + offset
+                    if (page in bodyStart until pages.size) ContentsLink(line.page, line.line, page, null) else null
+                }
+                else -> null
+            }
+        }
+    }
+
+    /** Whether a body line is [entry]'s heading. */
+    private fun headingMatcher(entry: Entry): (String) -> Boolean {
+        val title = normalize(entry.title)
+        return { line ->
+            val text = normalize(line)
+            val withoutNumber = normalize(stripNumber(line))
+            when {
+                entry.number != null -> text == normalize("${entry.number} ${entry.title}") ||
+                    // A long heading that wraps: its first line is a good prefix of the title.
+                    (text.startsWith(normalize(entry.number) + " ") && withoutNumber.length >= 12 && title.startsWith(withoutNumber))
+                else -> withoutNumber == title
+            }
+        }
     }
 
     /** Finds each contents entry's heading line in the body, in order. Entries not found are skipped. */
@@ -174,16 +237,7 @@ object NotesStructure {
         for (entry in entries) {
             val title = normalize(entry.title)
             if (title.isEmpty()) continue
-            val found = findHeadingLine(pages, cursor) { line ->
-                val text = normalize(line)
-                val withoutNumber = normalize(stripNumber(line))
-                when {
-                    entry.number != null -> text == normalize("${entry.number} ${entry.title}") ||
-                        // A long heading that wraps: its first line is a good prefix of the title.
-                        (text.startsWith(normalize(entry.number) + " ") && withoutNumber.length >= 12 && title.startsWith(withoutNumber))
-                    else -> withoutNumber == title
-                }
-            } ?: continue
+            val found = findHeadingLine(pages, cursor, headingMatcher(entry)) ?: continue
             headings += Heading(displayTitle(entry), found.page, found.paragraph)
             cursor = Cursor(found.page, found.paragraph + 1)
         }

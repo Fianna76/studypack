@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { openPdf, type PdfDocument } from '../data/pdf.ts';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { openPdf, pdfLayout, type PdfDocument } from '../data/pdf.ts';
+import { searchPages, type PdfLink, type PlacedItem, type SearchHit } from '../engine/notes.ts';
 import { Icon, TopBar, useKeys, useServices } from './common.tsx';
 
 /** Reads a note's PDF bytes (a copy, which pdf.js may take over). */
@@ -22,6 +23,14 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
     const [zoom, setZoom] = useState(1);
     const [current, setCurrent] = useState(0);
     const [jump, setJump] = useState(false);
+    /** Contents entries and the PDF's own links, by page: click one to go to its section. */
+    const [links, setLinks] = useState<Map<number, PdfLink[]>>(new Map());
+    /** Every page's text with where it is (for search); null until read. */
+    const [text, setText] = useState<PlacedItem[][] | null>(null);
+    /** Search (Ctrl+F): the box is open while `query` is not null. */
+    const [query, setQuery] = useState<string | null>(null);
+    const [hitIndex, setHitIndex] = useState(0);
+    const searchInput = useRef<HTMLInputElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(800);
 
@@ -45,6 +54,13 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
             const first = Math.min(startPage ?? note.lastPage ?? 0, opened.numPages - 1);
             setCurrent(first);
             requestAnimationFrame(() => document.getElementById(`page-${first}`)?.scrollIntoView());
+            // The pages show first; contents entries become clickable, and the text searchable, once read.
+            const layout = await pdfLayout(opened).catch(() => ({ links: [] as PdfLink[], text: [] as PlacedItem[][] }));
+            if (!live) return;
+            const byPage = new Map<number, PdfLink[]>();
+            for (const l of layout.links) byPage.set(l.page, [...(byPage.get(l.page) ?? []), l]);
+            setLinks(byPage);
+            setText(layout.text);
         })().catch(() => live && setError("This PDF can't be shown here."));
         return () => {
             live = false;
@@ -80,10 +96,61 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
         return () => el.removeEventListener('scroll', onScroll);
     }, [sizes, noteId]);
 
+    const hits = useMemo(() => (text && query ? searchPages(text, query) : []), [text, query]);
+    const hit: SearchHit | undefined = hits[Math.min(hitIndex, hits.length - 1)];
+    const hitsByPage = useMemo(() => {
+        const m = new Map<number, { boxes: SearchHit['boxes']; active: boolean }[]>();
+        hits.forEach((h) => m.set(h.page, [...(m.get(h.page) ?? []), { boxes: h.boxes, active: h === hit }]));
+        return m;
+    }, [hits, hit]);
+    /** Brings the current match into view, a third of the way down. */
+    useEffect(() => {
+        const el = scroller.current;
+        const page = hit && document.getElementById(`page-${hit.page}`);
+        if (!el || !page || !hit) return;
+        const top = page.offsetTop - el.offsetTop + Math.min(...hit.boxes.map((b) => b.top)) * page.offsetHeight;
+        el.scrollTo({ top: Math.max(0, top - el.clientHeight / 3), behavior: 'smooth' });
+    }, [hit]);
+    const openSearch = () => {
+        setQuery((q) => q ?? '');
+        requestAnimationFrame(() => {
+            searchInput.current?.focus();
+            searchInput.current?.select();
+        });
+    };
+    const step = (by: number) => hits.length && setHitIndex((i) => (Math.min(i, hits.length - 1) + by + hits.length) % hits.length);
+    // Ctrl+F (⌘F on a Mac) searches the notes; the webview's own find can't see text drawn on a canvas.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F')) {
+                e.preventDefault();
+                openSearch();
+            } else if ((e.ctrlKey || e.metaKey) && (e.key === 'g' || e.key === 'G') && query !== null) {
+                e.preventDefault();
+                step(e.shiftKey ? -1 : 1);
+            } else if (e.key === 'F3' && query !== null) {
+                e.preventDefault();
+                step(e.shiftKey ? -1 : 1);
+            }
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [query, hits]);
+
     const goTo = (p: number) => document.getElementById(`page-${Math.max(0, Math.min(sizes.length - 1, p))}`)?.scrollIntoView({ behavior: 'smooth' });
+    /** To a link's section: its heading (a little above it) when known, else the top of its page. */
+    const follow = (link: PdfLink) => {
+        const el = scroller.current;
+        const page = document.getElementById(`page-${link.targetPage}`);
+        if (!el || !page) return;
+        const top = page.offsetTop - el.offsetTop + (link.targetTop ?? 0) * page.offsetHeight - (link.targetTop === null ? 8 : 24);
+        el.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    };
     useKeys((e) => {
-        if (e.key === 'Escape') s.back();
-        else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === 'j') goTo(current + 1);
+        if (e.key === 'Escape') {
+            if (query !== null) setQuery(null);
+            else s.back();
+        } else if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === 'j') goTo(current + 1);
         else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'k') goTo(current - 1);
         else if (e.key === 'Home') goTo(0);
         else if (e.key === 'End') goTo(sizes.length - 1);
@@ -92,15 +159,19 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
         else if (e.key === '0') setZoom(1);
         else if (e.key === 'g') setJump(true);
         else if (e.key === 's') s.go({ name: 'reader', noteId, page: current });
+        else if (e.key === '/') openSearch();
         else return;
         e.preventDefault();
-    }, [current, sizes]);
+    }, [current, sizes, query, hits]);
 
     return (
         <div class="screen">
             <TopBar title={title} onBack={s.back}>
                 {sizes.length ? (
                     <>
+                        <button class="icon-btn" onClick={openSearch} aria-label="Search the notes" title="Search (Ctrl+F)">
+                            <Icon name="search" />
+                        </button>
                         <button class="text-btn" onClick={() => setJump(true)} title="Go to page (G)">
                             {current + 1} / {sizes.length}
                         </button>
@@ -119,12 +190,51 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
                     </>
                 ) : null}
             </TopBar>
+            {query !== null ? (
+                <div class="pdf-search" role="search">
+                    <Icon name="search" size={18} />
+                    <input
+                        ref={searchInput}
+                        type="search"
+                        aria-label="Search the notes"
+                        placeholder={text ? 'Search the notes' : 'Reading the text…'}
+                        value={query}
+                        spellcheck={false}
+                        onInput={(e) => {
+                            setQuery((e.target as HTMLInputElement).value);
+                            setHitIndex(0);
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                step(e.shiftKey ? -1 : 1);
+                            } else if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setQuery(null);
+                            }
+                        }}
+                    />
+                    <span class="dim small pdf-search-count" aria-live="polite">
+                        {query.trim() && text ? (hits.length ? `${Math.min(hitIndex, hits.length - 1) + 1} of ${hits.length}` : 'No matches') : ''}
+                    </span>
+                    <button class="icon-btn" disabled={!hits.length} onClick={() => step(-1)} aria-label="Previous match" title="Previous (Shift+Enter)">
+                        <Icon name="up" />
+                    </button>
+                    <button class="icon-btn" disabled={!hits.length} onClick={() => step(1)} aria-label="Next match" title="Next (Enter)">
+                        <Icon name="down" />
+                    </button>
+                    <button class="icon-btn" onClick={() => setQuery(null)} aria-label="Close search" title="Close (Esc)">
+                        <Icon name="close" />
+                    </button>
+                </div>
+            ) : null}
             <div class="pdf-scroller" ref={scroller}>
                 {error ? <p class="error center">{error}</p> : null}
                 {doc
                     ? sizes.map((size, i) => {
                           const w = width * zoom;
-                          return <PdfPage key={i} doc={doc} index={i} width={w} height={(w * size.h) / size.w} />;
+                          return <PdfPage key={i} doc={doc} index={i} width={w} height={(w * size.h) / size.w} links={links.get(i)} onLink={follow} hits={hitsByPage.get(i)} />;
                       })
                     : !error
                       ? <p class="dim center">Opening…</p>
@@ -144,7 +254,23 @@ export function NotesViewer({ noteId, page: startPage }: { noteId: number; page?
     );
 }
 
-function PdfPage({ doc, index, width, height }: { doc: PdfDocument; index: number; width: number; height: number }) {
+function PdfPage({
+    doc,
+    index,
+    width,
+    height,
+    links,
+    onLink,
+    hits,
+}: {
+    doc: PdfDocument;
+    index: number;
+    width: number;
+    height: number;
+    links?: PdfLink[];
+    onLink: (link: PdfLink) => void;
+    hits?: { boxes: SearchHit['boxes']; active: boolean }[];
+}) {
     const box = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
     const [visible, setVisible] = useState(false);
@@ -176,6 +302,25 @@ function PdfPage({ doc, index, width, height }: { doc: PdfDocument; index: numbe
     return (
         <div class="pdf-page" id={`page-${index}`} ref={box} style={{ width: `${width}px`, height: `${height}px` }} aria-label={`Page ${index + 1}`}>
             <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />
+            {hits?.flatMap((h, k) =>
+                h.boxes.map((b, j) => (
+                    <span
+                        key={`h${k}-${j}`}
+                        class={`pdf-hit ${h.active ? 'active' : ''}`}
+                        style={{ left: `${b.left * 100}%`, top: `${b.top * 100}%`, width: `${(b.right - b.left) * 100}%`, height: `${(b.bottom - b.top) * 100}%` }}
+                    />
+                )),
+            )}
+            {links?.map((l, k) => (
+                <button
+                    key={k}
+                    class="pdf-link"
+                    style={{ left: `${l.left * 100}%`, top: `${l.top * 100}%`, width: `${(l.right - l.left) * 100}%`, height: `${(l.bottom - l.top) * 100}%` }}
+                    aria-label={`Go to page ${l.targetPage + 1}`}
+                    title={`Go to page ${l.targetPage + 1}`}
+                    onClick={() => onLink(l)}
+                />
+            ))}
         </div>
     );
 }

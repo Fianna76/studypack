@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Db, PackRecord } from '../data/db.ts';
+import type { GameQuestion } from '../game/engine.ts';
 import {
     buildRetry,
     buildSession,
@@ -16,7 +17,9 @@ import {
     scoreSession,
     seededRandom,
     sessionSize,
-    STUDY_LENGTHS,
+    DEFAULT_COUNT,
+    SETUP_LENGTHS,
+    slotsOf,
     studyKey,
     type AskedQuestion,
     type StudyHistory,
@@ -26,6 +29,7 @@ import {
 import { Confirm, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices, type QuizSession } from './common.tsx';
 
 const LENGTH_LABEL: Record<StudyLength, string> = {
+    mixed: 'Mixed questions',
     warmup: 'Warm-up',
     bench: 'Bench demo',
     mock: 'Full mock',
@@ -35,15 +39,31 @@ const LENGTH_LABEL: Record<StudyLength, string> = {
 };
 const LETTERS = 'ABCD';
 
-type SetupData = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null };
+/**
+ * The topic filters a setup screen last had: the topic IDs switched off (so topics added to a pack later start on) and
+ * "Demo-asked only". Kept per pack, or per module when quizzing all of its packs, so they survive a cancelled quiz and
+ * closing the app.
+ */
+export type SavedFilters = { excluded: string[]; demoOnly: boolean; count?: number | null };
+export const filtersKey = (code: string, packId?: string) => `quizFilters:${packId ? `pack:${packId}` : `module:${code}`}`;
+
+type SetupData = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; saved: SavedFilters | null };
 
 async function readSetup(db: Db, code: string, packId?: string): Promise<SetupData> {
-    const [packs, history, modules] = await Promise.all([db.packs(), db.history(), db.modules()]);
+    const [packs, history, modules, saved] = await Promise.all([db.packs(), db.history(), db.modules(), db.getSetting<SavedFilters | null>(filtersKey(code, packId))]);
     return {
         packs: packs.filter((p) => p.info.moduleCode === code && (!packId || p.info.id === packId)).sort((a, b) => a.info.title.localeCompare(b.info.title)),
         history,
         moduleName: modules.find((m) => m.code === code)?.name ?? null,
+        saved: saved ?? null,
     };
+}
+
+/** The topic selection (null: all) from saved filters, as long as it leaves a topic to ask about. */
+export function restoreTopics(allIds: string[], saved: SavedFilters | null): Set<string> | null {
+    if (!saved?.excluded.length) return null;
+    const on = allIds.filter((id) => !saved.excluded.includes(id));
+    return on.length && on.length < allIds.length ? new Set(on) : null;
 }
 
 /** Topic chips merge topics of the same name across packs (packs of one module often share them under different IDs). */
@@ -55,25 +75,70 @@ function topicsOf(packs: PackRecord[]) {
     return { names, chips: [...byName.entries()].map(([name, ids]) => ({ name, ids })) };
 }
 
-export function Setup({ code, packId }: { code: string; packId?: string }) {
+/**
+ * Setting up a quiz. With [onQueue] it sets up the next quiz of the group game being hosted instead: its one button
+ * hands the questions to that game, whose lobby opens with everyone still in it.
+ */
+export function Setup({
+    code,
+    packId,
+    onQueue,
+    onBack,
+}: {
+    code: string;
+    packId?: string;
+    onQueue?: (setup: { title: string; questions: GameQuestion[] }) => void;
+    onBack?: () => void;
+}) {
     const s = useServices();
+    const back = onBack ?? s.back;
     const data = useDbQuery((db) => readSetup(db, code, packId), [code, packId]);
-    const [topics, setTopics] = useState<Set<string> | null>(null);
-    const [demoOnly, setDemoOnly] = useState(false);
-    const [length, setLength] = useState<StudyLength>('warmup');
+    const [topics, setTopicsState] = useState<Set<string> | null>(null);
+    const [demoOnly, setDemoOnlyState] = useState(false);
+    const [restored, setRestored] = useState(false);
+    const [length, setLength] = useState<StudyLength>('mixed');
+    const [count, setCountState] = useState<number | null>(null);
     const [examMode, setExamMode] = useState(false);
+    // The filters this setup had last time.
+    useEffect(() => {
+        if (!data || restored) return;
+        setRestored(true);
+        setTopicsState(restoreTopics(topicsOf(data.packs).chips.flatMap((c) => c.ids), data.saved));
+        setDemoOnlyState(!!data.saved?.demoOnly);
+        setCountState(data.saved?.count ?? null);
+    }, [data]);
+    /** Saved as soon as they change, whether or not a quiz starts. */
+    const saveFilters = (t: Set<string> | null, demo: boolean, n: number | null = count) => {
+        if (!data) return;
+        const all = topicsOf(data.packs).chips.flatMap((c) => c.ids);
+        const excluded = t === null ? [] : all.filter((id) => !t.has(id));
+        void s.db.setSetting(filtersKey(code, packId), excluded.length || demo || n !== null ? { excluded, demoOnly: demo, count: n } : null, false);
+    };
+    const setTopics = (t: Set<string> | null) => {
+        setTopicsState(t);
+        saveFilters(t, demoOnly);
+    };
+    const setDemoOnly = (on: boolean) => {
+        setDemoOnlyState(on);
+        saveFilters(topics, on);
+    };
     useKeys((e) => {
-        if (e.key === 'Escape') s.back();
-        else if (e.key === 'Enter') start();
-    }, [data, topics, demoOnly, length, examMode]);
+        if (e.key === 'Escape') back();
+        else if (e.key === 'Enter') (onQueue ? playTogether : start)();
+        else return;
+        e.preventDefault();
+    }, [data, topics, demoOnly, length, count, examMode]);
     if (!data) return <div class="screen" />;
     const questions = data.packs.flatMap((p) => p.questions);
     const { names, chips } = topicsOf(data.packs);
     const allIds = chips.flatMap((c) => c.ids);
     const pool = filterPool(questions, topics, demoOnly);
-    const lengths = STUDY_LENGTHS.filter((l) => (l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : true));
-    const chosen = lengths.includes(length) ? length : 'warmup';
-    const count = sessionSize(pool, chosen, data.history);
+    const lengths = SETUP_LENGTHS.filter((l) => (l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : true));
+    const chosen = lengths.includes(length) ? length : 'mixed';
+    // The slider: 1 to every question the filters leave (variant groups count once).
+    const maxCount = slotsOf(pool).length;
+    const sliderCount = Math.max(Math.min(1, maxCount), Math.min(maxCount, count ?? DEFAULT_COUNT));
+    const total = sessionSize(pool, chosen, data.history, sliderCount);
     const topicCount = new Set(pool.map((q) => names[q.topicId])).size;
     const title = packId && data.packs[0] ? data.packs[0].info.title : data.moduleName ? `${code} · ${data.moduleName}` : code;
 
@@ -84,17 +149,17 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
         setTopics(next.size === allIds.length ? null : next);
     };
     function start() {
-        if (!data || count === 0) return;
+        if (!data || total === 0) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const asked = buildSession(pool, chosen, data.history, seededRandom(seed));
+        const asked = buildSession(pool, chosen, data.history, seededRandom(seed), sliderCount);
         if (!asked.length) return;
         s.go({ name: 'quiz', session: { moduleCode: code, title, packIds: data.packs.map((p) => p.info.id), asked, examMode, mode: chosen, seed, topicNames: names } });
     }
     /** A group game with the same questions: players join from their phones and vote. */
     function playTogether() {
-        if (!data || count === 0) return;
+        if (!data || total === 0) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const asked = buildSession(pool, chosen, data.history, seededRandom(seed));
+        const asked = buildSession(pool, chosen, data.history, seededRandom(seed), sliderCount);
         const questions = asked.map((a) => ({
             prompt: a.question.prompt,
             options: optionsOf(a),
@@ -103,12 +168,13 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
             sayIt: a.question.sayIt ?? null,
             topic: names[a.question.topicId] ?? a.question.topicId,
         }));
-        s.go({ name: 'game', setup: { title, questions } });
+        if (onQueue) onQueue({ title, questions });
+        else s.go({ name: 'game', setup: { title, questions } });
     }
 
     return (
         <div class="screen">
-            <TopBar title="New quiz" onBack={s.back} />
+            <TopBar title={onQueue ? 'Next quiz' : 'New quiz'} onBack={back} />
             <main class="content narrow">
                 <h2 class="screen-heading">
                     <MathText text={title} />
@@ -116,20 +182,51 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
                 <h3 class="section-title">Length</h3>
                 <div class="choice-list" role="radiogroup">
                     {lengths.map((l) => (
-                        <label class={`choice ${chosen === l ? 'on' : ''}`} key={l}>
-                            <input type="radio" name="length" checked={chosen === l} onChange={() => setLength(l)} />
-                            <span class="grow">{LENGTH_LABEL[l]}</span>
-                            <span class="dim">{sessionSize(pool, l, data.history)}</span>
-                        </label>
+                        <div key={l}>
+                            <label class={`choice ${chosen === l ? 'on' : ''}`}>
+                                <input type="radio" name="length" checked={chosen === l} onChange={() => setLength(l)} />
+                                <span class="grow">{LENGTH_LABEL[l]}</span>
+                                <span class="dim">
+                                    {l === 'mixed' ? (sliderCount >= maxCount ? `All ${maxCount}` : `${sliderCount} of ${maxCount}`) : sessionSize(pool, l, data.history)}
+                                </span>
+                            </label>
+                            {l === 'mixed' && maxCount > 1 ? (
+                                <input
+                                    type="range"
+                                    class="count-slider"
+                                    aria-label="Number of questions"
+                                    min={1}
+                                    max={maxCount}
+                                    step={1}
+                                    value={sliderCount}
+                                    onInput={(e) => {
+                                        setLength('mixed');
+                                        setCountState(Number((e.target as HTMLInputElement).value));
+                                    }}
+                                    onChange={(e) => saveFilters(topics, demoOnly, Number((e.target as HTMLInputElement).value))}
+                                />
+                            ) : null}
+                        </div>
                     ))}
                 </div>
                 <h3 class="section-title">
                     Topics
-                    {topics !== null ? (
-                        <button class="text-btn small" onClick={() => setTopics(null)}>
-                            Select all
+                    <span class="row">
+                        <button class="text-btn small" disabled={topics !== null && topics.size === 0} onClick={() => setTopics(new Set())}>
+                            Deselect all
                         </button>
-                    ) : null}
+                        <button
+                            class="text-btn small"
+                            disabled={topics === null && !demoOnly}
+                            onClick={() => {
+                                setTopicsState(null);
+                                setDemoOnlyState(false);
+                                saveFilters(null, false);
+                            }}
+                            title="Every topic, and not only demo-asked questions">
+                            Clear filters
+                        </button>
+                    </span>
                 </h3>
                 <div class="chips">
                     {chips.map((c) => {
@@ -149,7 +246,7 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
                         </button>
                     ) : null}
                 </div>
-                <label class="switch-row">
+                <label class="switch-row" hidden={!!onQueue}>
                     <span class="grow">
                         <strong>Exam conditions</strong>
                         <span class="dim small block">
@@ -159,15 +256,21 @@ export function Setup({ code, packId }: { code: string; packId?: string }) {
                     <input type="checkbox" role="switch" checked={examMode} onChange={(e) => setExamMode((e.target as HTMLInputElement).checked)} />
                 </label>
                 <div class="start-row">
-                    <span class="dim">{count ? `${plural(count, 'question', 'questions')} from ${plural(topicCount, 'topic', 'topics')}` : 'No questions match. Pick at least one topic.'}</span>
+                    <span class="dim">{total ? `${plural(total, 'question', 'questions')} from ${plural(topicCount, 'topic', 'topics')}` : 'No questions match. Pick at least one topic.'}</span>
+                    {onQueue ? (
+                        <button class="filled-btn big" disabled={total === 0} onClick={playTogether} title="Use in the lobby (Enter)">
+                            <Icon name="group" /> Use in the lobby
+                        </button>
+                    ) : (
                     <span class="row">
-                        <button class="tonal-btn big" disabled={count === 0} onClick={playTogether} title="Host a group game: others join from their phones and vote">
+                        <button class="tonal-btn big" disabled={total === 0} onClick={playTogether} title="Host a group game: others join from their phones and vote">
                             <Icon name="group" /> Play together
                         </button>
-                        <button class="filled-btn big" disabled={count === 0} onClick={start} title="Start (Enter)">
+                        <button class="filled-btn big" disabled={total === 0} onClick={start} title="Start (Enter)">
                             Start
                         </button>
                     </span>
+                    )}
                 </div>
             </main>
         </div>

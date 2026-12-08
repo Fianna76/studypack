@@ -22,8 +22,9 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
 - **Library by module:** notes and packs side by side, with last and best scores and how many questions are marked for
   revision. You can delete a pack, a notes PDF or a whole module.
 - **Quizzes:**
-  - Warm-up 12, Bench demo 25, Full mock 45, Everything, My weak spots and Marked for revision;
-  - topic chips and Demo-asked only;
+  - a length slider (1 to every question the topics leave), My weak spots and Marked for revision;
+  - topic chips and Demo-asked only, with **Deselect all** and **Clear filters**; the filters and the slider are
+    kept per pack or module, whether or not the quiz starts;
   - tutor mode or exam conditions;
   - calculation variants;
   - **Don't know** (skip and mark for revision);
@@ -33,6 +34,9 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   fonts, and follows the theme.
 - **Notes viewer:** pages drawn by pdf.js as you scroll, zoom (**+**/**−**/**0**), go to page (**G**), and the page you
   were on is remembered.
+  - **Ctrl+F** (**⌘F**, or **/**) searches the notes' text, ignoring case and accents: matches are highlighted,
+    **Enter**/**Shift+Enter** (or **F3**, **Ctrl+G**) go to the next or previous one, **Esc** closes the search;
+  - the contents page is clickable: an entry scrolls to its section's heading (the PDF's own links work too).
 - **Speed reading** from the start or from the viewer's page (**S**). It uses the same section detection as Android:
   - reading starts at section 1 and skips the title page, contents and sources;
   - a sections list (**L**);
@@ -43,7 +47,8 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   same network join by QR code or address in any browser and vote. With the [relay](../relay/README.md), players on
   eduroam or any other network join an online room by its code. The first to join is the host and can run the game
   from their phone (and hand that on), each step moves on by itself after 30 s, and everyone can review every question
-  at the end. The reveal shows the votes and the group's choice,
+  at the end. **Play another quiz** (or **Change quiz** in the lobby, **Queue next quiz** mid-game) opens the next
+  quiz's lobby with everyone still in. **Join a game** plays someone else's game in the app; **Leave** takes you out. The reveal shows the votes and the group's choice,
   followed by points, a leaderboard and a podium. Show this window on a projector. See
   [`../docs/GROUP_GAME.md`](../docs/GROUP_GAME.md). Windows asks once whether StudyPack may accept connections: allow it
   on private networks.

@@ -98,6 +98,7 @@ let deadline = 0;
 let nextDeadline = 0;
 let pending = null; // The selected answer and its latest submission attempt for this question.
 let joinTried = false;
+let left = false; // Left the game (the app's Leave): no more state, no rejoining.
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
 function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
@@ -137,6 +138,7 @@ async function join(name) {
 
 function connect() {
   if (events) events.close();
+  if (left) return;
   events = new EventSource(BASE + '/api/events?id=' + encodeURIComponent(me.id));
   events.onmessage = (e) => {
     try {
@@ -148,6 +150,7 @@ function connect() {
 }
 
 function onState(s) {
+  if (left) return;
   const changedQuestion = !state || state.q !== s.q || state.phase !== s.phase;
   state = s;
   if (s.phase === 'question') deadline = Date.now() + s.remainingMs;
@@ -321,7 +324,7 @@ function renderAfter(s, p) {
         ${end && s.summary ? `<p class="dim small">The group's choice was right on ${s.summary.groupRightCount} of ${s.summary.questions.length} questions.</p>` : ''}</div>
       <div class="card">${top.map((x) => `<div class="rank ${x.id === me.id ? 'me' : ''}"><span>${ordinal(x.rank)} ${esc(x.name)}</span><span>${x.score.toLocaleString()}</span></div>`).join('')}
       ${mine && mine.rank > 5 ? `<div class="rank me"><span>${ordinal(mine.rank)} ${esc(myPlayer().name)}</span><span>${mine.score.toLocaleString()}</span></div>` : ''}</div>` +
-      (end ? reviewHtml(s) : nextInLine(`Question ${s.q + 2} of ${s.total} in`)) + hostBar();
+      (end ? reviewHtml(s) + '<p class="dim center small">Stay on this page: if the host starts another quiz, its lobby opens here.</p>' : nextInLine(`Question ${s.q + 2} of ${s.total} in`)) + hostBar();
     return;
   }
 }
@@ -394,6 +397,23 @@ function tick() {
   if (label) label.textContent = Math.ceil(left / 1000) + ' s left';
 }
 setInterval(tick, 250);
+
+/**
+ * Leaving the game: the StudyPack apps, which show this page inside the app, call this when Leave is tapped (Android:
+ * studypackLeave(); desktop: a "studypack:leave" message, answered with "studypack:left"). The host takes the player out
+ * of the game, so the app can join another one straight away.
+ */
+async function leave() {
+  if (left) return;
+  left = true;
+  if (events) events.close();
+  try { if (me?.id) await post('/api/control', { id: me.id, action: 'leave' }); } catch {}
+}
+window.studypackLeave = leave;
+window.addEventListener('message', (e) => {
+  if (e.data !== 'studypack:leave') return;
+  leave().finally(() => { try { e.source?.postMessage('studypack:left', '*'); } catch {} });
+});
 
 if (me?.id && me?.name) connect(); else renderJoin();
 </script>

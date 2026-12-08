@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DEFAULT_DURATION_MS, type GameQuestion } from '../game/engine.ts';
-import { DURATIONS, HostSession, tauriTransport, type GameTransport } from '../game/host.ts';
+import { DURATIONS, HostSession, openExternal, tauriTransport, type GameTransport } from '../game/host.ts';
 import { qrPath } from '../game/qr.ts';
 import { normalizeRelay, RelayTransport } from '../game/relay.ts';
-import { Confirm, Icon, MathText, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
+import { Confirm, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
+import { Setup } from './quiz.tsx';
 
 declare const __RELAY_URL__: string;
 
@@ -40,6 +41,8 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
     }, [relay]);
     const [, setTick] = useState(0);
     const [ending, setEnding] = useState(false);
+    // "Play another quiz": choosing a module or pack, then setting it up; the game (and everyone in it) stays open.
+    const [picking, setPicking] = useState<null | { code?: string; packId?: string }>(null);
     useEffect(() => {
         if (!session) return;
         const off = session.subscribe(() => setTick((t) => t + 1));
@@ -52,6 +55,7 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
 
     const e = session?.engine;
     useKeys((ev) => {
+        if (picking) return; // The next quiz's screens handle their own keys.
         if (!session || !e) {
             if (ev.key === 'Escape') s.back();
             return;
@@ -64,7 +68,7 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
             else return;
         } else return;
         ev.preventDefault();
-    }, [session]);
+    }, [session, picking]);
 
     if (!session || !e) {
         return (
@@ -84,10 +88,27 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
     }
     const state = e.publicState(Date.now());
     const leave = () => (e.phase === 'lobby' || e.phase === 'end' ? s.back() : setEnding(true));
+    const pickNext = () => setPicking({});
+
+    if (picking?.code) {
+        return (
+            <Setup
+                key={`${picking.code}:${picking.packId ?? ''}`}
+                code={picking.code}
+                packId={picking.packId}
+                onBack={() => setPicking({})}
+                onQueue={(next) => {
+                    session.queue(next.title, next.questions);
+                    setPicking(null);
+                }}
+            />
+        );
+    }
+    if (picking) return <NextQuiz onBack={() => setPicking(null)} onPick={(code, packId) => setPicking({ code, packId })} />;
 
     return (
         <div class="screen game">
-            <TopBar title={setup.title} onBack={leave}>
+            <TopBar title={e.title} onBack={leave}>
                 {e.phase !== 'lobby' && e.phase !== 'end' ? (
                     <>
                         <span class="dim">
@@ -97,7 +118,11 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
                                   ? `Join: ${session.localUrl.replace('http://', '')}`
                                   : ''}{' '}
                             · {e.playerCount} playing
+                            {session.queued ? ` · Up next: ${session.queued.title}` : ''}
                         </span>
+                        <button class="text-btn" onClick={pickNext} title="Queue the next quiz: its lobby opens when this one ends">
+                            Queue next quiz
+                        </button>
                         <button class="text-btn" onClick={() => setEnding(true)}>
                             End game
                         </button>
@@ -105,11 +130,11 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
                 ) : null}
             </TopBar>
             <main class="content game-main">
-                {e.phase === 'lobby' ? <Lobby session={session} /> : null}
+                {e.phase === 'lobby' ? <Lobby session={session} onChange={pickNext} /> : null}
                 {e.phase === 'question' && state.question ? <QuestionView session={session} /> : null}
                 {e.phase === 'reveal' && state.reveal ? <RevealView session={session} /> : null}
                 {e.phase === 'leaderboard' ? <Leaderboard session={session} /> : null}
-                {e.phase === 'end' ? <Podium session={session} onDone={s.back} /> : null}
+                {e.phase === 'end' ? <Podium session={session} onDone={s.back} onAnother={pickNext} /> : null}
             </main>
             {ending ? (
                 <Confirm
@@ -169,7 +194,7 @@ function RelaySetting() {
     );
 }
 
-function Lobby({ session }: { session: HostSession }) {
+function Lobby({ session, onChange }: { session: HostSession; onChange: () => void }) {
     const e = session.engine;
     const url = session.joinUrl;
     const qr = useMemo(() => (url ? qrPath(url) : null), [url]);
@@ -248,9 +273,14 @@ function Lobby({ session }: { session: HostSession }) {
                         ? `👑 ${players.find((p) => p.id === st.hostId)?.name} is the host: they can start and run the game from their phone (and hand it to someone else).`
                         : 'The first player to join becomes the host and can run the game from their phone.'}
                 </p>
-                <button class="filled-btn big" disabled={players.length === 0} onClick={() => session.start()} title="Start (Enter)">
-                    Start game
-                </button>
+                <div class="row">
+                    <button class="tonal-btn big" onClick={onChange} title="Pick another quiz: everyone stays in the lobby">
+                        Change quiz
+                    </button>
+                    <button class="filled-btn big grow" disabled={players.length === 0} onClick={() => session.start()} title="Start (Enter)">
+                        Start game
+                    </button>
+                </div>
             </section>
         </div>
     );
@@ -380,7 +410,7 @@ function Leaderboard({ session }: { session: HostSession }) {
     );
 }
 
-function Podium({ session, onDone }: { session: HostSession; onDone: () => void }) {
+function Podium({ session, onDone, onAnother }: { session: HostSession; onDone: () => void; onAnother: () => void }) {
     const st = session.engine.publicState(Date.now());
     const top = st.leaderboard.slice(0, 3);
     const order = [top[1], top[0], top[2]];
@@ -453,10 +483,118 @@ function Podium({ session, onDone }: { session: HostSession; onDone: () => void 
             ) : null}
             <div class="row game-foot">
                 <span class="grow" />
-                <button class="filled-btn big" onClick={onDone}>
+                <button class="tonal-btn big" onClick={onDone}>
                     Done
                 </button>
+                {/* Another quiz in the same game: everyone stays, and its lobby opens on their screens. */}
+                {session.queued ? (
+                    <button class="filled-btn big" onClick={() => session.openQueued()}>
+                        Open the lobby for {session.queued.title}
+                    </button>
+                ) : (
+                    <button class="filled-btn big" onClick={onAnother}>
+                        Play another quiz
+                    </button>
+                )}
             </div>
+        </div>
+    );
+}
+
+/** "Play another quiz": a module (all its packs) or one pack, for the next quiz of the game being hosted. */
+function NextQuiz({ onBack, onPick }: { onBack: () => void; onPick: (code: string, packId?: string) => void }) {
+    const modules = useDbQuery(async (db) => {
+        const [mods, packs] = await Promise.all([db.modules(), db.packs()]);
+        return mods
+            .map((m) => ({ ...m, packs: packs.filter((p) => p.info.moduleCode === m.code).sort((a, b) => a.info.title.localeCompare(b.info.title)) }))
+            .filter((m) => m.packs.length);
+    }, []);
+    useKeys((ev) => {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        onBack();
+    }, [onBack]);
+    return (
+        <div class="screen">
+            <TopBar title="Next quiz" onBack={onBack} />
+            <main class="content narrow">
+                <p class="dim">Pick the next quiz for this game. Everyone stays in the lobby: nobody needs to join again.</p>
+                {modules?.map((m) => (
+                    <section key={m.code}>
+                        <h3 class="section-title">{m.name ? `${m.code} · ${m.name}` : m.code}</h3>
+                        <div>
+                            {m.packs.length > 1 ? (
+                                <button class="card list-item pick-row" onClick={() => onPick(m.code)}>
+                                    <span class="grow">All packs</span>
+                                    <span class="dim small">{plural(m.packs.reduce((a, p) => a + p.questions.length, 0), 'question', 'questions')}</span>
+                                </button>
+                            ) : null}
+                            {m.packs.map((p) => (
+                                <button class="card list-item pick-row" key={p.info.id} onClick={() => onPick(m.code, p.info.id)}>
+                                    <span class="grow">{p.info.title}</span>
+                                    <span class="dim small">{plural(p.questions.length, 'question', 'questions')}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                ))}
+            </main>
+        </div>
+    );
+}
+
+/**
+ * Someone else's group game, played in the app: the host's player page (same Wi-Fi or online room) in a frame, rather
+ * than in the browser. Leave takes the player out of the game (the page tells the host) and comes back, ready to join
+ * the next one.
+ */
+export function PlayerScreen({ url }: { url: string }) {
+    const s = useServices();
+    const frame = useRef<HTMLIFrameElement>(null);
+    const [leaving, setLeaving] = useState(false);
+    const leave = () => {
+        setLeaving(false);
+        const target = frame.current?.contentWindow;
+        if (!target) return s.back();
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            window.removeEventListener('message', onMessage);
+            s.back();
+        };
+        const onMessage = (e: MessageEvent) => e.source === target && e.data === 'studypack:left' && finish();
+        window.addEventListener('message', onMessage);
+        // The page answers once the host has taken the player out; after a second the app goes back regardless.
+        target.postMessage('studypack:leave', '*');
+        window.setTimeout(finish, 1000);
+    };
+    useKeys((ev) => {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        setLeaving(true);
+    }, []);
+    return (
+        <div class="screen">
+            <TopBar title="Join a game" onBack={() => setLeaving(true)}>
+                <span class="dim small">{url.replace(/^https?:\/\//, '')}</span>
+                <button class="text-btn" onClick={() => openExternal(url)} title="If the game does not load here, play it in the browser">
+                    Open in browser
+                </button>
+                <button class="text-btn" onClick={() => setLeaving(true)}>
+                    Leave
+                </button>
+            </TopBar>
+            <iframe ref={frame} class="player-frame" src={url} title="The group game" allow="clipboard-write" />
+            {leaving ? (
+                <Confirm
+                    title="Leave the game?"
+                    body="You leave the game and come back here, ready to join another one."
+                    confirm="Leave"
+                    onCancel={() => setLeaving(false)}
+                    onConfirm={leave}
+                />
+            ) : null}
         </div>
     );
 }

@@ -68,18 +68,23 @@
     <!-- Quiz setup -->
     <string name="setup_title">New quiz</string>
     <string name="setup_length">Length</string>
+    <string name="length_mixed">Mixed questions</string>
+    <string name="length_slider_description">Number of questions</string>
     <string name="length_warm_up">Warm-up</string>
     <string name="length_bench_demo">Bench demo</string>
     <string name="length_full_mock">Full mock</string>
     <string name="length_everything">Everything</string>
     <string name="length_weak_spots">My weak spots</string>
     <string name="length_count">%1$d</string>
+    <string name="length_count_of">%1$d of %2$d</string>
+    <string name="length_all_count">All %1$d</string>
     <string name="length_all">all</string>
     <string name="length_marked">Marked for revision</string>
     <string name="marked_none">Questions you skip with Don\'t know are kept here until you answer them right.</string>
     <string name="weak_spots_none">Missed questions show up here once you have answered some wrong.</string>
     <string name="setup_topics">Topics</string>
-    <string name="setup_select_all">Select all</string>
+    <string name="setup_select_none">Deselect all</string>
+    <string name="setup_clear_filters">Clear filters</string>
     <string name="setup_topic_chip">%1$s (%2$d)</string>
     <string name="setup_demo_asked">Demo-asked only</string>
     <string name="setup_exam_mode">Exam conditions</string>
@@ -144,6 +149,7 @@
 
     <!-- PDF viewer -->
     <string name="pdf_page_indicator">%1$d / %2$d</string>
+    <string name="pdf_link_description">Go to page %1$d</string>
     <string name="pdf_jump">Go to page</string>
     <string name="pdf_jump_label">Page (1 to %1$d)</string>
     <string name="pdf_page_description">Page %1$d</string>
@@ -290,7 +296,22 @@
     <string name="game_end_title">End the game?</string>
     <string name="game_end_body">Players see the final scores. Questions not yet played are skipped.</string>
     <string name="game_join_a_game">Join a game</string>
-    <string name="game_join_help">Enter the room code from the host\'s screen, or the address it shows for the same Wi-Fi. The game opens in your browser (scanning the QR code with the camera works too).</string>
+    <string name="game_join_help">Enter the room code from the host\'s screen, or the address it shows for the same Wi-Fi. The game opens here in the app.</string>
     <string name="game_join_address">Room code or address</string>
-    <string name="game_join_open">Open in browser</string>
+    <string name="game_join_open">Join</string>
+    <string name="game_leave">Leave</string>
+    <string name="game_next_quiz_title">Next quiz</string>
+    <string name="game_next_quiz_body">Pick the next quiz for this game. Everyone stays in the lobby: nobody needs to join again.</string>
+    <string name="game_next_quiz_all_packs">All packs</string>
+    <string name="game_play_another">Play another quiz</string>
+    <string name="game_change_quiz">Change quiz</string>
+    <string name="game_queue_next">Queue next quiz</string>
+    <string name="game_up_next">Up next: %1$s</string>
+    <string name="game_open_next">Open the lobby for %1$s</string>
+    <string name="setup_use_in_lobby">Use in the lobby</string>
+    <string name="game_leave_title">Leave the game?</string>
+    <string name="game_leave_body">You\'re taken out of this game, so you can join another one. Your score in it is lost.</string>
+    <string name="game_keep_playing">Keep playing</string>
+    <string name="game_player_failed">Couldn\'t open the game</string>
+    <string name="game_player_retry">Try again</string>
 </resources>

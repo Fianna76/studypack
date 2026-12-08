@@ -12,6 +12,8 @@ import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.data.NoteFile
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.data.files.NoteFileStore
+import io.github.fianna76.studypack.data.pdf.NotesTextLoader
+import io.github.fianna76.studypack.data.pdf.PdfLink
 import io.github.fianna76.studypack.data.pdf.PdfPageRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +37,8 @@ data class PdfUiState(
     val aspectRatios: List<Float> = emptyList(),
     /** Page to open at (the last page read). */
     val initialPage: Int = 0,
+    /** Places to tap that go to another page (contents entries, the PDF's own links), by page. */
+    val links: Map<Int, List<PdfLink>> = emptyMap(),
 )
 
 /**
@@ -47,6 +51,8 @@ class PdfViewModel(
     private val repository: StudyRepository,
     private val files: NoteFileStore,
     private val writeScope: CoroutineScope,
+    /** The PDF's links, worked out (or read from the cache) off the main thread; empty when not available. */
+    private val loadLinks: (internalPath: String) -> List<PdfLink> = { emptyList() },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PdfUiState())
@@ -74,6 +80,12 @@ class PdfViewModel(
                     aspectRatios = opened?.aspectRatios.orEmpty(),
                     initialPage = note?.lastPage?.coerceIn(0, ((opened?.pageCount ?: 1) - 1).coerceAtLeast(0)) ?: 0,
                 )
+            }
+            // The pages show first; contents entries become tappable once found.
+            if (note != null && opened != null) {
+                val links = withContext(Dispatchers.IO) { runCatching { loadLinks(note.internalPath) }.getOrDefault(emptyList()) }
+                    .filter { it.targetPage in 0 until opened.pageCount }
+                _uiState.update { it.copy(links = links.groupBy { link -> link.page }) }
             }
         }
         viewModelScope.launch {
@@ -116,7 +128,8 @@ class PdfViewModel(
         fun factory(noteId: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
-                PdfViewModel(noteId, container.repository, container.files, container.applicationScope)
+                val text = NotesTextLoader(container.files, container.pdfDocuments)
+                PdfViewModel(noteId, container.repository, container.files, container.applicationScope, loadLinks = text::links)
             }
         }
     }

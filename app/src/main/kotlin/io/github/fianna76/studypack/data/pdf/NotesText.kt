@@ -139,11 +139,35 @@ class NotesTextLoader(private val files: NoteFileStore, private val pdfs: PdfDoc
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private companion object {
+        val LINKS = kotlinx.serialization.builtins.ListSerializer(PdfLink.serializer())
+    }
+
     /** Blocking; call off the main thread. Throws [PdfException] if the PDF can't be read. */
     fun load(internalPath: String): NotesBook {
         val cache = files.textCacheFile(internalPath)
         val extracted = readCache(cache) ?: pdfs.extract(files.file(internalPath)).also { writeCache(cache, it) }
         return NotesBook.from(extracted)
+    }
+
+    /**
+     * The links of the PDF at [internalPath] for the notes viewer (see [PdfLinkFinder]). Blocking; call off the main
+     * thread. Cached, like the text.
+     */
+    fun links(internalPath: String): List<PdfLink> {
+        val cache = files.linksCacheFile(internalPath)
+        if (cache.isFile) {
+            runCatching { json.decodeFromString(LINKS, cache.readText()) }.getOrNull()?.let { return it }
+        }
+        val textCache = files.textCacheFile(internalPath)
+        val file = files.file(internalPath)
+        val extracted = readCache(textCache) ?: pdfs.extract(file).also { writeCache(textCache, it) }
+        val links = pdfs.links(file, extracted.pages)
+        runCatching {
+            cache.parentFile?.mkdirs()
+            cache.writeText(json.encodeToString(LINKS, links))
+        }
+        return links
     }
 
     private fun readCache(file: File): ExtractedPdf? =

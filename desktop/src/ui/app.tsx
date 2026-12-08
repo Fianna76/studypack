@@ -7,7 +7,7 @@ import { Library, ModuleScreen } from './library.tsx';
 import { NotesViewer } from './notes.tsx';
 import { Quiz, Setup } from './quiz.tsx';
 import { Reader } from './reader.tsx';
-import { GameHost } from './game.tsx';
+import { GameHost, PlayerScreen } from './game.tsx';
 import { SyncScreen } from './syncScreen.tsx';
 
 type Decision =
@@ -167,6 +167,9 @@ export function App({ db, importer, sync, appVersion, makeRemote, sample }: AppP
             break;
         case 'game':
             screen = <GameHost setup={route.setup} />;
+            break;
+        case 'player':
+            screen = <PlayerScreen key={route.url} url={route.url} />;
             break;
     }
 

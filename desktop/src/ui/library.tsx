@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
 import type { Db, NoteRecord, PackRecord, SessionRecord } from '../data/db.ts';
 import { isMarkedForRevision, percentOf, studyKey } from '../engine/study.ts';
-import { openExternal } from '../game/host.ts';
 import { Confirm, Dialog, EmptyState, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices } from './common.tsx';
 import { relayUrl } from './game.tsx';
 
-/** "Join a game": a room code (online, through the relay) or a host's address on the same Wi-Fi, opened in the browser. */
+/** "Join a game": a room code (online, through the relay) or a host's address on the same Wi-Fi, played in the app. */
 function JoinDialog({ onClose }: { onClose: () => void }) {
+    const s = useServices();
     const relay = useDbQuery((db) => relayUrl(db), []);
     const [value, setValue] = useState('');
     const v = value.trim();
@@ -25,14 +25,14 @@ function JoinDialog({ onClose }: { onClose: () => void }) {
                         class="filled-btn"
                         disabled={!url}
                         onClick={() => {
-                            openExternal(url!);
                             onClose();
+                            s.go({ name: 'player', url: url! });
                         }}>
-                        Open in browser
+                        Join
                     </button>
                 </>
             }>
-            <p class="dim">Enter the room code from the host's screen, or the address it shows for the same Wi-Fi. The game opens in your browser.</p>
+            <p class="dim">Enter the room code from the host's screen, or the address it shows for the same Wi-Fi. The game opens here in the app.</p>
             <label class="field">
                 <span>Room code or address</span>
                 <input value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)} placeholder="K7Q2M" autoFocus spellcheck={false} />

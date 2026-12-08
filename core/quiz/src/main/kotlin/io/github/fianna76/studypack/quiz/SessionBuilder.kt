@@ -2,8 +2,14 @@ package io.github.fianna76.studypack.quiz
 
 import kotlin.random.Random
 
-/** Exam lengths offered on the setup screen. */
+/**
+ * What a session asks. The setup screen offers [MIXED] (a number of questions chosen with a slider), [WEAK_SPOTS] and
+ * [MARKED_FOR_REVISION]; the fixed lengths remain for sessions saved before the slider.
+ */
 enum class QuizLength(val questionCount: Int?) {
+    /** A chosen number of questions, spread across topics (all of them when no number is given). */
+    MIXED(null),
+
     WARM_UP(12),
     BENCH_DEMO(25),
     FULL_MOCK(45),
@@ -64,11 +70,15 @@ object SessionBuilder {
     fun filterPool(questions: List<Question>, topicIds: Set<String>?, demoAskedOnly: Boolean): List<Question> =
         questions.filter { (topicIds == null || it.topicId in topicIds) && (!demoAskedOnly || it.isDemoAsked) }
 
-    /** Number of questions a session of [length] would have from [pool] (variant groups count once). */
-    fun sessionSize(pool: List<Question>, length: QuizLength, history: Map<QuestionKey, QuestionHistory>): Int {
+    /**
+     * Number of questions a session of [length] would have from [pool] (variant groups count once). [count] is the
+     * number chosen for [QuizLength.MIXED].
+     */
+    fun sessionSize(pool: List<Question>, length: QuizLength, history: Map<QuestionKey, QuestionHistory>, count: Int? = null): Int {
         val slots = slots(pool)
         return when (length) {
             QuizLength.EVERYTHING -> slots.size
+            QuizLength.MIXED -> (count ?: slots.size).coerceIn(0, slots.size)
             QuizLength.WEAK_SPOTS -> minOf(WEAK_SPOT_LIMIT, slots.count { slot -> slot.sumOf { history[it.key]?.wrong ?: 0 } > 0 })
             QuizLength.MARKED_FOR_REVISION -> minOf(REVISION_LIMIT, slots.count { slot -> slot.any { history[it.key]?.isMarkedForRevision == true } })
             else -> minOf(length.questionCount ?: slots.size, slots.size)
@@ -91,10 +101,13 @@ object SessionBuilder {
         length: QuizLength,
         history: Map<QuestionKey, QuestionHistory>,
         random: Random,
+        /** The number of questions for [QuizLength.MIXED]; `null` for all of them. */
+        count: Int? = null,
     ): List<SessionQuestion> {
         val slots = slots(pool)
         val chosen = when (length) {
             QuizLength.EVERYTHING -> slots.map { it.random(random) }.shuffled(random)
+            QuizLength.MIXED -> stratified(slots.map { it.random(random) }, (count ?: slots.size).coerceIn(0, slots.size), random)
             QuizLength.WEAK_SPOTS -> weakSpots(slots, history, random)
             QuizLength.MARKED_FOR_REVISION -> markedForRevision(slots, history, random)
             else -> stratified(slots.map { it.random(random) }, length.questionCount ?: slots.size, random)

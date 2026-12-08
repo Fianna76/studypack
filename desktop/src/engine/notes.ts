@@ -109,7 +109,7 @@ const ENTRY_NUMBERED = /^(\d{1,2}(?:\.\d{1,2})*)\.?\s+(\p{L}.*)$/u;
 const NUMBERED_HEADING = /^(\d{1,2})\.?\s+(\p{Lu}.*)$/u;
 const BACK_TITLES = /^(sources|references|bibliography|further reading|works cited|acknowledg(e)?ments?|credits)\b/i;
 
-type Entry = { number: string | null; title: string };
+type Entry = { number: string | null; title: string; printedPage?: number };
 type Heading = { title: string; page: number; paragraph: number };
 type Cursor = { page: number; paragraph: number };
 
@@ -151,8 +151,12 @@ function findContents(pages: PageText[]): [number, number] | null {
     return [start, end];
 }
 
-function contentsEntries(pages: PageText[], [first, last]: [number, number]): Entry[] {
-    const entries: Entry[] = [];
+/** A contents entry with where it is: page `page` of the contents, its line as extracted. */
+type ContentsLine = { page: number; line: string; entry: Entry };
+
+/** Every entry of the contents list, nested ones ("2.1 …") included, in order. */
+function contentsLines(pages: PageText[], [first, last]: [number, number]): ContentsLine[] {
+    const entries: ContentsLine[] = [];
     for (let page = first; page <= last; page++) {
         const lines = pages[page].lines;
         const from = page === first ? lines.findIndex((l) => CONTENTS_HEADING.test(l.trim())) + 1 : 0;
@@ -161,13 +165,82 @@ function contentsEntries(pages: PageText[], [first, last]: [number, number]): En
             if (/^[\d\s]*$/.test(text)) continue;
             let entry: Entry | null = null;
             let m = ENTRY_WITH_PAGE.exec(text);
-            if (m) entry = { number: m[1] || null, title: m[2].trim() };
+            if (m) entry = { number: m[1] || null, title: m[2].trim(), printedPage: Number(m[3]) };
             else if ((m = ENTRY_NUMBERED.exec(text))) entry = { number: m[1], title: m[2].trim() };
             else if (text.split(' ').length <= 6 && /^\p{L}/u.test(text)) entry = { number: null, title: text };
-            if (entry && (entry.number === null || !entry.number.includes('.'))) entries.push(entry);
+            if (entry) entries.push({ page, line, entry });
         }
     }
     return entries;
+}
+
+function contentsEntries(pages: PageText[], range: [number, number]): Entry[] {
+    return contentsLines(pages, range)
+        .map((c) => c.entry)
+        .filter((e) => e.number === null || !e.number.includes('.'));
+}
+
+/**
+ * An entry of a notes PDF's contents page: `line` (as extracted) on page `contentsPage` leads to `targetPage`, where its
+ * section starts with the line `heading` (null when only the printed page number placed it).
+ */
+export type ContentsLink = { contentsPage: number; line: string; targetPage: number; heading: string | null };
+
+/**
+ * The entries of the contents page(s), each with the page its section starts on, so tapping an entry in the notes viewer
+ * can go there. The section is found as speed reading finds it (its heading line in the body, in order); an entry whose
+ * heading isn't found goes by its printed page number, corrected by how far printed numbers are from PDF pages for the
+ * entries that were found. Empty when the PDF has no contents page. (The Android app's NotesStructure.contentsLinks.)
+ */
+export function contentsLinks(rawPages: PageText[]): ContentsLink[] {
+    if (!rawPages.length) return [];
+    const pages = withoutRunningLines(rawPages);
+    const contents = findContents(pages);
+    if (!contents) return [];
+    const bodyStart = contents[1] + 1;
+    if (bodyStart >= pages.length) return [];
+    let cursor: Cursor = { page: bodyStart, paragraph: 0 };
+    const found = contentsLines(pages, contents).map((line) => {
+        const hit = normalize(line.entry.title) ? findHeadingLine(pages, cursor, headingMatcher(line.entry)) : null;
+        if (hit) cursor = { page: hit.page, paragraph: hit.paragraph + 1 };
+        return { line, hit };
+    });
+    // How far the printed page numbers are from the PDF's pages (a title page often goes unnumbered).
+    const counts = new Map<number, number>();
+    for (const { line, hit } of found) {
+        if (!hit || line.entry.printedPage === undefined) continue;
+        const d = hit.page - (line.entry.printedPage - 1);
+        counts.set(d, (counts.get(d) ?? 0) + 1);
+    }
+    let offset = 0;
+    let best = 0;
+    for (const [d, n] of counts) if (n > best) [offset, best] = [d, n];
+    const links: ContentsLink[] = [];
+    for (const { line, hit } of found) {
+        if (hit) links.push({ contentsPage: line.page, line: line.line, targetPage: hit.page, heading: hit.line });
+        else if (line.entry.printedPage !== undefined) {
+            const page = line.entry.printedPage - 1 + offset;
+            if (page >= bodyStart && page < pages.length) links.push({ contentsPage: line.page, line: line.line, targetPage: page, heading: null });
+        }
+    }
+    return links;
+}
+
+/** Whether a body line is `entry`'s heading. */
+function headingMatcher(entry: Entry): (line: string) => boolean {
+    const title = normalize(entry.title);
+    return (line) => {
+        const text = normalize(line);
+        const withoutNumber = normalize(stripNumber(line));
+        if (entry.number !== null) {
+            return (
+                text === normalize(`${entry.number} ${entry.title}`) ||
+                // A long heading that wraps: its first line is a good prefix of the title.
+                (text.startsWith(normalize(entry.number) + ' ') && withoutNumber.length >= 12 && title.startsWith(withoutNumber))
+            );
+        }
+        return withoutNumber === title;
+    };
 }
 
 type Found = { page: number; paragraph: number; line: string };
@@ -194,17 +267,7 @@ function matchEntries(entries: Entry[], pages: PageText[], bodyStart: number): H
     for (const entry of entries) {
         const title = normalize(entry.title);
         if (!title) continue;
-        const found = findHeadingLine(pages, cursor, (line) => {
-            const text = normalize(line);
-            const withoutNumber = normalize(stripNumber(line));
-            if (entry.number !== null) {
-                return (
-                    text === normalize(`${entry.number} ${entry.title}`) ||
-                    (text.startsWith(normalize(entry.number) + ' ') && withoutNumber.length >= 12 && title.startsWith(withoutNumber))
-                );
-            }
-            return withoutNumber === title;
-        });
+        const found = findHeadingLine(pages, cursor, headingMatcher(entry));
         if (!found) continue;
         headings.push({ title: entry.number !== null ? `${entry.number}. ${entry.title}` : entry.title, page: found.page, paragraph: found.paragraph });
         cursor = { page: found.page, paragraph: found.paragraph + 1 };
@@ -431,4 +494,143 @@ export function moduleForNotes(fileName: string, packs: { moduleCode: string; no
         if (!best || code.length > best.length) best = code;
     }
     return best;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Links in the notes viewer
+
+/**
+ * A place to click on page `page` that leads to `targetPage`: a contents entry or one of the PDF's own internal links.
+ * The area is in fractions of the page from its top left corner; `targetTop` is where on the target page to scroll to
+ * (its section heading), as a fraction of its height, when known. (The Android app's PdfLink.)
+ */
+export type PdfLink = { page: number; left: number; top: number; right: number; bottom: number; targetPage: number; targetTop: number | null };
+
+/** A line of text on a page, where it is (fractions of the page, from its top left corner). */
+export type PlacedLine = { text: string; left: number; top: number; right: number; bottom: number };
+
+/** A positioned piece of text, in fractions of the page from its top left corner (y: the baseline). */
+export type PlacedItem = { str: string; left: number; right: number; baseline: number; height: number };
+
+/** Items on the same baseline, top to bottom, each row left to right. */
+function rowsOf(items: PlacedItem[]): PlacedItem[][] {
+    const rows: PlacedItem[][] = [];
+    for (const it of [...items].filter((i) => i.str.trim()).sort((a, b) => a.baseline - b.baseline)) {
+        const row = rows[rows.length - 1];
+        if (row && Math.abs(row[0].baseline - it.baseline) <= Math.max(0.003, row[0].height * 0.5)) row.push(it);
+        else rows.push([it]);
+    }
+    return rows.map((row) => [...row].sort((a, b) => a.left - b.left));
+}
+
+/** Items on the same baseline make a line, read left to right. */
+export function placedLines(items: PlacedItem[]): PlacedLine[] {
+    return rowsOf(items).map((row) => {
+        const sorted = row;
+        return {
+            text: sorted.map((i) => i.str.trim()).join(' '),
+            left: sorted[0].left,
+            right: Math.max(...row.map((i) => i.right)),
+            top: Math.min(...row.map((i) => i.baseline - i.height)),
+            bottom: Math.max(...row.map((i) => i.baseline + i.height * 0.25)),
+        };
+    });
+}
+
+/** One line holds the other: a contents line may be extracted with or without its dot leaders and page number. */
+function sameLine(placed: string, wanted: string): boolean {
+    return placed === wanted || placed.startsWith(wanted + ' ') || (wanted.startsWith(placed + ' ') && placed.length >= 4);
+}
+
+/** The contents entries placed on their pages: the entries in order, each on the next line that reads the same. */
+export function placeContentsLinks(entries: ContentsLink[], placed: Map<number, PlacedLine[]>): PdfLink[] {
+    const links: PdfLink[] = [];
+    const used = new Map<number, number>();
+    for (const entry of entries) {
+        const lines = placed.get(entry.contentsPage);
+        const key = normalize(entry.line);
+        if (!lines || !key) continue;
+        const keys = lines.map((l) => normalize(l.text));
+        let index = -1;
+        for (let i = used.get(entry.contentsPage) ?? 0; i < lines.length; i++) {
+            if (sameLine(keys[i], key)) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) continue;
+        used.set(entry.contentsPage, index + 1);
+        const line = lines[index];
+        const heading = entry.heading ? normalize(entry.heading) : null;
+        const target = heading ? placed.get(entry.targetPage)?.find((l) => sameLine(normalize(l.text), heading)) : undefined;
+        const pad = (line.bottom - line.top) * 0.35;
+        links.push({
+            page: entry.contentsPage,
+            left: Math.max(0, line.left - 0.02),
+            top: Math.max(0, line.top - pad),
+            right: Math.min(1, line.right + 0.02),
+            bottom: Math.min(1, line.bottom + pad),
+            targetPage: entry.targetPage,
+            targetTop: target ? target.top : null,
+        });
+    }
+    return links;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search in the notes viewer
+
+export type Box = { left: number; top: number; right: number; bottom: number };
+/** A match of a search: page `page`, highlighted by `boxes` (fractions of the page, from its top left corner). */
+export type SearchHit = { page: number; boxes: Box[] };
+
+/** Lower case, accents dropped, so "Résumé" finds "resume"; one character in for one character out. */
+function foldChar(c: string): string {
+    const f = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return f.length === 1 ? f : c.toLowerCase().charAt(0) || c;
+}
+
+/**
+ * Every place `query` appears in the pages' text, in reading order: case and accents ignored, runs of spaces matching
+ * any spacing. A match is found within a line; each is highlighted over the text it covers (items are split by the
+ * share of their characters, as their real glyph widths are not known).
+ */
+export function searchPages(pages: PlacedItem[][], query: string): SearchHit[] {
+    const words = query.trim().split(/\s+/).filter(Boolean).map((w) => [...w].map(foldChar).join(''));
+    if (!words.length) return [];
+    const needle = words.join(' ');
+    const hits: SearchHit[] = [];
+    pages.forEach((items, page) => {
+        for (const row of rowsOf(items)) {
+            // The line's text (items joined by single spaces, spaces collapsed) and, per character, its item and place.
+            let text = '';
+            const at: { item: PlacedItem; index: number; count: number }[] = [];
+            row.forEach((item, k) => {
+                const str = item.str.replace(/\s+/g, ' ').trim();
+                if (k > 0 && !text.endsWith(' ')) {
+                    text += ' ';
+                    at.push({ item, index: -1, count: str.length });
+                }
+                [...str].forEach((c, i) => {
+                    text += foldChar(c);
+                    at.push({ item, index: i, count: str.length });
+                });
+            });
+            for (let from = text.indexOf(needle); from >= 0; from = text.indexOf(needle, from + Math.max(1, needle.length))) {
+                const boxes = new Map<PlacedItem, Box>();
+                for (let i = from; i < from + needle.length; i++) {
+                    const { item, index, count } = at[i];
+                    if (index < 0) continue;
+                    const width = item.right - item.left;
+                    const left = item.left + (width * index) / count;
+                    const right = item.left + (width * (index + 1)) / count;
+                    const box = boxes.get(item);
+                    if (box) box.right = Math.max(box.right, right);
+                    else boxes.set(item, { left, right, top: item.baseline - item.height, bottom: item.baseline + item.height * 0.25 });
+                }
+                if (boxes.size) hits.push({ page, boxes: [...boxes.values()] });
+            }
+        }
+    });
+    return hits;
 }

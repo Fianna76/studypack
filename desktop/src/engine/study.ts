@@ -558,8 +558,17 @@ export type HistoryMap = Record<string, StudyHistory | undefined>;
 // ---------------------------------------------------------------------------------------------
 // Sessions
 
-export type StudyLength = 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise';
+/**
+ * What a session asks. Setup offers 'mixed' (a number of questions chosen with a slider, spread across topics), 'weak'
+ * and 'revise'; the fixed lengths remain for sessions saved before the slider.
+ */
+export type StudyLength = 'mixed' | 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise';
+/** The choices on the setup screen. */
+export const SETUP_LENGTHS: StudyLength[] = ['mixed', 'weak', 'revise'];
+/** Where the slider starts: 20 questions, or all of them if there are fewer. */
+export const DEFAULT_COUNT = 20;
 export const STUDY_LENGTHS: StudyLength[] = [
+    'mixed',
     'warmup',
     'bench',
     'mock',
@@ -568,6 +577,7 @@ export const STUDY_LENGTHS: StudyLength[] = [
     'revise',
 ];
 export const LENGTH_COUNT: Record<StudyLength, number | null> = {
+    mixed: null,
     warmup: 12,
     bench: 25,
     mock: 45,
@@ -654,9 +664,11 @@ export function sessionSize(
     pool: StudyQuestion[],
     length: StudyLength,
     history: HistoryMap,
+    /** The number of questions for 'mixed' (the slider); all when omitted. */
+    count?: number,
 ): number {
     const slots = slotsOf(pool);
-    const limit = LENGTH_COUNT[length] ?? slots.length;
+    const limit = (length === 'mixed' ? count : LENGTH_COUNT[length]) ?? slots.length;
     if (length === 'weak')
         return Math.min(limit, slots.filter((s) => s.some((q) => wrongOf(history, q) > 0)).length);
     if (length === 'revise')
@@ -681,6 +693,8 @@ export function buildSession(
     length: StudyLength,
     history: HistoryMap,
     rand: () => number,
+    /** The number of questions for 'mixed' (the slider); all when omitted. */
+    count?: number,
 ): AskedQuestion[] {
     const slots = slotsOf(pool);
     let chosen: StudyQuestion[];
@@ -718,7 +732,7 @@ export function buildSession(
     } else {
         chosen = stratified(
             slots.map((s) => pick(s, rand)),
-            LENGTH_COUNT[length]!,
+            Math.max(0, Math.min(slots.length, (length === 'mixed' ? count : LENGTH_COUNT[length]) ?? slots.length)),
             rand,
         );
     }

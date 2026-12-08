@@ -197,14 +197,14 @@ class ScreenRenderTest {
         SetupContent(
             SetupUiState(
                 isLoading = false,
-                lengths = QuizLength.entries.map {
-                    when (it) {
-                        QuizLength.WEAK_SPOTS -> LengthOption(it, enabled = true, count = 4)
-                        QuizLength.MARKED_FOR_REVISION -> LengthOption(it, enabled = false)
-                        else -> LengthOption(it, enabled = true)
-                    }
-                },
-                length = QuizLength.BENCH_DEMO,
+                lengths = listOf(
+                    LengthOption(QuizLength.MIXED, enabled = true, count = 16, max = 30),
+                    LengthOption(QuizLength.WEAK_SPOTS, enabled = true, count = 4),
+                    LengthOption(QuizLength.MARKED_FOR_REVISION, enabled = false),
+                ),
+                length = QuizLength.MIXED,
+                count = 16,
+                maxCount = 30,
                 topics = sample.topics.map { t -> TopicChip(t.id, t.name, SessionBuilder.slotCount(sample.questions.filter { it.topicId == t.id })) },
                 selectedTopics = sample.topics.map { it.id }.toSet(),
                 demoAskedAvailable = true,

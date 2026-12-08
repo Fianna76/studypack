@@ -39,7 +39,13 @@ data class RankedPlayer(val id: String, val name: String, val score: Int, val ra
  *   (at most +500).
  * - The right answer is not in the state while a question is open.
  */
-class GameEngine(val title: String, val questions: List<GameQuestion>, durationMs: Long = DEFAULT_DURATION_MS) {
+class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long = DEFAULT_DURATION_MS) {
+
+    /** The quiz being played; [load] replaces it with the next one, in the same lobby. */
+    var title: String = title
+        private set
+    var questions: List<GameQuestion> = questions
+        private set
 
     private class Answer(val choice: Int, val ms: Long)
 
@@ -77,6 +83,24 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
         return true
     }
 
+    /**
+     * The next quiz, in the same room: everyone stays in, back in the lobby with scores at 0, with the same host and
+     * time per question. Players don't need to join again.
+     */
+    fun load(title: String, questions: List<GameQuestion>) {
+        this.title = title
+        this.questions = questions
+        phase = GamePhase.LOBBY
+        q = -1
+        results.clear()
+        for (p in players.values) {
+            p.score = 0
+            p.streak = 0
+            p.answers.clear()
+            p.points.clear()
+        }
+    }
+
     /** Makes another player the host. */
     fun transferHost(to: String): Boolean {
         if (to !in players) return false
@@ -85,10 +109,16 @@ class GameEngine(val title: String, val questions: List<GameQuestion>, durationM
     }
 
     /**
-     * A control from a player's phone; only the host's count. Actions: start, reveal, next, end, transfer ([arg]: the
-     * new host's ID), duration ([arg]: milliseconds). Returns whether anything changed.
+     * A control from a player's phone. Any player can leave (the app's in-app player does when its Leave is tapped);
+     * the rest count from the host only. Actions: start, reveal, next, end, transfer ([arg]: the new host's ID),
+     * duration ([arg]: milliseconds). Returns whether anything changed.
      */
     fun control(id: String, action: String, arg: String?, now: Long): Boolean {
+        if (action == "leave") {
+            if (id !in players) return false
+            remove(id)
+            return true
+        }
         if (id != hostId) return false
         val before = listOf(phase, q, hostId, durationMs)
         when (action) {

@@ -66,6 +66,10 @@ try {
     await page.keyboard.press('q');
     await page.getByText('New quiz').waitFor();
     await shot(page, '04-setup');
+    // The length slider: 12 of the sample's 16 questions.
+    await page.locator('.count-slider').fill('12');
+    ok(await page.getByText('12 of 16').isVisible(), 'the slider sets the number of questions');
+    await page.locator('.screen-heading').click();
     await page.keyboard.press('Enter');
     await page.getByText(/^Question 1 \/ 12$/).waitFor();
     await page.keyboard.press('1');
@@ -115,6 +119,29 @@ try {
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(600);
     ok((await page.locator('.topbar').innerText()).includes('2 / '), 'page indicator follows the page');
+
+    // The contents page's entries are links: Op-amps goes to page 5.
+    const opAmps = page.locator('#page-1 .pdf-link[aria-label="Go to page 5"]').first();
+    await opAmps.waitFor();
+    ok((await page.locator('#page-1 .pdf-link').count()) >= 5, 'the contents entries are links');
+    await opAmps.click();
+    await page.waitForFunction(() => /(^|\D)5 \/ /.test(document.querySelector('.topbar')?.textContent ?? ''), null, { timeout: 5000 });
+    ok(true, 'tapping a contents entry scrolls to its section');
+
+    // Ctrl+F searches the text of the notes.
+    await page.keyboard.press('Control+f');
+    await page.getByRole('searchbox', { name: 'Search the notes' }).fill('ohm');
+    await page.locator('.pdf-hit.active').first().waitFor();
+    const found = await page.locator('.pdf-search-count').innerText();
+    ok(/^1 of \d+$/.test(found) && Number(found.split(' of ')[1]) > 1, `Ctrl+F finds the matches (${found})`);
+    await page.keyboard.press('Enter');
+    ok((await page.locator('.pdf-search-count').innerText()).startsWith('2 of'), 'Enter goes to the next match');
+    await shot(page, '09b-search');
+    await page.keyboard.press('Escape');
+    ok((await page.locator('.pdf-search').count()) === 0 && (await page.locator('.pdf-page').count()) > 0, 'Escape closes the search, not the notes');
+    // Back to page 2, where speed reading is checked from.
+    await page.evaluate(() => document.getElementById('page-1').scrollIntoView());
+    await page.waitForFunction(() => /(^|\D)2 \/ /.test(document.querySelector('.topbar')?.textContent ?? ''), null, { timeout: 5000 });
 
     // Speed reader from the viewer.
     await page.keyboard.press('s');
