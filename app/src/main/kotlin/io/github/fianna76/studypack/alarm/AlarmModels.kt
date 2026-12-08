@@ -148,6 +148,23 @@ object GuardedAlarms {
         !(guard.enabled && guard.keepOtherAppSound && othersRinging.isNotEmpty())
 }
 
+/**
+ * The time-based half of guarding other apps' alarms. Android says when the phone's next alarm is due, whichever app
+ * set it ([NextPhoneAlarm]), so StudyPack can ring a few seconds after it without having to recognise that alarm's
+ * notification. When the notification is recognised as well, StudyPack is already ringing by then and simply carries
+ * on with the same alarm.
+ */
+object GuardTiming {
+    /** How long after the other alarm StudyPack rings: after the notification route, so that one wins when it works. */
+    const val GRACE_MS = 10_000L
+
+    /** When to ring for [next], or `null`: guarding is off, no other alarm is due, or the next alarm is StudyPack's own. */
+    fun fireAt(guard: GuardSettings, next: NextPhoneAlarm?, ownPackage: String, now: Long): Long? {
+        if (!guard.enabled || next == null || next.packageName == ownPackage) return null
+        return (next.triggerAt + GRACE_MS).takeIf { it > now }
+    }
+}
+
 object AlarmTimes {
 
     /**

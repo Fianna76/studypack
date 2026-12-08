@@ -4,15 +4,17 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.StudyPackApplication
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * Exact alarms going off (a quiz alarm, or [AlarmScheduler.ringNow]) start [AlarmService]; a reboot, a clock or
- * time-zone change, or an update puts the alarms back into Android's schedule, and an alarm that was still ringing
- * when the phone was switched off starts ringing again.
+ * Exact alarms going off (a quiz alarm, [AlarmScheduler.ringNow], or the guard after another app's alarm) start
+ * [AlarmService]; a reboot, a clock or time-zone change, an update or a change to the phone's next alarm puts the
+ * alarms back into Android's schedule, and an alarm that was still ringing when the phone was switched off starts
+ * ringing again.
  */
 class AlarmReceiver : BroadcastReceiver() {
 
@@ -24,12 +26,34 @@ class AlarmReceiver : BroadcastReceiver() {
                 val source = decode(intent.getStringExtra(EXTRA_SOURCE)) ?: return
                 AlarmService.ring(context, source, intent.getStringExtra(EXTRA_LABEL).orEmpty())
             }
+            ACTION_GUARD -> guard(context, intent.getStringExtra(EXTRA_PACKAGE), intent.getStringExtra(EXTRA_LABEL))
+            // Another app's alarm was set, changed, snoozed or turned off: move the guard to match.
+            AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> restore(context, resumeRinging = false)
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
             -> restore(context, resumeRinging = intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED)
+        }
+    }
+
+    /** Another app's alarm went off a few seconds ago ([GuardTiming]): ring with the guard's rules. */
+    private fun guard(context: Context, packageName: String?, appName: String?) {
+        val container = (context.applicationContext as StudyPackApplication).container
+        val pending = goAsync()
+        container.applicationScope.launch {
+            try {
+                val guard = container.alarmStore.currentGuard()
+                if (guard.enabled) {
+                    val source = AlarmSource.System(packageName.orEmpty(), appName.orEmpty(), notificationKey = "")
+                    // Carries on the same alarm if the notification route already started it.
+                    AlarmService.ring(context, source, appName ?: context.getString(R.string.alarm_ringing_title))
+                }
+                container.alarmScheduler.scheduleGuard(guard)
+            } finally {
+                pending.finish()
+            }
         }
     }
 
@@ -58,6 +82,8 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_FIRE = "io.github.fianna76.studypack.alarm.FIRE"
         const val ACTION_RING_NOW = "io.github.fianna76.studypack.alarm.RING_NOW"
+        const val ACTION_GUARD = "io.github.fianna76.studypack.alarm.GUARD"
+        const val EXTRA_PACKAGE = "package"
         const val EXTRA_ALARM_ID = "alarm_id"
         const val EXTRA_SOURCE = "source"
         const val EXTRA_LABEL = "label"

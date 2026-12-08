@@ -1,14 +1,19 @@
 package io.github.fianna76.studypack.alarm
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.github.fianna76.studypack.StudyPackApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,8 +49,21 @@ class ClockAlarmListener : NotificationListenerService() {
     /** Keys of other apps' ringing alarms that StudyPack has taken over. */
     private val guarded = LinkedHashSet<String>()
 
+    /** Keeps the time-based guard ([GuardTiming]) in step with the other app's alarms while this listener runs. */
+    private val nextAlarmChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            scope.launch { container.alarmScheduler.scheduleGuard(container.alarmStore.currentGuard()) }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            nextAlarmChanged,
+            IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // When StudyPack's alarm stops (the questions are done), turn off any guarded alarm still showing.
         scope.launch {
             AlarmService.ringing.map { it != null }.distinctUntilChanged().drop(1).collect { ringing ->
@@ -119,6 +137,7 @@ class ClockAlarmListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(nextAlarmChanged) }
         scope.cancel()
         super.onDestroy()
     }
@@ -145,8 +164,8 @@ object ClockAlarmDetector {
             ownPackage = ownPackage,
             category = n.category,
             hasFullScreenIntent = n.fullScreenIntent != null,
+            // Not the channel: Google's Clock app rings alarms and timers on one channel ("Firing alarms & timers").
             texts = listOfNotNull(
-                n.channelId,
                 n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
                 n.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
             ),
@@ -155,8 +174,9 @@ object ClockAlarmDetector {
 
     /**
      * A ringing alarm is an "alarm" notification with a full-screen intent (the screen that takes over the phone);
-     * "upcoming alarm" and "missed alarm" notifications have none. Timers ring the same way, so anything that calls
-     * itself a timer or stopwatch is left alone.
+     * "upcoming alarm" and "missed alarm" notifications have none. Timers ring the same way, so anything whose title
+     * or text calls itself a timer or stopwatch is left alone ([texts] must not include the channel, which apps often
+     * share between alarms and timers).
      */
     fun isRingingAlarm(packageName: String, ownPackage: String, category: String?, hasFullScreenIntent: Boolean, texts: List<String>): Boolean {
         if (packageName == ownPackage || packageName.startsWith("$ownPackage.")) return false

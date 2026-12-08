@@ -114,6 +114,7 @@ fun AlarmsScreen(
             onAllowFullScreen = { context.open(AlarmSettingsIntents.fullScreen(context)) },
             onAllowExactAlarms = { context.open(AlarmSettingsIntents.exactAlarms(context)) },
             onAllowNotificationAccess = { context.open(AlarmSettingsIntents.notificationAccess(context)) },
+            onAllowOverlay = { context.open(AlarmSettingsIntents.overlay(context)) },
             onOpenAppInfo = { context.open(AlarmSettingsIntents.appInfo(context)) },
             onBattery = { context.open(AlarmSettingsIntents.battery()) },
         ),
@@ -142,6 +143,7 @@ class AlarmsActions(
     val onAllowFullScreen: () -> Unit = {},
     val onAllowExactAlarms: () -> Unit = {},
     val onAllowNotificationAccess: () -> Unit = {},
+    val onAllowOverlay: () -> Unit = {},
     val onOpenAppInfo: () -> Unit = {},
     val onBattery: () -> Unit = {},
 )
@@ -295,6 +297,10 @@ private fun GuardCard(state: AlarmsUiState, readiness: AlarmReadiness, nextPhone
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (guard.enabled && !readiness.overlay) {
+                Text(stringResource(R.string.alarms_guard_needs_overlay), style = MaterialTheme.typography.bodyMedium)
+                FilledTonalButton(onClick = actions.onAllowOverlay) { Text(stringResource(R.string.alarms_guard_allow_overlay)) }
             }
             SwitchRow(
                 label = stringResource(R.string.alarms_guard_keep_sound),

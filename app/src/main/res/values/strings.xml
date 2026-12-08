@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">StudyPack</string>
+    <string name="app_name" translatable="false">StudyPack (alarms)</string>
 
     <!-- Common -->
     <string name="back">Back</string>
@@ -345,6 +345,8 @@
     <string name="alarms_guard_needs_access">StudyPack needs notification access to see when another app\'s alarm goes off. It only looks at ringing alarms, and nothing is stored or sent.</string>
     <string name="alarms_guard_allow_access">Allow notification access</string>
     <string name="alarms_app_info">App info</string>
+    <string name="alarms_guard_needs_overlay">Allow \"Display over other apps\" so the questions open by themselves while the Clock alarm\'s screen is showing. Without it, tap StudyPack\'s alarm notification to open them.</string>
+    <string name="alarms_guard_allow_overlay">Allow display over other apps</string>
     <string name="alarms_guard_restricted_hint">If the switch is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again. Android does this for apps installed from an APK.</string>
     <string name="alarms_guard_keep_sound">Keep the other app\'s alarm sound</string>
     <string name="alarms_guard_keep_sound_on">Your Clock alarm plays its own sound (a Spotify song too) and StudyPack stays quiet while it rings. If you turn it off, snooze it or it times out before the questions are done, StudyPack takes over with its own sound.</string>
@@ -423,7 +425,7 @@
     <string name="alarm_close">Close</string>
     <string name="alarm_open_app">Open StudyPack</string>
     <string name="alarm_not_ringing_title">No alarm is ringing</string>
-    <string name="alarm_not_ringing_body">It has already been turned off.</string>
+    <string name="alarm_not_ringing_body">If one starts, its questions appear here.</string>
     <string name="alarm_no_questions_title">No questions to ask</string>
     <string name="alarm_no_questions_body">This alarm\'s packs have no questions (they may have been deleted), so it can be turned off as it is.</string>
     <string name="alarm_turn_off">Turn off</string>

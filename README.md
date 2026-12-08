@@ -178,8 +178,10 @@ checks measure the formula as shown, not its source.
 An alarm that keeps ringing until you've answered questions from your packs: wake up and revise in one go. Open the
 ⏰ button in the library.
 
-> Quiz alarms are only on the `sideload-alarms` branch. Guarding other apps' alarms needs notification access,
-> which makes Play Protect block browser installs; see [`downloads/README.md`](downloads/README.md) for installing.
+> Quiz alarms are only on the `sideload-alarms` branch, built as a separate app: **StudyPack (alarms)**
+> (`io.github.fianna76.studypack.alarms`, red icon), installed beside the main StudyPack. Guarding other apps' alarms
+> needs notification access, which makes Play Protect block browser installs; see
+> [`downloads/README.md`](downloads/README.md) for installing.
 
 **StudyPack's own alarms.** **Add alarm** → set the time, the days it repeats (none = once) and a label. Then choose:
 
@@ -203,10 +205,17 @@ letting it time out doesn't help: StudyPack then rings with its own sound (pick 
 until the questions are done, and turns the Clock alarm off when they are. Switch off **Keep the other app's alarm
 sound** to have StudyPack turn the Clock alarm off straight away and play its own sound instead. (StudyPack can't
 play a Spotify song itself: streamed songs aren't files other apps can play.) Android has no API to
-take over another app's alarm, so this works by watching for the alarm app's full-screen "alarm" notification, which
-needs **notification access**. If Android greys the switch out as a *restricted setting* (it does for APKs installed
-from a browser or file manager): App info → ⋮ → **Allow restricted settings**, then switch it on. Timers are left
-alone.
+take over another app's alarm, so this works two ways:
+
+- **by time:** Android tells apps when the phone's next alarm is due, so StudyPack rings 10 seconds after it. This
+  needs no special access (it can't see past one of StudyPack's own alarms that comes first);
+- **by notification:** watching for the alarm app's full-screen "alarm" notification, which needs **notification
+  access**. This is what keeps the Clock alarm's sound, notices it being snoozed or turned off, and turns it off at
+  the end. If Android greys the switch out as a *restricted setting* (it does for APKs installed from a browser or
+  file manager): App info → ⋮ → **Allow restricted settings**, then switch it on. Timers are left alone.
+
+Allow **Display over other apps** too: while the Clock alarm's screen is on, Android won't let StudyPack's questions
+take over the screen without it (they wait behind StudyPack's alarm notification instead).
 
 **While it rings:**
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_background">#FFFEFBFF</color>
-    <color name="ic_launcher_background">#FF1B2440</color>
+    <!-- Red: the alarms build (sideload-alarms branch), told apart from the main app at a glance. -->
+    <color name="ic_launcher_background">#FFC62828</color>
 </resources>

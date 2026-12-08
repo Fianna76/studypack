@@ -24,6 +24,8 @@ data class AlarmReadiness(
     val notificationAccess: Boolean = false,
     /** Battery optimisation is off for StudyPack, so it is never kept from waking up. */
     val batteryUnrestricted: Boolean = true,
+    /** "Display over other apps": a ringing alarm can open its questions while another screen is showing. */
+    val overlay: Boolean = true,
 ) {
     /** Everything a quiz alarm needs to ring. */
     val canRing: Boolean get() = notifications && fullScreen && exactAlarms
@@ -39,6 +41,7 @@ data class AlarmReadiness(
                 exactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms?.canScheduleExactAlarms() != false,
                 notificationAccess = ClockAlarmListener.isEnabled(context),
                 batteryUnrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) != false,
+                overlay = Settings.canDrawOverlays(context),
             )
         }
 
@@ -78,6 +81,8 @@ object AlarmSettingsIntents {
         } else {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }
+
+    fun overlay(context: Context): Intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri(context))
 
     /** The list of apps and their battery optimisation (no special permission needed to open it). */
     fun battery(): Intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)

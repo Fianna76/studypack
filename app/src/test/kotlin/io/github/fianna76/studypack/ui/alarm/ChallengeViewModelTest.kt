@@ -156,6 +156,16 @@ class ChallengeViewModelTest {
     }
 
     @Test
+    fun anAlarmStartingAfterNotRingingWasShownStillShowsUp() {
+        importPack()
+        // An alarm can take a few seconds to start (Android holds exact alarms back about 5 s).
+        val vm = ChallengeViewModel(store, graph.repository, startWaitMs = 0)
+        assertTrue(vm.await { !it.loading }.notRinging)
+        ring(ChallengeRules(requiredCorrect = 1))
+        assertEquals("Exam day", vm.question().label)
+    }
+
+    @Test
     fun anAlarmStartingJustAfterTheScreenOpensIsPickedUp() {
         importPack()
         // "Try it now" opens the screen before the alarm (started through an exact alarm) is saved.

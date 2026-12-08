@@ -19,13 +19,14 @@ import io.github.fianna76.studypack.quiz.SessionQuestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 data class ChallengeUiState(
@@ -57,7 +58,10 @@ data class ChallengeUiState(
 class ChallengeViewModel(
     private val store: AlarmStore,
     private val repository: StudyRepository,
-    /** How long to wait for an alarm that is only starting ("Try it now" opens this screen straight away). */
+    /**
+     * How long to show the spinner for an alarm that is only starting ("Try it now" opens this screen straight away)
+     * before saying none is ringing. It keeps waiting after that: an alarm that starts later still shows up here.
+     */
     private val startWaitMs: Long = 3_000,
 ) : ViewModel() {
 
@@ -74,12 +78,16 @@ class ChallengeViewModel(
     }
 
     private suspend fun load() {
-        val active = store.currentActive() ?: withTimeoutOrNull(startWaitMs) { store.active.filterNotNull().first() }
-        if (active == null || active.isComplete) {
-            if (active != null) store.clearActive()
+        val notYet = viewModelScope.launch {
+            delay(startWaitMs)
             state.value = ChallengeUiState(loading = false, notRinging = true)
-            return
         }
+        val active = store.active
+            .onEach { if (it?.isComplete == true) store.clearActive() }
+            .filterNotNull()
+            .first { !it.isComplete }
+        notYet.cancel()
+        state.value = ChallengeUiState()
         seed = active.seed
         val content = repository.quizContent(packIds(active.rules)).also { content = it }
         if (content.questions.isEmpty()) {

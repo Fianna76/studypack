@@ -1,7 +1,9 @@
-# StudyPack with quiz alarms (sideload-only)
+# StudyPack (alarms): sideload-only
 
-This is the **sideload-alarms** branch: Android 1.9.2, which is StudyPack plus **quiz alarms**. The everyday app,
-without alarms, is on the [main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads).
+This is the **sideload-alarms** branch: Android 1.9.3, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
+It's a separate app with a red icon, installed beside the everyday StudyPack (on the
+[main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads)) rather than over it. The two keep
+their own packs, history and settings: import your packs into this one too, or set up **⋮ → Drive sync** in it.
 
 **Quiz alarms** only turn off once you've answered enough questions from your packs.
 - Set StudyPack's own alarms, or guard the alarms you already have in the Clock app. Those keep their own sound,
@@ -23,14 +25,14 @@ browser that asks for it ("App blocked to protect your device") and offers no "I
    adb install -r StudyPack-Android.apk
    ```
 
-Then, to guard the Clock app's alarms: App info → ⋮ → **Allow restricted settings**, and allow notification
-access from StudyPack's alarms screen.
+Then, to guard the Clock app's alarms, from StudyPack's alarms screen:
+- allow **notification access** (first App info → ⋮ → **Allow restricted settings**). StudyPack then sees the Clock
+  alarm ring, keeps its sound playing while you answer, and turns it off when you're done;
+- allow **Display over other apps**, so the questions open by themselves over the Clock alarm's screen (otherwise
+  tap StudyPack's alarm notification).
+
+Even without notification access, StudyPack rings 10 seconds after the phone's next alarm from another app.
 
 | Device | Download |
 |---|---|
-| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Android.apk) (1.9.2, with quiz alarms). It installs over the main StudyPack 1.8.2 and keeps your data. Coming from 1.8.1 or earlier? Uninstall that first: it was signed with an older key. |
-
-**Going back to the main app** installs as an update only once main's version code is higher than this one's
-(1.8.2 is lower, so for now that means uninstalling, which deletes your history). For maintainers: keep this branch
-ahead by bringing main's changes in with `git merge origin/main` and then raising `appVersionCode` above main's
-in `app/build.gradle.kts`.
+| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Android.apk) (StudyPack (alarms) 1.9.3). Installs beside the main StudyPack. Had 1.9.2 from this page? That was the old, combined build: uninstall it once you've moved to this one. |

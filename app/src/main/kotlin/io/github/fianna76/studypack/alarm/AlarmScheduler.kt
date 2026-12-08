@@ -20,6 +20,10 @@ class AlarmScheduler(
     private val store: AlarmStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** The phone's next alarm, whichever app set it. */
+    private val nextPhoneAlarm: () -> NextPhoneAlarm? = { NextPhoneAlarm.read(context) },
+    /** Starts ringing at once; false when Android doesn't allow it from where StudyPack is now. */
+    private val ringDirectly: (AlarmSource, String) -> Boolean = { source, label -> AlarmService.ring(context, source, label) },
 ) {
     private val alarmManager: AlarmManager? = context.getSystemService()
 
@@ -29,9 +33,30 @@ class AlarmScheduler(
 
     private fun now(): ZonedDateTime = ZonedDateTime.ofInstant(Instant.ofEpochMilli(clock()), zone())
 
-    /** Schedules every enabled alarm and cancels the rest (after a change, a reboot or a clock change). */
+    /** Schedules every enabled alarm and cancels the rest (after a change, a reboot or a clock change), and the guard. */
     suspend fun rescheduleAll() {
         store.currentAlarms().forEach { schedule(it) }
+        scheduleGuard(store.currentGuard())
+    }
+
+    /**
+     * Rings [GuardTiming.GRACE_MS] after the phone's next alarm from another app ([GuardTiming]), or cancels that when
+     * guarding is off or there is none. Returns when it will ring.
+     *
+     * An exact alarm rather than an alarm clock, so it isn't itself the phone's "next alarm", which would hide the
+     * other app's. If StudyPack's own alarm is the next one, the other app's can't be seen until it has gone off;
+     * the notification route still covers that one.
+     */
+    fun scheduleGuard(guard: GuardSettings): Long? {
+        val manager = alarmManager ?: return null
+        val next = nextPhoneAlarm()
+        val at = GuardTiming.fireAt(guard, next, context.packageName, clock())
+        if (at == null || next == null || !canScheduleExact()) {
+            manager.cancel(guardPendingIntent(null))
+            return null
+        }
+        manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, guardPendingIntent(next))
+        return at
     }
 
     /** Schedules [alarm] at its next time, or cancels it when it is off. Returns when it will go off. */
@@ -52,11 +77,13 @@ class AlarmScheduler(
     }
 
     /**
-     * Starts ringing straight away, through the same exact-alarm path as a scheduled alarm. Android lets an app start
-     * its ringing service from an exact alarm even when it is in the background, which is not true of, say, a
-     * notification listener noticing the Clock app's alarm.
+     * Starts ringing straight away. That works while StudyPack is on screen ("Try it now") or exempt from background
+     * limits (battery unrestricted). Otherwise it goes through an exact alarm, as a scheduled alarm does: Android
+     * lets an app start its ringing service from one even in the background, which is not true of, say, a
+     * notification listener noticing the Clock app's alarm. Android holds such an alarm back about 5 seconds.
      */
     fun ringNow(source: AlarmSource, label: String) {
+        if (ringDirectly(source, label)) return
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(AlarmReceiver.ACTION_RING_NOW)
             .putExtra(AlarmReceiver.EXTRA_SOURCE, AlarmReceiver.encode(source))
@@ -84,6 +111,16 @@ class AlarmScheduler(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    private fun guardPendingIntent(next: NextPhoneAlarm?): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        GUARD_REQUEST,
+        Intent(context, AlarmReceiver::class.java)
+            .setAction(AlarmReceiver.ACTION_GUARD)
+            .putExtra(AlarmReceiver.EXTRA_PACKAGE, next?.packageName)
+            .putExtra(AlarmReceiver.EXTRA_LABEL, next?.appName),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     private fun firePendingIntent(alarmId: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
         alarmId,
@@ -97,6 +134,7 @@ class AlarmScheduler(
         // Request codes: quiz alarms use their own IDs (1 and up).
         const val SHOW_REQUEST = -1
         const val RING_NOW_REQUEST = -2
+        const val GUARD_REQUEST = -3
         const val RING_NOW_DELAY_MS = 200L
     }
 }

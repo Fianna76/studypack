@@ -48,7 +48,12 @@ class AlarmsViewModel(
     }
 
     fun setGuard(change: (GuardSettings) -> GuardSettings) {
-        viewModelScope.launch { store.saveGuard(change(store.currentGuard())) }
+        viewModelScope.launch {
+            val guard = change(store.currentGuard())
+            store.saveGuard(guard)
+            // Rings shortly after the phone's next alarm from another app (or stops doing so).
+            scheduler.scheduleGuard(guard)
+        }
     }
 
     /** Rings straight away with [alarm]'s rules (the guard's when `null`), to see what it is like. */

@@ -136,6 +136,19 @@ class AlarmLogicTest {
     }
 
     @Test
+    fun guardTiming() {
+        val on = GuardSettings(enabled = true)
+        val clock = NextPhoneAlarm(1_000_000, "com.google.android.deskclock", "Clock")
+        assertEquals(1_000_000 + GuardTiming.GRACE_MS, GuardTiming.fireAt(on, clock, OWN, now = 0))
+        assertNull("guarding is off", GuardTiming.fireAt(GuardSettings(enabled = false), clock, OWN, now = 0))
+        assertNull("no alarm due", GuardTiming.fireAt(on, null, OWN, now = 0))
+        assertNull("StudyPack's own alarm", GuardTiming.fireAt(on, clock.copy(packageName = OWN), OWN, now = 0))
+        assertNull("already rung for it", GuardTiming.fireAt(on, clock, OWN, now = 1_000_000 + GuardTiming.GRACE_MS))
+        // An app Android can't name is still guarded.
+        assertEquals(1_000_000 + GuardTiming.GRACE_MS, GuardTiming.fireAt(on, clock.copy(packageName = null), OWN, now = 0))
+    }
+
+    @Test
     fun guardedAlarmsAreTrackedUntilTheyStop() {
         GuardedAlarms.unknown()
         GuardedAlarms.ringing("a")

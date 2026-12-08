@@ -137,9 +137,11 @@ class AlarmService : Service() {
     }
 
     private suspend fun start(candidate: ActiveAlarm) {
+        val alreadyRinging = current.value != null
         val ringing = container.alarmStore.startRinging(candidate)
         current.value = ringing
         notify(ringing)
+        if (!alreadyRinging) openQuestions()
         // Decided before any sound starts, so a guarded alarm's own sound is never talked over, even briefly.
         deferred = !GuardedAlarms.shouldPlayOwnSound(container.alarmStore.currentGuard(), GuardedAlarms.ringing.value)
         startSound(ringing.sound)
@@ -155,6 +157,19 @@ class AlarmService : Service() {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Opens the questions. The full-screen notification does that only while the phone is locked or asleep; when the
+     * screen is on (the Clock app's alarm turned it on, say) Android shows a banner instead. Opening the screen from
+     * the background needs "Display over other apps"; without it Android ignores this and the banner remains.
+     */
+    private fun openQuestions() {
+        try {
+            startActivity(AlarmActivity.intent(this))
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not open the questions", e)
         }
     }
 
@@ -398,10 +413,11 @@ class AlarmService : Service() {
         /** The alarm ringing in this process right now, or `null`. */
         val ringing: StateFlow<ActiveAlarm?> = current.asStateFlow()
 
-        fun fire(context: Context, alarmId: Int) =
+        fun fire(context: Context, alarmId: Int): Boolean =
             start(context, Intent(context, AlarmService::class.java).setAction(ACTION_FIRE).putExtra(EXTRA_ALARM_ID, alarmId))
 
-        fun ring(context: Context, source: AlarmSource, label: String) = start(
+        /** Starts ringing; false when Android doesn't allow starting it from where the app is now. */
+        fun ring(context: Context, source: AlarmSource, label: String): Boolean = start(
             context,
             Intent(context, AlarmService::class.java)
                 .setAction(ACTION_RING)
@@ -414,12 +430,13 @@ class AlarmService : Service() {
             if (current.value != null) start(context, Intent(context, AlarmService::class.java).setAction(ACTION_HUSH))
         }
 
-        private fun start(context: Context, intent: Intent) {
-            try {
-                ContextCompat.startForegroundService(context, intent)
-            } catch (e: IllegalStateException) {
-                Log.w(TAG, "Could not start the alarm", e)
-            }
+        private fun start(context: Context, intent: Intent): Boolean = try {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException: in the background without an exemption.
+            Log.w(TAG, "Could not start the alarm", e)
+            false
         }
 
         fun createChannel(context: Context) {

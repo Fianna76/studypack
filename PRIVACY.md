@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 7 December 2026 (version 1.9.2, quiz alarms: sideload-only build)_
+_Last updated: 8 December 2026 (StudyPack (alarms) 1.9.3, the sideload-only alarms build)_
 
 StudyPack is built to work without collecting anything about you.
 
@@ -48,10 +48,14 @@ need a few permissions, each only used for alarms:
 
 - **Alarms & reminders** (exact alarms), so an alarm rings on time, also after a restart (**run at startup**);
 - **notifications** and **full-screen notifications**, so a ringing alarm can show its questions over the lock screen;
+- **display over other apps** (optional; you switch it on), so a ringing alarm can open its questions while another
+  app's screen is showing, such as the Clock alarm's;
 - **foreground service (media playback)**, **wake lock** and **vibrate**, to keep ringing at alarm volume until the
   questions are answered. While an alarm rings, StudyPack also keeps the alarm volume from being turned right down.
 
-**Guarding other alarm apps** (optional, off by default) also needs **notification access**, which you switch on
+**Guarding other alarm apps** (optional, off by default) reads the time of the phone's next alarm and which app set
+it, which Android shows any app (it's also on the alarms screen), so StudyPack can ring just after it. It also needs
+**notification access**, which you switch on
 yourself in Android's settings. With it, Android shows StudyPack every notification, but StudyPack only looks at
 notifications of a ringing alarm (category "alarm" with a full-screen screen) and ignores the rest. It reads the
 alarm's title (shown on the questions screen), notices when that alarm stops or is snoozed (so StudyPack's own sound
