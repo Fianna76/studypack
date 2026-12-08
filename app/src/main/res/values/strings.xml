@@ -125,6 +125,10 @@
     <string name="quiz_source">Source: %1$s</string>
     <string name="quiz_loading_failed">This quiz could not be loaded. The pack may have been deleted.</string>
     <string name="quiz_empty">No questions to ask.</string>
+    <string name="diagram_enlarge">Enlarge diagram</string>
+    <string name="diagram_description">Diagram: %1$s</string>
+    <string name="diagram_zoom_hint">Pinch to zoom, double-tap to reset</string>
+    <string name="quiz_option_diagram">Option %1$s, diagram: %2$s</string>
 
     <!-- Results -->
     <string name="results_title">Results</string>

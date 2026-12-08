@@ -66,6 +66,22 @@ data class QuestionEntity(
     val variantGroup: String?,
     val source: String?,
     val tags: List<String>,
+    /** The question's diagrams ([io.github.fianna76.studypack.quiz.QuestionDiagrams] as JSON), or `null`. */
+    val diagramJson: String? = null,
+)
+
+/** A diagram from a pack's `diagrams` list, stored as its JSON spec. */
+@Entity(
+    tableName = "diagrams",
+    primaryKeys = ["packId", "id"],
+    foreignKeys = [ForeignKey(entity = PackEntity::class, parentColumns = ["id"], childColumns = ["packId"], onDelete = ForeignKey.CASCADE)],
+)
+data class DiagramEntity(
+    val packId: String,
+    val id: String,
+    val ordinal: Int,
+    /** The [io.github.fianna76.studypack.quiz.Diagram] as JSON. */
+    val json: String,
 )
 
 @Entity(

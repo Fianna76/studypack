@@ -59,6 +59,17 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # The screens drawn by ScreenRenderTest and the Room schemas, for review (and for committing a
+      # new schema version when the change was made without a local Android SDK).
+      - name: Upload screenshots and schemas
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-and-schemas
+          path: |
+            app/build/outputs/screenshots/
+            app/schemas/
+          if-no-files-found: warn
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v4

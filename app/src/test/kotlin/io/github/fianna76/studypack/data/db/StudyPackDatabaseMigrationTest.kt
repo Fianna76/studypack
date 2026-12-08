@@ -49,6 +49,8 @@ class StudyPackDatabaseMigrationTest {
             assertEquals(0, sync.files().size)
             sync.upsert(SyncFileEntity("1AbC", "x.studypack.json", modified = 1, size = 2, importedAt = null, localPath = null, lastError = "bad"))
             assertEquals(false, sync.files().single().waiting)
+            // 4 → 5: the diagrams table starts empty.
+            assertEquals(0, dao.diagramCount("ee5105-ecg-amp"))
         } finally {
             database.close()
         }

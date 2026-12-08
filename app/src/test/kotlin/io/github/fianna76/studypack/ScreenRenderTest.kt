@@ -259,6 +259,42 @@ class ScreenRenderTest {
         )
     }
 
+    /** One sample-pack question as the only question of a session, with its diagrams resolved. */
+    private fun diagramSession(id: String, answer: Int? = null): QuizUiState {
+        val q = sample.questions.first { it.id == id }
+        val asked = SessionBuilder.shuffleOptions(q, Random(2))
+        val byId = sample.diagrams.associateBy { it.id }
+        val diagrams = mapOf(q.key to checkNotNull(q.diagrams!!.resolve(byId::get)))
+        val given = answer?.let { asked.optionOrder.indexOf(it) }
+        return QuizUiState(isLoading = false, questions = listOf(asked), answers = listOf(given), topicNames = topicNames, diagrams = diagrams)
+    }
+
+    @Test
+    fun quizDiagramMasked() = capture("quiz_diagram_masked") {
+        QuizContent(diagramSession("opamp-dg-002"), QuizActions())
+    }
+
+    @Test
+    fun quizDiagramHighlighted() = capture("quiz_diagram_highlighted") {
+        QuizContent(diagramSession("opamp-dg-001", answer = 0), QuizActions())
+    }
+
+    @Test
+    fun quizDiagramOptions() = capture("quiz_diagram_options") {
+        // Answered wrong (the 2 ms curve), so the right and wrong diagrams are both marked.
+        QuizContent(diagramSession("rc-dg-001", answer = 1), QuizActions())
+    }
+
+    @Test
+    fun diagramGallery() = capture("diagram_gallery") {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.padding(16.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            sample.diagrams.forEach { io.github.fianna76.studypack.ui.components.QuizDiagram(it) }
+        }
+    }
+
     @Test
     fun latexSymbols() = capture("latex_symbols") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) {

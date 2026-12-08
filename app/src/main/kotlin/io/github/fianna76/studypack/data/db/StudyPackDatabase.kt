@@ -12,7 +12,7 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Packs, questions, notes, answer history and Drive sync state. Schemas are exported to `app/schemas/` so future
+ * Packs, questions, diagrams, notes, answer history and Drive sync state. Schemas are exported to `app/schemas/` so future
  * versions can ship tested migrations instead of destructive upgrades.
  */
 @Database(
@@ -25,8 +25,9 @@ import kotlinx.serialization.json.Json
         QuestionStatEntity::class,
         SessionResultEntity::class,
         SyncFileEntity::class,
+        DiagramEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // 1 → 2: note_files.rsvpWord (speed reading resumes at the exact word).
@@ -35,6 +36,8 @@ import kotlinx.serialization.json.Json
         AutoMigration(from = 2, to = 3),
         // 3 → 4: sync_files (Drive sync).
         AutoMigration(from = 3, to = 4),
+        // 4 → 5: diagrams and questions.diagramJson (diagrams in quizzes).
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(Converters::class)

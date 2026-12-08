@@ -198,6 +198,18 @@ class ImportCoordinatorTest {
     }
 
     @Test
+    fun sameVersionWithDiagramsFillsThemInWithoutAsking() = runBlocking {
+        // Saved by an app version that skipped diagrams: the same file again adds them.
+        importAndReport(pack())
+        assertTrue(!graph.repository.hasDiagrams("test-pack"))
+        val outcome = importAndReport(pack(content = TestPacks.json(withDiagram = true))).single().outcome as ImportOutcome.PackImported
+        assertEquals("1.0.0", outcome.replacedVersion)
+        assertTrue(graph.repository.hasDiagrams("test-pack"))
+        val first = graph.repository.quizContent(listOf("test-pack")).questions.first()
+        assertEquals("blocks", first.diagrams!!.prompt!!.diagram)
+    }
+
+    @Test
     fun olderVersionCanBeForcedAndWarnsAboutLostIds() = runBlocking {
         importAndReport(pack(content = TestPacks.json(version = "2.0.0")))
         graph.importer.enqueue(listOf(pack(content = TestPacks.json(version = "1.0.0", questionIds = listOf("a-1", "a-9", "b-8", "b-9")))))

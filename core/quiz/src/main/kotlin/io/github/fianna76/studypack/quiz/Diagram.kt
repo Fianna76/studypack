@@ -133,9 +133,14 @@ data class DiagramView(
     val patch: Map<String, JsonObject> = emptyMap(),
     /** Replaces the diagram's alt text when the changes make it wrong. */
     val alt: String? = null,
+    /** Replaces the diagram's title (its caption in the quiz). */
+    val title: String? = null,
 ) {
     /** True if this view shows the diagram exactly as written. */
-    val isPlain: Boolean get() = highlight.isEmpty() && hide.isEmpty() && mask.isEmpty() && patch.isEmpty() && alt == null
+    val isPlain: Boolean get() = highlight.isEmpty() && hide.isEmpty() && mask.isEmpty() && patch.isEmpty() && alt == null && title == null
+
+    /** Patches, hidden or masked elements can make the diagram's own title wrong, so it is shown only with a [title] of the view's own. */
+    val keepsTitle: Boolean get() = title != null || (hide.isEmpty() && mask.isEmpty() && patch.isEmpty())
 }
 
 /**
@@ -333,8 +338,8 @@ object Diagrams {
                 emptyMap()
             }
         }
-        val alt = (obj["alt"] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
-        return DiagramView(id, ids("highlight"), ids("hide"), ids("mask"), patch, alt)
+        fun text(key: String) = (obj[key] as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
+        return DiagramView(id, ids("highlight"), ids("hide"), ids("mask"), patch, text("alt"), text("title"))
     }
 
     /**
@@ -397,7 +402,8 @@ object Diagrams {
             }
             out.copy(emphasis = emphasis)
         }
-        return diagram.copy(alt = view.alt ?: diagram.alt, elements = elements)
+        val title = view.title ?: if (view.keepsTitle) diagram.title else ""
+        return diagram.copy(title = title, alt = view.alt ?: diagram.alt, elements = elements)
     }
 
     fun encode(diagram: Diagram): String = json.encodeToString(Diagram.serializer(), diagram)

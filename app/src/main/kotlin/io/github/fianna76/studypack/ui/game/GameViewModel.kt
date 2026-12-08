@@ -140,7 +140,8 @@ class GameViewModel(
 
     private suspend fun buildQuestions(route: GameRoute): List<GameQuestion> {
         val content = repository.quizContent(route.packIds)
-        val pool = SessionBuilder.filterPool(content.questions, route.topicIds?.toSet(), route.demoAskedOnly)
+        // Players' phones show text only, so questions built around a diagram are left out of games.
+        val pool = SessionBuilder.filterPool(content.questions.filter { it.diagrams == null }, route.topicIds?.toSet(), route.demoAskedOnly)
         val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.WARM_UP)
         val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
         val history = if (needsHistory) repository.history(route.packIds) else emptyMap()

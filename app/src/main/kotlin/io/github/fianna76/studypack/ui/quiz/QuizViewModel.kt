@@ -9,11 +9,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.fianna76.studypack.StudyPackApplication
+import io.github.fianna76.studypack.data.QuizContent
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.quiz.Answers
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.QuizScore
+import io.github.fianna76.studypack.quiz.ResolvedDiagrams
 import io.github.fianna76.studypack.quiz.Scoring
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.quiz.SessionQuestion
@@ -42,8 +44,12 @@ data class QuizUiState(
     val finished: Boolean = false,
     val topicNames: Map<String, String> = emptyMap(),
     val score: QuizScore? = null,
+    /** Diagrams ready to draw, for the session's questions that have them. */
+    val diagrams: Map<QuestionKey, ResolvedDiagrams> = emptyMap(),
 ) {
     val current: SessionQuestion? get() = questions.getOrNull(index)
+
+    val currentDiagrams: ResolvedDiagrams? get() = current?.let { diagrams[it.question.key] }
 
     val currentAnswer: Int? get() = answers.getOrNull(index)
 
@@ -141,6 +147,7 @@ class QuizViewModel(
                     finished = saved.finished,
                     topicNames = content.topicNames,
                     score = if (saved.finished) Scoring.score(questions, saved.answers, content.topicNames) else null,
+                    diagrams = diagramsFor(questions, content),
                 )
             }
             return
@@ -163,11 +170,15 @@ class QuizViewModel(
             questions = questions,
             answers = List(questions.size) { null },
             topicNames = content.topicNames,
+            diagrams = diagramsFor(questions, content),
         )
         // Saved before it is shown, so a save can never overwrite an answer given meanwhile.
         save(built)
         _uiState.value = built
     }
+
+    private fun diagramsFor(questions: List<SessionQuestion>, content: QuizContent): Map<QuestionKey, ResolvedDiagrams> =
+        questions.mapNotNull { q -> content.diagramsFor(q.question)?.let { q.question.key to it } }.toMap()
 
     /** Taps an option: locks it in tutor mode, selects it in exam mode. */
     fun choose(option: Int) {
