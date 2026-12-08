@@ -5,6 +5,8 @@ data class StudyPack(
     val info: PackInfo,
     val topics: List<Topic>,
     val questions: List<Question>,
+    /** Diagrams from the pack's `diagrams` list, in file order. */
+    val diagrams: List<Diagram> = emptyList(),
 )
 
 /** The `pack` block of a `.studypack.json` file. */
@@ -60,12 +62,17 @@ data class Question(
     val variantGroup: String? = null,
     val source: String? = null,
     val tags: List<String> = emptyList(),
+    /** The diagram shown with the question and the diagrams used as answers, if any. */
+    val diagrams: QuestionDiagrams? = null,
 ) {
     val key: QuestionKey get() = QuestionKey(packId, id)
 
     val isCalculation: Boolean get() = variantGroup != null
 
     val isDemoAsked: Boolean get() = DEMO_ASKED_TAG in tags
+
+    /** The answers are diagrams (the texts become their captions). */
+    val hasDiagramOptions: Boolean get() = diagrams?.options != null
 
     /** The four answer texts in pack order: the correct answer first, then the distractors. */
     val answers: List<String> get() = listOf(correct) + distractors

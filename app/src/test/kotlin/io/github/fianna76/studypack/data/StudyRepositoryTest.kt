@@ -48,6 +48,28 @@ class StudyRepositoryTest {
     }
 
     @Test
+    fun diagramsAreSavedWithThePackAndResolvedForQuestions() = runBlocking {
+        val bytes = File("src/main/assets/sample/demo.studypack.json").readBytes()
+        val sample = checkNotNull(PackParser.parse(bytes).pack)
+        repository.savePack(sample)
+        assertTrue(repository.hasDiagrams(sample.info.id))
+        val content = repository.quizContent(listOf(sample.info.id))
+        assertEquals(sample.diagrams.map { it.id }.toSet(), content.diagrams[sample.info.id]!!.keys)
+
+        val options = content.questions.first { it.id == "rc-dg-001" }
+        val resolved = checkNotNull(content.diagramsFor(options))
+        assertEquals(4, resolved.options!!.size)
+        assertEquals(false, resolved.optionCaptions)
+        val masked = checkNotNull(content.diagramsFor(content.questions.first { it.id == "opamp-dg-002" })).prompt!!
+        assertEquals("?", masked.elements.first { it.id == "beta" }.label)
+        assertNull(content.diagramsFor(content.questions.first { it.id == "ohm-001" }))
+
+        repository.deletePack(sample.info.id)
+        assertTrue(repository.quizContent(listOf(sample.info.id)).diagrams.isEmpty())
+        assertEquals(false, repository.hasDiagrams(sample.info.id))
+    }
+
+    @Test
     fun answersFollowTheWeakSpotRule() = runBlocking {
         repository.savePack(pack())
         val key = QuestionKey("test-pack", "a-1")

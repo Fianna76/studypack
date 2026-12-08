@@ -121,6 +121,18 @@ interface LibraryDao {
     @Query("DELETE FROM questions WHERE packId = :packId")
     suspend fun deleteQuestions(packId: String)
 
+    @Insert
+    suspend fun insertDiagrams(diagrams: List<DiagramEntity>)
+
+    @Query("SELECT * FROM diagrams WHERE packId IN (:packIds)")
+    suspend fun diagrams(packIds: Collection<String>): List<DiagramEntity>
+
+    @Query("SELECT COUNT(*) FROM diagrams WHERE packId = :packId")
+    suspend fun diagramCount(packId: String): Int
+
+    @Query("DELETE FROM diagrams WHERE packId = :packId")
+    suspend fun deleteDiagrams(packId: String)
+
     @Query("DELETE FROM topics WHERE packId = :packId")
     suspend fun deleteTopics(packId: String)
 
@@ -135,13 +147,20 @@ interface LibraryDao {
      * is untouched, so it carries over for question IDs that still exist.
      */
     @Transaction
-    suspend fun replacePack(moduleName: String?, pack: PackEntity, topics: List<TopicEntity>, questions: List<QuestionEntity>) {
+    suspend fun replacePack(
+        moduleName: String?,
+        pack: PackEntity,
+        topics: List<TopicEntity>,
+        questions: List<QuestionEntity>,
+        diagrams: List<DiagramEntity> = emptyList(),
+    ) {
         val previous = pack(pack.id)
         removePackRows(pack.id)
         ensureModule(pack.moduleCode, moduleName)
         insertPack(pack)
         insertTopics(topics)
         insertQuestions(questions)
+        if (diagrams.isNotEmpty()) insertDiagrams(diagrams)
         if (previous != null && previous.moduleCode != pack.moduleCode) deleteModuleIfEmpty(previous.moduleCode)
     }
 
@@ -198,6 +217,7 @@ interface LibraryDao {
     /** Deletes a pack's rows; children explicitly, rather than relying on foreign-key cascades. */
     @Transaction
     suspend fun removePackRows(packId: String) {
+        deleteDiagrams(packId)
         deleteQuestions(packId)
         deleteTopics(packId)
         deletePackRow(packId)
