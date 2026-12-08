@@ -91,6 +91,21 @@ test('the same version asks before replacing; unattended keeps it; a newer versi
     assert.equal((await db.history())['test-pack/a-1'].wrong, 1, 'history kept by question ID');
 });
 
+test('the same version with diagrams replaces a copy stored without them, without asking', async () => {
+    const { db, importer } = await setup();
+    await importer.import([{ name: 'p.json', bytes: text(packJson()) }], never);
+    const withDiagrams = JSON.parse(packJson());
+    withDiagrams.diagrams = [{ id: 'd', alt: 'A box.', frame: { type: 'canvas', w: 100, h: 60 }, elements: [{ type: 'box', id: 'b', at: [50, 30], label: 'B' }] }];
+    withDiagrams.questions[0].diagram = 'd';
+    const [added] = await importer.import([{ name: 'p.json', bytes: text(JSON.stringify(withDiagrams)) }]);
+    assert.equal(added.outcome.kind, 'pack', JSON.stringify(added));
+    const stored = await db.pack('test-pack');
+    assert.equal(stored.diagrams.length, 1);
+    assert.equal(stored.questions.find((q) => q.id === 'a-1').diagrams.prompt.id, 'd');
+    const [again] = await importer.import([{ name: 'p.json', bytes: text(JSON.stringify(withDiagrams)) }]);
+    assert.equal(again.outcome.kind, 'kept', 'once it has diagrams, the same version is kept again');
+});
+
 test('a PDF with no module asks (interactive) or waits (sync)', async () => {
     const { db, importer } = await setup();
     const [waiting] = await importer.import([{ name: 'lecture.pdf', bytes: samplePdf() }]);
