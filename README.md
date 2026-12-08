@@ -89,8 +89,6 @@ own webview.
   option's votes and the group's choice. There are points for speed and streaks, a leaderboard, a podium, and a
   review of every question with its answer and explanation at the end. No app or internet is needed to play. See
   [`docs/GROUP_GAME.md`](docs/GROUP_GAME.md).
-- **Quiz alarms**: alarms that won't turn off until you answer questions from your packs (the ⏰ button in the
-  library). See *Quiz alarms* below.
 - **Drive sync** (optional): packs and notes PDFs dropped into a Google Drive folder's `packs/`
   appear in the app by themselves, and the app saves its progress to that folder. See
   *Drive sync* below.
@@ -173,57 +171,6 @@ checks measure the formula as shown, not its source.
 `pack.notes`, or when the file name starts with a module code
 (`<MODULECODE>-<topic>-overview.pdf`). Otherwise the app asks which module they are for.
 
-## Quiz alarms
-
-An alarm that keeps ringing until you've answered questions from your packs: wake up and revise in one go. Open the
-⏰ button in the library.
-
-**StudyPack's own alarms.** **Add alarm** → set the time, the days it repeats (none = once) and a label. Then choose:
-
-- **how many right answers turn it off** (1–50);
-- optionally, **a number of wrong answers that also turns it off**, as a way out on a bad morning. Whichever comes
-  first stops the alarm. Without it, wrong answers just show the right one and move on to another question;
-- **which packs the questions come from**: all of them, whole modules, or single packs (any mix across modules).
-
-and **the sound**: one of the phone's alarm sounds or any audio file on the phone (the phone's default alarm sound if
-you pick nothing).
-
-The alarms go into Android's own alarm schedule (the same call the Clock app uses): they ring on time in Doze and
-after a restart, show the alarm icon in the status bar and are the phone's "next alarm". StudyPack can also be
-picked as the app that sets alarms, so "set an alarm for 7" from a voice assistant (or another app's alarm shortcut)
-makes a quiz alarm with the rules you used last.
-
-**The phone's own alarms.** Switch on **Guard other alarm apps** to keep the alarms you already have in the Clock
-app (or any other alarm app). When one goes off, StudyPack opens its questions and the Clock alarm **keeps its own
-sound**, Spotify alarms included: StudyPack stays quiet while it rings. Turning the Clock alarm off, snoozing it or
-letting it time out doesn't help: StudyPack then rings with its own sound (pick it under **Questions to turn it off**)
-until the questions are done, and turns the Clock alarm off when they are. Switch off **Keep the other app's alarm
-sound** to have StudyPack turn the Clock alarm off straight away and play its own sound instead. (StudyPack can't
-play a Spotify song itself: streamed songs aren't files other apps can play.) Android has no API to
-take over another app's alarm, so this works by watching for the alarm app's full-screen "alarm" notification, which
-needs **notification access**. If Android greys the switch out as a *restricted setting* (it does for APKs installed
-from a browser or file manager): App info → ⋮ → **Allow restricted settings**, then switch it on. Timers are left
-alone.
-
-**While it rings:**
-
-- the questions open over the lock screen (no need to unlock), one at a time, each with its explanation after you
-  answer; answers count towards the question's history like a tutor-mode quiz, so misses become weak spots;
-- touching the screen quietens the alarm for 30 seconds so you can read; it comes back if you stop;
-- Back does nothing, the notification has no dismiss button, swiping it away brings it back, and the alarm volume
-  is kept from being turned right down. Restarting the phone doesn't stop it either: it rings again after the
-  restart (if it started less than 12 hours ago), with your answers so far;
-- if the alarm's packs have been deleted it uses every pack, and with no questions in the library at all it can be
-  turned off without any.
-
-**Try it now** rings at once with the guard's rules, to see what it's like (it turns off the same way).
-
-Android must allow a few things for alarms to ring; the alarms screen says if one is missing and opens the right
-setting: notifications, full-screen notifications (Android 14+), Alarms & reminders (Android 12), and preferably no
-battery optimisation (some phones otherwise delay apps in the background).
-
-> Like any alarm app, StudyPack can't stop someone force-stopping it from Settings or uninstalling it.
-
 ## Drive sync
 
 StudyPack can keep itself in step with one Google Drive folder, with no taps. It never talks to
@@ -256,7 +203,7 @@ The relay's API, and why it is a relay rather than the Drive API, are in
 
 ## Install the APK
 
-1. Copy `StudyPack-1.9.1-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.8.2-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -271,7 +218,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.1-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.8.2-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```
@@ -296,7 +243,7 @@ the debug key.
 
 CI signs with the repository secrets `STUDYPACK_KEYSTORE_BASE64` (the keystore, base64-encoded),
 `STUDYPACK_KEYSTORE_PASSWORD`, `STUDYPACK_KEY_ALIAS` and `STUDYPACK_KEY_PASSWORD` (Settings →
-Secrets and variables → Actions). Published APKs from 1.9.1 on are signed with the StudyPack
+Secrets and variables → Actions). Published APKs from 1.8.2 on are signed with the StudyPack
 release key (certificate SHA-256 `C1:E8:DE:E3:…:BA:DE:13:99`); keep the keystore somewhere
 private and backed up, because an APK signed with any other key can't update the app.
 
@@ -304,8 +251,7 @@ private and backed up, because an APK signed with any other key can't update the
 
 ```
 app/          Android app: Compose UI, ViewModels, Room/DataStore data layer, import pipeline,
-              PDF viewer (PdfRenderer) and notes text extraction for speed reading (PdfBox-Android),
-              quiz alarms (alarm/: AlarmManager scheduling, ringing service, Clock-app guard)
+              PDF viewer (PdfRenderer) and notes text extraction for speed reading (PdfBox-Android)
 core/quiz/    Pure Kotlin: the .studypack.json format, its validator, session building
               (stratified picks, variant groups, weak spots, option shuffling) and scoring
 core/rsvp/    Pure Kotlin: tokenizer, optimal recognition point, pacing, playback engine
@@ -337,6 +283,5 @@ request and push to `main`, and uploads the APK as a build artifact.
 
 This repository began as SpeedRead, an RSVP reader for EPUBs, PDFs and news. StudyPack keeps
 its RSVP engine (`core/rsvp`) as a secondary tool and drops the rest (news, sports, EPUB,
-widgets, notifications), so the app works offline. Its only network permission is internet access, used
-by the optional Drive sync (from 1.5.0) and online group games. Quiz alarms (1.9.0) add the alarm, notification and
-foreground-service permissions listed in [PRIVACY.md](PRIVACY.md).
+widgets, notifications), so the app works offline. Its only permission is internet access, used
+by the optional Drive sync (from 1.5.0).

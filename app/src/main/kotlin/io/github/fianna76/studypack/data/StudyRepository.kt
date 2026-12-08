@@ -56,14 +56,6 @@ data class NoteFile(
     val rsvpWord: Int = -1,
 )
 
-/** A pack as offered when choosing where an alarm's questions come from. */
-data class PackChoice(
-    val id: String,
-    val moduleCode: String,
-    val title: String,
-    val questionCount: Int,
-)
-
 /** Everything a quiz needs from a set of packs: topics (merged by ID across packs) and questions in a stable order. */
 data class QuizContent(
     val topics: List<Topic>,
@@ -123,10 +115,6 @@ class StudyRepository(
                 )
             }
         }
-
-    /** Every pack in the library, by module then title. */
-    fun observeAllPacks(): Flow<List<PackChoice>> =
-        library.observeAllPacks().map { rows -> rows.map { PackChoice(it.id, it.moduleCode, it.title, it.questionCount) } }
 
     fun observeNotes(moduleCode: String): Flow<List<NoteFile>> = library.observeNotes(moduleCode).map { list -> list.map { it.toNoteFile() } }
 

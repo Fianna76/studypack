@@ -5,8 +5,6 @@ import android.os.Build
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.github.fianna76.studypack.BuildConfig
-import io.github.fianna76.studypack.alarm.AlarmScheduler
-import io.github.fianna76.studypack.alarm.AlarmStore
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.data.db.StudyPackDatabase
 import io.github.fianna76.studypack.data.files.NoteFileStore
@@ -79,13 +77,6 @@ class AppContainer(context: Context) {
             builtIn = BuildConfig.RELAY_URL,
         )
     }
-
-    /** Quiz alarms and the guard for the phone's other alarms (their own DataStore file). */
-    val alarmStore by lazy {
-        AlarmStore(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("alarms") })
-    }
-
-    val alarmScheduler by lazy { AlarmScheduler(appContext, alarmStore) }
 
     /** Files from the sync folder that did not import, for the settings screen. */
     fun observeSyncProblems() = database.syncDao().observeProblems()

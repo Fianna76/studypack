@@ -91,15 +91,6 @@ interface LibraryDao {
     )
     fun observePacks(moduleCode: String): Flow<List<PackSummaryRow>>
 
-    @Query(
-        """
-        SELECT p.id, p.moduleCode, p.title, p.version, p.description,
-            (SELECT COUNT(*) FROM questions q WHERE q.packId = p.id) AS questionCount
-        FROM packs p ORDER BY p.moduleCode COLLATE NOCASE, p.title COLLATE NOCASE
-        """,
-    )
-    fun observeAllPacks(): Flow<List<PackSummaryRow>>
-
     @Query("SELECT * FROM packs WHERE id = :id")
     suspend fun pack(id: String): PackEntity?
 

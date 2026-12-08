@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 7 December 2026 (version 1.9.1, quiz alarm sounds)_
+_Last updated: 30 November 2026 (version 1.5.0, Drive sync)_
 
 StudyPack is built to work without collecting anything about you.
 
@@ -40,30 +40,6 @@ type and your answers to their device.
 
 The relay runs on the Cloudflare account of whoever deployed it (see relay/README.md), and Cloudflare's request logs
 apply. Without a relay, nothing goes over the internet.
-
-## Quiz alarms
-
-Quiz alarms are set, ring and are answered entirely on your device; nothing about them goes over the internet. They
-need a few permissions, each only used for alarms:
-
-- **Alarms & reminders** (exact alarms), so an alarm rings on time, also after a restart (**run at startup**);
-- **notifications** and **full-screen notifications**, so a ringing alarm can show its questions over the lock screen;
-- **foreground service (media playback)**, **wake lock** and **vibrate**, to keep ringing at alarm volume until the
-  questions are answered. While an alarm rings, StudyPack also keeps the alarm volume from being turned right down.
-
-**Guarding other alarm apps** (optional, off by default) also needs **notification access**, which you switch on
-yourself in Android's settings. With it, Android shows StudyPack every notification, but StudyPack only looks at
-notifications of a ringing alarm (category "alarm" with a full-screen screen) and ignores the rest. It reads the
-alarm's title (shown on the questions screen), notices when that alarm stops or is snoozed (so StudyPack's own sound
-takes over), and presses the alarm's own Dismiss button to turn it off once the questions are done (or straight away,
-if you chose not to keep its sound). Nothing from any notification is stored or sent. You can turn notification access off at any time
-in Android's settings.
-
-If you pick an audio file as an alarm sound, StudyPack keeps permission to read that one file so it can play it when
-the alarm rings; it is only played, never copied or sent.
-
-Alarms, their settings and the alarm ringing at the moment are kept in the app's settings, which Android's cloud
-backup includes.
 
 ## What stays on your device
 
