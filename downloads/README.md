@@ -1,17 +1,24 @@
 # StudyPack downloads
 
-Android 1.8.2 and desktop 1.3.1, with **Play together**:
-- Online rooms: players on eduroam, other Wi-Fi or mobile data join by a 5-letter room code (or at
-  studypack-relay.fianna76.workers.dev). Built in: nothing to set up.
-- A player is the host and runs the game from their phone.
-- Questions move on by themselves after 30 s.
-- At the end, everyone can review every question.
+Android 1.10.0 and desktop 1.4.0. New in this version:
+- **Clickable contents pages** in the notes: tap or click an entry to scroll to that section.
+- **Ctrl+F** (⌘F on a Mac) searches the notes in the desktop app.
+- **Join a game inside the app**: no browser. **Leave** takes you out, ready to join the next one.
+- **Lobbies that last**: the host picks **Play another quiz** and its lobby opens with everyone still in. Nobody
+  needs to join again.
+- **Topic filters are kept** per pack or module, even if the quiz is cancelled or the app closed. **Clear filters**
+  switches everything back on.
+- **A slider for quiz length**: 1 question up to all of them, instead of fixed lengths.
+
+Still there: **Play together** with online rooms (players on eduroam, other Wi-Fi or mobile data join by a 5-letter
+room code), a player hosting the game from their phone, questions moving on by themselves after 30 s, and a
+review of every question at the end.
 
 > **Updating from 1.8.1 or earlier on Android: uninstall first, once.** From 1.8.2, StudyPack is signed with a
 > new, permanent key. The key used for earlier versions was lost, so Android won't install 1.8.2 over them
 > ("App not installed"). Uninstalling deletes your answer history, reading positions and settings. Packs come back
-> with **⋮ → Drive sync** if you use it; otherwise re-import them. Later updates install over 1.8.2 as normal and
-> keep your data.
+> with **⋮ → Drive sync** if you use it; otherwise re-import them. Later updates (1.10.0 included) install over 1.8.2
+> and later as normal and keep your data.
 
 Open the link for your device in its browser and the installer itself downloads. There's no zip, and you don't need
 to sign in. These links stay the same when new versions come.

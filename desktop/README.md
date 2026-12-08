@@ -68,9 +68,9 @@ Installers come from the **Desktop** workflow's build artifacts (Actions → Des
 
 | | File | Notes |
 |---|---|---|
-| Windows 10/11 | `StudyPack_1.3.1_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
-| macOS 11+ | `StudyPack_1.3.1_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
-| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.3.1_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
+| Windows 10/11 | `StudyPack_1.4.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
+| macOS 11+ | `StudyPack_1.4.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
+| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.4.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
 
 ## Build
 
