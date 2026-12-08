@@ -1,6 +1,6 @@
 {
   "name": "studypack-desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "StudyPack for Windows, macOS and Linux: the Android app's quizzes, notes viewer and speed reader in a small Tauri app.",
   "type": "module",

@@ -13,15 +13,17 @@ import java.io.IOException
 
 /**
  * The topic filters chosen on a quiz setup screen: the topics switched off (so topics added to the pack later start
- * switched on) and "Demo-asked only".
+ * switched on), "Demo-asked only" and the kinds of question left out.
  */
 data class SavedFilters(
     val excludedTopics: Set<String> = emptySet(),
     val demoAskedOnly: Boolean = false,
     /** The number of questions on the length slider, `null` for the default. */
     val questionCount: Int? = null,
+    /** [io.github.fianna76.studypack.quiz.QuizCategory] names switched off. */
+    val excludedCategories: Set<String> = emptySet(),
 ) {
-    val isEmpty: Boolean get() = excludedTopics.isEmpty() && !demoAskedOnly && questionCount == null
+    val isEmpty: Boolean get() = excludedTopics.isEmpty() && !demoAskedOnly && questionCount == null && excludedCategories.isEmpty()
 }
 
 /** Where quiz setup keeps its filters, so they survive leaving the screen, a cancelled quiz and the app closing. */
@@ -45,8 +47,9 @@ class QuizFilterPreferences(private val dataStore: DataStore<Preferences>) : Qui
         val excluded = prefs[excludedKey(scope)]
         val demo = prefs[demoKey(scope)]
         val count = prefs[countKey(scope)]
-        if (excluded == null && demo == null && count == null) return null
-        return SavedFilters(excluded.orEmpty(), demo ?: false, count)
+        val categories = prefs[categoriesKey(scope)]
+        if (excluded == null && demo == null && count == null && categories == null) return null
+        return SavedFilters(excluded.orEmpty(), demo ?: false, count, categories.orEmpty())
     }
 
     override suspend fun save(scope: String, filters: SavedFilters) {
@@ -55,10 +58,12 @@ class QuizFilterPreferences(private val dataStore: DataStore<Preferences>) : Qui
                 it.remove(excludedKey(scope))
                 it.remove(demoKey(scope))
                 it.remove(countKey(scope))
+                it.remove(categoriesKey(scope))
             } else {
                 it[excludedKey(scope)] = filters.excludedTopics
                 it[demoKey(scope)] = filters.demoAskedOnly
                 if (filters.questionCount != null) it[countKey(scope)] = filters.questionCount else it.remove(countKey(scope))
+                it[categoriesKey(scope)] = filters.excludedCategories
             }
         }
     }
@@ -68,4 +73,6 @@ class QuizFilterPreferences(private val dataStore: DataStore<Preferences>) : Qui
     private fun demoKey(scope: String) = booleanPreferencesKey("demo:$scope")
 
     private fun countKey(scope: String) = intPreferencesKey("count:$scope")
+
+    private fun categoriesKey(scope: String) = stringSetPreferencesKey("categoriesOff:$scope")
 }

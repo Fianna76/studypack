@@ -13,6 +13,7 @@ import io.github.fianna76.studypack.data.QuizContent
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.quiz.Answers
 import io.github.fianna76.studypack.quiz.QuestionKey
+import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.QuizScore
 import io.github.fianna76.studypack.quiz.ResolvedDiagrams
@@ -156,8 +157,13 @@ class QuizViewModel(
         val random = Random(route.seed)
         val questions = if (route.retryKeys.isNotEmpty()) {
             SessionBuilder.buildRetry(route.retryKeys.mapNotNull { QuestionKey.decode(it)?.let(byKey::get) }, random)
+        } else if (route.memoriseKeys.isNotEmpty()) {
+            // The quiz after a memorisation run: only the items just played, one question per item direction.
+            val pool = SessionBuilder.memorisationPool(content.questions, route.memoriseKeys.toSet())
+            SessionBuilder.build(pool, QuizLength.EVERYTHING, emptyMap(), random)
         } else {
-            val pool = SessionBuilder.filterPool(content.questions, route.topicIds?.toSet(), route.demoAskedOnly)
+            val excluded = route.excludedCategories.mapNotNull(QuizCategory::of).toSet()
+            val pool = SessionBuilder.filterPool(content.questions, route.topicIds?.toSet(), route.demoAskedOnly, excluded)
             val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.BENCH_DEMO)
             // Weak spots and revision quizzes are chosen from the answer history.
             val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
