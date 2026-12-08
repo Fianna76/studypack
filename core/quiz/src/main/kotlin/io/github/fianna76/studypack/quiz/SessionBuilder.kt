@@ -66,9 +66,29 @@ object SessionBuilder {
     const val WEAK_SPOT_LIMIT = 25
     const val REVISION_LIMIT = 45
 
-    /** Questions in [questions] that match the topic filter (`null` = all topics) and the demo-asked filter. */
-    fun filterPool(questions: List<Question>, topicIds: Set<String>?, demoAskedOnly: Boolean): List<Question> =
-        questions.filter { (topicIds == null || it.topicId in topicIds) && (!demoAskedOnly || it.isDemoAsked) }
+    /**
+     * Questions in [questions] that match the topic filter (`null` = all topics) and the demo-asked filter, leaving out
+     * any question in an [excluded] category.
+     */
+    fun filterPool(
+        questions: List<Question>,
+        topicIds: Set<String>?,
+        demoAskedOnly: Boolean,
+        excluded: Set<QuizCategory> = emptySet(),
+    ): List<Question> =
+        questions.filter { q ->
+            (topicIds == null || q.topicId in topicIds) && (!demoAskedOnly || q.isDemoAsked) && excluded.none { it.matches(q) }
+        }
+
+    /**
+     * The questions testing the memorisation items [itemKeys] (`packId/itemId`, as [memoriseKey] makes them): the quiz
+     * after a memorisation run.
+     */
+    fun memorisationPool(questions: List<Question>, itemKeys: Set<String>): List<Question> =
+        questions.filter { q -> q.memoriseId != null && memoriseKey(q.packId, q.memoriseId) in itemKeys }
+
+    /** Names a memorisation item across packs (item IDs are only unique within their pack). */
+    fun memoriseKey(packId: String, itemId: String): String = "$packId/$itemId"
 
     /**
      * Number of questions a session of [length] would have from [pool] (variant groups count once). [count] is the

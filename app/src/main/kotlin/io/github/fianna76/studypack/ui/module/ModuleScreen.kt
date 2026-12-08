@@ -64,6 +64,7 @@ fun ModuleScreen(
     onBack: () -> Unit,
     onQuiz: (packId: String?) -> Unit,
     onOpenNote: (Long) -> Unit,
+    onMemorise: (packId: String) -> Unit = {},
     onSpeedRead: (noteId: Long, page: Int?) -> Unit,
     viewModel: ModuleViewModel = viewModel(factory = ModuleViewModel.factory(moduleCode)),
 ) {
@@ -79,6 +80,7 @@ fun ModuleScreen(
         actions = ModuleActions(
             onBack = onBack,
             onQuiz = onQuiz,
+            onMemorise = onMemorise,
             onOpenNote = onOpenNote,
             // Resume where speed reading stopped.
             onSpeedRead = { note -> onSpeedRead(note.id, null) },
@@ -97,6 +99,7 @@ fun ModuleScreen(
 class ModuleActions(
     val onBack: () -> Unit = {},
     val onQuiz: (packId: String?) -> Unit = {},
+    val onMemorise: (packId: String) -> Unit = {},
     val onOpenNote: (Long) -> Unit = {},
     val onSpeedRead: (NoteFile) -> Unit = {},
     val onOpenExternally: (NoteFile) -> Unit = {},
@@ -205,7 +208,7 @@ fun ModuleContent(state: ModuleUiState, actions: ModuleActions) {
                 item { HintText(stringResource(R.string.module_no_packs)) }
             }
             items(state.packs, key = { "pack-${it.id}" }) { pack ->
-                PackCard(pack = pack, onQuiz = { actions.onQuiz(pack.id) }, onDelete = { deletingPack = pack.id })
+                PackCard(pack = pack, onQuiz = { actions.onQuiz(pack.id) }, onMemorise = { actions.onMemorise(pack.id) }, onDelete = { deletingPack = pack.id })
             }
         }
     }
@@ -311,7 +314,7 @@ private fun NoteCard(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackCard(pack: PackSummary, onQuiz: () -> Unit, onDelete: () -> Unit) {
+private fun PackCard(pack: PackSummary, onQuiz: () -> Unit, onMemorise: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val moreLabel = stringResource(R.string.more_options_for, pack.title)
     Card(
@@ -354,12 +357,18 @@ private fun PackCard(pack: PackSummary, onQuiz: () -> Unit, onDelete: () -> Unit
                     )
                 }
             }
+            if (pack.memoriseCount > 0) {
+                IconButton(onClick = onMemorise) {
+                    Icon(painterResource(R.drawable.ic_bolt), contentDescription = stringResource(R.string.memorise_open_for, pack.title))
+                }
+            }
             Box {
                 IconButton(onClick = { menu = true }) {
                     Icon(painterResource(R.drawable.ic_more_vert), contentDescription = moreLabel)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     MenuItem(R.string.pack_quiz_this, R.drawable.ic_quiz) { menu = false; onQuiz() }
+                    if (pack.memoriseCount > 0) MenuItem(R.string.memorise_this, R.drawable.ic_bolt) { menu = false; onMemorise() }
                     MenuItem(R.string.delete, R.drawable.ic_delete) { menu = false; onDelete() }
                 }
             }

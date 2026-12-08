@@ -16,6 +16,7 @@ import io.github.fianna76.studypack.game.GameServer
 import io.github.fianna76.studypack.game.PlayerEvent
 import io.github.fianna76.studypack.game.PublicState
 import io.github.fianna76.studypack.game.RelayConnection
+import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.ui.navigation.GameRoute
@@ -141,7 +142,8 @@ class GameViewModel(
     private suspend fun buildQuestions(route: GameRoute): List<GameQuestion> {
         val content = repository.quizContent(route.packIds)
         // Players' phones show text only, so questions built around a diagram are left out of games.
-        val pool = SessionBuilder.filterPool(content.questions.filter { it.diagrams == null }, route.topicIds?.toSet(), route.demoAskedOnly)
+        val excluded = route.excludedCategories.mapNotNull(QuizCategory::of).toSet()
+        val pool = SessionBuilder.filterPool(content.questions.filter { it.diagrams == null }, route.topicIds?.toSet(), route.demoAskedOnly, excluded)
         val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.WARM_UP)
         val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
         val history = if (needsHistory) repository.history(route.packIds) else emptyMap()

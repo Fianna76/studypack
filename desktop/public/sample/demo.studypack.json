@@ -6,9 +6,9 @@
     "title": "Circuit Basics (sample pack)",
     "moduleCode": "DEMO101",
     "moduleName": "Sample module: circuit basics",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "created": "2026-11-18",
-    "description": "A short sample pack to try StudyPack: Ohm's law, series and parallel, RC circuits and op-amps, with LaTeX formulas and diagrams.",
+    "description": "A short sample pack to try StudyPack: Ohm's law, series and parallel, RC circuits and op-amps, with LaTeX formulas, diagrams and things to memorise.",
     "notes": [
       "DEMO101-circuits-overview.pdf"
     ]
@@ -1922,6 +1922,145 @@
           "size": "s"
         }
       ]
+    }
+  ],
+  "memorise": [
+    {
+      "id": "cmrr",
+      "kind": "acronym",
+      "topic": "op-amps",
+      "cue": "CMRR",
+      "reveal": "Common-Mode Rejection Ratio",
+      "note": "How well an amplifier ignores what both inputs share."
+    },
+    {
+      "id": "gbw",
+      "kind": "acronym",
+      "topic": "op-amps",
+      "cue": "GBW",
+      "reveal": "Gain-Bandwidth product"
+    },
+    {
+      "id": "emf",
+      "kind": "acronym",
+      "topic": "ohms-law",
+      "cue": "EMF",
+      "reveal": "Electromotive Force"
+    },
+    {
+      "id": "esr",
+      "kind": "acronym",
+      "topic": "rc-circuits",
+      "cue": "ESR",
+      "reveal": "Equivalent Series Resistance"
+    },
+    {
+      "id": "tau",
+      "kind": "term",
+      "topic": "rc-circuits",
+      "cue": "Time constant",
+      "reveal": "The time an RC circuit takes to cover 63 % of a step: $\\tau = RC$"
+    },
+    {
+      "id": "virtual-short",
+      "kind": "term",
+      "topic": "op-amps",
+      "cue": "Virtual short",
+      "reveal": "With negative feedback, an ideal op-amp holds its two inputs at the same voltage"
+    },
+    {
+      "id": "ohm",
+      "kind": "formula",
+      "topic": "ohms-law",
+      "cue": "Ohm's law",
+      "reveal": "$V = IR$",
+      "distractors": [
+        "$V = I/R$",
+        "$V = R/I$",
+        "$V = I^2 R$"
+      ]
+    },
+    {
+      "id": "corner",
+      "kind": "formula",
+      "topic": "rc-circuits",
+      "cue": "the RC corner frequency",
+      "reveal": "$f_c = \\frac{1}{2\\pi RC}$",
+      "distractors": [
+        "$f_c = 2\\pi RC$",
+        "$f_c = \\frac{1}{RC}$",
+        "$f_c = \\frac{RC}{2\\pi}$"
+      ]
+    },
+    {
+      "id": "divider-part",
+      "kind": "formula-part",
+      "topic": "series-parallel",
+      "cue": "Divider: $V_{out} = V_{in} \\cdot \\frac{\\square}{R_1 + R_2}$",
+      "reveal": "$R_2$ (the bottom resistor)",
+      "distractors": [
+        "$R_1$ (the top resistor)",
+        "$R_1 R_2$",
+        "$R_1 + R_2$"
+      ]
+    },
+    {
+      "id": "fb-beta",
+      "kind": "diagram-part",
+      "topic": "op-amps",
+      "cue": "What is the masked block?",
+      "cueDiagram": {
+        "diagram": "fb-amp",
+        "mask": [
+          "beta"
+        ],
+        "highlight": [
+          "beta"
+        ]
+      },
+      "revealDiagram": {
+        "diagram": "fb-amp",
+        "highlight": [
+          "beta"
+        ]
+      },
+      "reveal": "The feedback network β",
+      "distractors": [
+        "The forward amplifier A",
+        "The summing junction",
+        "The load"
+      ]
+    },
+    {
+      "id": "fb-whole",
+      "kind": "diagram",
+      "topic": "op-amps",
+      "cue": "Negative feedback amplifier",
+      "revealDiagram": "fb-amp",
+      "distractors": [
+        "Positive feedback oscillator",
+        "Open-loop comparator",
+        "Voltage follower"
+      ]
+    },
+    {
+      "id": "colour-code",
+      "kind": "sequence",
+      "topic": "ohms-law",
+      "cue": "the resistor colour code (0 to 9)",
+      "steps": [
+        "Black",
+        "Brown",
+        "Red",
+        "Orange",
+        "Yellow",
+        "Green",
+        "Blue",
+        "Violet",
+        "Grey",
+        "White"
+      ],
+      "note": "Bad Beer Rots Our Young Guts, But Vodka Goes Well."
     }
   ]
 }

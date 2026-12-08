@@ -68,6 +68,22 @@ data class QuestionEntity(
     val tags: List<String>,
     /** The question's diagrams ([io.github.fianna76.studypack.quiz.QuestionDiagrams] as JSON), or `null`. */
     val diagramJson: String? = null,
+    /** The memorisation item the question tests, if any. */
+    val memoriseId: String? = null,
+)
+
+/** A memorisation item from a pack's `memorise` list, stored as JSON. */
+@Entity(
+    tableName = "memorise_items",
+    primaryKeys = ["packId", "id"],
+    foreignKeys = [ForeignKey(entity = PackEntity::class, parentColumns = ["id"], childColumns = ["packId"], onDelete = ForeignKey.CASCADE)],
+)
+data class MemoriseEntity(
+    val packId: String,
+    val id: String,
+    val ordinal: Int,
+    /** The [io.github.fianna76.studypack.quiz.MemoriseItem] as JSON. */
+    val json: String,
 )
 
 /** A diagram from a pack's `diagrams` list, stored as its JSON spec. */

@@ -16,6 +16,7 @@ import io.github.fianna76.studypack.ui.game.GameScreen
 import io.github.fianna76.studypack.ui.game.NextQuizScreen
 import io.github.fianna76.studypack.ui.game.PlayerScreen
 import io.github.fianna76.studypack.ui.library.LibraryScreen
+import io.github.fianna76.studypack.ui.memorise.MemoriseScreen
 import io.github.fianna76.studypack.ui.module.ModuleScreen
 import io.github.fianna76.studypack.ui.pdf.PdfScreen
 import io.github.fianna76.studypack.ui.quiz.QuizScreen
@@ -62,6 +63,10 @@ data class QuizRoute(
     /** For "retry missed": the encoded keys of the questions to ask again. */
     val retryKeys: List<String> = emptyList(),
     val seed: Long,
+    /** [io.github.fianna76.studypack.quiz.QuizCategory] names left out. */
+    val excludedCategories: List<String> = emptyList(),
+    /** The quiz after a memorisation run: the items played, as `packId/itemId` (questions are only theirs). */
+    val memoriseKeys: List<String> = emptyList(),
 ) : NavKey
 
 /**
@@ -78,7 +83,13 @@ data class GameRoute(
     /** The number of questions for the MIXED length (the slider); `null` for all. */
     val count: Int? = null,
     val seed: Long,
+    /** [io.github.fianna76.studypack.quiz.QuizCategory] names left out. */
+    val excludedCategories: List<String> = emptyList(),
 ) : NavKey
+
+/** The memorisation helper for every pack in a module, or for one pack ([packId]). */
+@Serializable
+data class MemoriseRoute(val moduleCode: String, val packId: String? = null) : NavKey
 
 /** Someone else's group game, played inside the app: the host's player page at [url]. */
 @Serializable
@@ -147,6 +158,7 @@ fun StudyPackNavigation(
                     moduleCode = route.moduleCode,
                     onBack = { backStack.removeLastOrNull() },
                     onQuiz = { packId -> backStack.navigate(SetupRoute(route.moduleCode, packId)) },
+                    onMemorise = { packId -> backStack.navigate(MemoriseRoute(route.moduleCode, packId)) },
                     onOpenNote = { backStack.navigate(PdfRoute(it)) },
                     onSpeedRead = { noteId, page -> backStack.navigate(RsvpRoute(noteId, page)) },
                 )
@@ -171,6 +183,18 @@ fun StudyPackNavigation(
                         // The retry replaces this session, so Back still returns to the setup screen.
                         backStack.removeLastOrNull()
                         backStack.add(retry)
+                    },
+                )
+            }
+            entry<MemoriseRoute> { route ->
+                MemoriseScreen(
+                    moduleCode = route.moduleCode,
+                    packId = route.packId,
+                    onBack = { backStack.removeLastOrNull() },
+                    // The quiz replaces the helper, so Back from it returns to the module.
+                    onQuiz = { quiz ->
+                        backStack.removeLastOrNull()
+                        backStack.navigate(quiz)
                     },
                 )
             }
