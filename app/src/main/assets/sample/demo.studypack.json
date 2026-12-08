@@ -1284,7 +1284,7 @@
       "type": "single",
       "difficulty": 2,
       "prompt": "In this feedback amplifier, A is very large. What sets the closed-loop gain, and what is it?",
-      "correct": "The highlighted feedback block: gain ≈ 1/β = 100",
+      "correct": "The feedback block: gain ≈ 1/β = 100",
       "distractors": [
         "The forward amplifier: gain ≈ A = 100 000",
         "The feedback block: gain ≈ β = 0.01",

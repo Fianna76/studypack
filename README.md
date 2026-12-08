@@ -50,6 +50,8 @@ own webview.
     for that pack or module, whether the quiz was started, cancelled or the app closed;
   - **tutor mode** (the answer, model answer, explanation and say-it box after each question)
     or **exam conditions** (change your answer until Next, feedback only at the end);
+  - **diagrams** with a question or as its answers, with parts highlighted or hidden
+    ("what goes in the masked block?"), drawn in theme colours and zoomable full screen;
   - **calculation variants**: questions sharing a `variantGroup` fill one slot, with a
     different instance (different numbers) each session;
   - **Don't know**: skip a question instead of guessing. It is marked for revision, apart from
@@ -174,6 +176,25 @@ that cannot be parsed is shown as its LaTeX source in monospace. On import, unba
 and unclosed `$$`, `\(` or `\[` are reported as warnings naming the question; answer-length
 checks measure the formula as shown, not its source.
 
+### Diagrams
+
+From 1.9.0 a pack can carry a `diagrams` list: small declarative drawings (a `canvas` of boxes
+and arrows, or an `axes` plot of curves, points and circles) that the
+study-pack-builder skill also draws into the notes PDF. The app draws them
+natively, in theme colours for light and dark, with a full-screen pinch-zoom view. Labels are
+plain Unicode and every diagram has an `alt` text for screen readers. Questions use them in
+three ways:
+
+| Field | Shows |
+|---|---|
+| `"diagram": "pz-resonator"` | the diagram under the prompt |
+| `"diagramView": {"highlight": ["p1"], "mask": ["beta"], "hide": [...], "patch": {"p1": {"at": [1.1, 0]}}, "alt": "…", "title": "…"}` | a changed copy for this question, by element `id`: highlighted elements glow and the rest fade, masked labels show "?", patched fields are replaced |
+| `"optionDiagrams": ["pz-a", {"diagram": "pz-a", "patch": {…}}, …]` | four diagrams as the answers, correct first; the answer texts become captions (`"optionCaptions": false` hides them) |
+
+The answer texts stay required, so older app versions, group games and screen readers still
+have a text version. Diagram problems are warnings, never errors: a diagram that cannot be drawn
+is left out and its question is asked as text. Group games skip questions with diagrams.
+
 **Notes PDFs** attach to a module automatically when a pack lists the file name in
 `pack.notes`, or when the file name starts with a module code
 (`<MODULECODE>-<topic>-overview.pdf`). Otherwise the app asks which module they are for.
@@ -284,7 +305,8 @@ correct answer tracked through the shuffle, seeded sessions reproducible).
 ## Continuous integration
 
 `.github/workflows/android.yml` runs lint, all tests and `assembleRelease` on every pull
-request and push to `main`, and uploads the APK as a build artifact.
+request and push to `main`, and uploads the APK, the screens drawn by `ScreenRenderTest` and the
+Room schemas as build artifacts.
 
 ## History
 

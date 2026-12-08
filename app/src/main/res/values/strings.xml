@@ -128,7 +128,7 @@
     <string name="diagram_enlarge">Enlarge diagram</string>
     <string name="diagram_description">Diagram: %1$s</string>
     <string name="diagram_zoom_hint">Pinch to zoom, double-tap to reset</string>
-    <string name="quiz_option_diagram">Option %1$s, diagram: %2$s</string>
+    <string name="quiz_option_diagram">Option %1$s: diagram, %2$s</string>
 
     <!-- Results -->
     <string name="results_title">Results</string>
