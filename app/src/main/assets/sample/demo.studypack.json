@@ -1356,7 +1356,7 @@
           0.5
         ],
         "xLabel": "t (ms)",
-        "yLabel": "v_out (V)",
+        "yLabel": "Vout (V)",
         "grid": true
       },
       "elements": [
@@ -1855,7 +1855,7 @@
             50
           ],
           "to": "sum",
-          "label": "v_in",
+          "label": "Vin",
           "labelPos": "n"
         },
         {
@@ -1871,7 +1871,7 @@
             352,
             50
           ],
-          "label": "v_out",
+          "label": "Vout",
           "labelPos": "n"
         },
         {

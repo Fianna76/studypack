@@ -203,7 +203,8 @@ private fun DrawScope.drawShape(
                 // A halo in the background colour keeps labels readable over lines.
                 drawText(layout, palette.background, topLeft, alpha = alpha, drawStyle = Stroke(width = 3 * k, join = StrokeJoin.Round))
             }
-            drawText(layout, palette.of(shape.color), topLeft, alpha = alpha)
+            // Fill must be explicit: a layout keeps the draw style of its last drawText call.
+            drawText(layout, palette.of(shape.color), topLeft, alpha = alpha, drawStyle = Fill)
         }
     }
 }
