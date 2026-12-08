@@ -17,7 +17,7 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   - files are checked by their content, not their name;
   - packs are imported before PDFs, so notes named in `pack.notes` attach to that pack's module;
   - every pack is validated;
-  - an equal or older version asks before replacing;
+  - an equal or older version asks before replacing, except the same version with diagrams over a copy without them;
   - history is kept for question IDs that didn't change.
 - **Library by module:** notes and packs side by side, with last and best scores and how many questions are marked for
   revision. You can delete a pack, a notes PDF or a whole module.
@@ -26,6 +26,9 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   - topic chips and Demo-asked only, with **Deselect all** and **Clear filters**; the filters and the slider are
     kept per pack or module, whether or not the quiz starts;
   - tutor mode or exam conditions;
+  - **diagrams** under a question or as its four answers, with parts highlighted, hidden or masked ("?"), drawn as SVG in
+    theme colours; click one to open it larger and zoom (buttons, **+**/**−** or Ctrl+wheel). Group games skip
+    diagram questions;
   - calculation variants;
   - **Don't know** (skip and mark for revision);
   - results by topic, with Retry missed and Retry skipped.
@@ -96,7 +99,8 @@ and the speed reader. It needs Playwright and a Chromium.
 
 ```
 src/engine/   Pure TypeScript, shared logic with no DOM: the pack format and validator, sessions and scoring, LaTeX
-              (study.ts, shared with studyreels), speed reading (rsvp.ts, a port of core/rsvp) and notes sections
+              (study.ts, shared with studyreels), diagrams (diagram.ts: reading, question views, layout and SVG, a
+              port of core/quiz Diagram.kt and DiagramScene.kt), speed reading (rsvp.ts, a port of core/rsvp) and notes sections
               (notes.ts, a port of NotesStructure). node runs these files directly for the tests.
 src/data/     IndexedDB storage (db.ts), the import pipeline (importer.ts), pdf.js (pdf.ts, loaded on first use) and
               Drive sync (sync.ts).

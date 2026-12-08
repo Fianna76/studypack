@@ -9,7 +9,8 @@
  *   before replacing it; history carries over for question IDs that are still there;
  * - a PDF goes to the module of a pack that lists it, else the module its file name starts with, else the user picks.
  *
- * Unattended imports (sync) never ask: an equal or older version is kept, and a PDF with no module waits.
+ * Unattended imports (sync) never ask: an equal or older version is kept, and a PDF with no module waits. The exception, as
+ * on Android: the same version with diagrams replaces a copy stored without them (imported before the app read diagrams).
  */
 import { compareVersions, PACK_MAX_BYTES, parsePack } from '../engine/study.ts';
 import { moduleForNotes, noteTitle } from '../engine/notes.ts';
@@ -129,7 +130,8 @@ export class Importer {
         const existing = await this.db.pack(info.id);
         if (existing) {
             const cmp = compareVersions(info.version, existing.info.version);
-            if (cmp <= 0) {
+            const addsDiagrams = cmp === 0 && !existing.diagrams?.length && !!pack.diagrams?.length;
+            if (cmp <= 0 && !addsDiagrams) {
                 if (!ask) return { kind: 'kept', version: existing.info.version };
                 const replace = await ask.replacePack({
                     fileName: f.name,

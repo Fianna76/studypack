@@ -27,6 +27,7 @@ import {
     type StudyQuestion,
 } from '../engine/study.ts';
 import { Confirm, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices, type QuizSession } from './common.tsx';
+import { DiagramSvg, QuizDiagram } from './diagram.tsx';
 
 const LENGTH_LABEL: Record<StudyLength, string> = {
     mixed: 'Mixed questions',
@@ -156,11 +157,12 @@ export function Setup({
         if (!asked.length) return;
         s.go({ name: 'quiz', session: { moduleCode: code, title, packIds: data.packs.map((p) => p.info.id), asked, examMode, mode: chosen, seed, topicNames: names } });
     }
-    /** A group game with the same questions: players join from their phones and vote. */
+    /** A group game with the same questions: players join from their phones and vote. Diagram questions are left out (phones show text only). */
     function playTogether() {
         if (!data || total === 0) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const asked = buildSession(pool, chosen, data.history, seededRandom(seed), sliderCount);
+        const asked = buildSession(pool.filter((q) => !q.diagrams), chosen, data.history, seededRandom(seed), sliderCount);
+        if (!asked.length) return;
         const questions = asked.map((a) => ({
             prompt: a.question.prompt,
             options: optionsOf(a),
@@ -291,6 +293,8 @@ export function Quiz({ session }: { session: QuizSession }) {
     const [finished, setFinished] = useState<(number | null)[] | null>(null);
     const a = asked[index];
     const options = useMemo(() => optionsOf(a), [a]);
+    const optionDiagrams = a.question.diagrams?.options;
+    const captions = a.question.diagrams?.optionCaptions ?? true;
     const right = correctIndexOf(a);
     const chosen = answers[index];
     const revealed = !examMode && locked;
@@ -403,20 +407,37 @@ export function Quiz({ session }: { session: QuizSession }) {
                     {a.question.variantGroup ? ' · CALCULATION' : ''}
                 </p>
                 <MathText block class="prompt" text={a.question.prompt} />
-                <div class="options" role="group" aria-label="Answers">
-                    {options.map((o, i) => (
-                        <button
-                            key={i}
-                            class={`option ${stateOf(i)}`}
-                            onClick={() => choose(i)}
-                            disabled={locked}
-                            aria-pressed={chosen === i}
-                            aria-label={`Option ${LETTERS[i]}: ${mathToPlain(o)}`}>
-                            <span class="letter">{LETTERS[i]}</span>
-                            <MathText class="grow" text={o} />
-                            {stateOf(i) === 'right' ? <Icon name="check" /> : stateOf(i) === 'wrong' ? <Icon name="close" /> : null}
-                        </button>
-                    ))}
+                {a.question.diagrams?.prompt ? <QuizDiagram diagram={a.question.diagrams.prompt} /> : null}
+                <div class={optionDiagrams ? 'options diagram-options' : 'options'} role="group" aria-label="Answers">
+                    {options.map((o, i) => {
+                        const d = optionDiagrams?.[a.order[i]];
+                        return (
+                            <button
+                                key={i}
+                                class={`option ${stateOf(i)}${d ? ' with-diagram' : ''}`}
+                                onClick={() => choose(i)}
+                                disabled={locked}
+                                aria-pressed={chosen === i}
+                                aria-label={`Option ${LETTERS[i]}: ${mathToPlain(o)}`}>
+                                {d ? (
+                                    <>
+                                        <span class="option-head">
+                                            <span class="letter">{LETTERS[i]}</span>
+                                            {captions ? <MathText class="grow" text={o} /> : <span class="grow" />}
+                                            {stateOf(i) === 'right' ? <Icon name="check" /> : stateOf(i) === 'wrong' ? <Icon name="close" /> : null}
+                                        </span>
+                                        <DiagramSvg diagram={d} label={mathToPlain(o)} />
+                                    </>
+                                ) : (
+                                    <>
+                                        <span class="letter">{LETTERS[i]}</span>
+                                        <MathText class="grow" text={o} />
+                                        {stateOf(i) === 'right' ? <Icon name="check" /> : stateOf(i) === 'wrong' ? <Icon name="close" /> : null}
+                                    </>
+                                )}
+                            </button>
+                        );
+                    })}
                 </div>
                 {revealed ? (
                     <section class={`feedback ${chosen === right ? 'right' : chosen === DONT_KNOW ? 'skipped' : 'wrong'}`} aria-live="polite">
@@ -507,6 +528,7 @@ function Results({ session, answers, onRetry }: { session: QuizSession; answers:
     const reviewItem = (a: AskedQuestion, yours?: number) => (
         <div class="card review" key={studyKey(a.question)}>
             <MathText block class="review-prompt" text={a.question.prompt} />
+            {a.question.diagrams?.prompt ? <DiagramSvg diagram={a.question.diagrams.prompt} class="review-diagram" /> : null}
             {yours !== undefined ? (
                 <p class="wrong-text">
                     Your answer: <MathText text={optionsOf(a)[yours]} />

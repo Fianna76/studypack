@@ -66,9 +66,9 @@ try {
     await page.keyboard.press('q');
     await page.getByText('New quiz').waitFor();
     await shot(page, '04-setup');
-    // The length slider: 12 of the sample's 16 questions.
+    // The length slider: 12 of the sample's 19 questions.
     await page.locator('.count-slider').fill('12');
-    ok(await page.getByText('12 of 16').isVisible(), 'the slider sets the number of questions');
+    ok(await page.getByText('12 of 19').isVisible(), 'the slider sets the number of questions');
     await page.locator('.screen-heading').click();
     await page.keyboard.press('Enter');
     await page.getByText(/^Question 1 \/ 12$/).waitFor();
@@ -215,6 +215,58 @@ try {
     await dark.locator('.feedback').waitFor();
     await shot(dark, '15-dark-quiz');
     ok(true, 'dark theme quiz');
+
+    // Diagrams: a pack of the sample's diagram questions (a diagram under the prompt, highlight, mask, diagram answers).
+    const sample = JSON.parse(readFileSync(join(root, 'public/sample/demo.studypack.json'), 'utf8'));
+    const dgPack = {
+        ...sample,
+        pack: { ...sample.pack, id: 'diagram-demo', moduleCode: 'DIAG101', moduleName: 'Diagrams', notes: [] },
+        questions: sample.questions.filter((q) => q.diagram || q.diagramView || q.optionDiagrams),
+    };
+    const dg = await newPage();
+    const dgChooser = dg.waitForEvent('filechooser');
+    await dg.getByRole('button', { name: 'Import' }).first().click();
+    await (await dgChooser).setFiles([{ name: 'DIAG101.studypack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(dgPack)) }]);
+    await dg.getByRole('dialog').getByText(/Imported .* in DIAG101/).waitFor();
+    await dg.getByRole('button', { name: 'OK' }).click();
+    await dg.locator('.module-card', { hasText: 'DIAG101' }).click();
+    await dg.getByText('Question packs').waitFor();
+    await dg.keyboard.press('q');
+    await dg.getByText('New quiz').waitFor();
+    await dg.keyboard.press('Enter');
+    let prompts = 0;
+    let answerSets = 0;
+    for (let i = 1; i <= dgPack.questions.length; i++) {
+        await dg.getByText(new RegExp(`^Question ${i} / ${dgPack.questions.length}$`)).waitFor();
+        if (await dg.locator('.diagram-options').count()) {
+            answerSets++;
+            ok((await dg.locator('.diagram-options .option svg.diagram-svg').count()) === 4, 'four diagram answers');
+            ok((await dg.locator('.diagram-options .option[aria-label^="Option A: "]').count()) === 1, 'diagram answers keep their text for screen readers');
+            await shot(dg, '16-diagram-answers');
+            await dg.keyboard.press('1');
+            await dg.locator('.feedback').waitFor();
+            ok((await dg.locator('.option.right svg.diagram-svg').count()) === 1, 'the right diagram answer is marked');
+            await shot(dg, '17-diagram-answers-feedback');
+        } else {
+            prompts++;
+            ok((await dg.locator('.quiz-diagram svg.diagram-svg').count()) === 1, 'a diagram under the prompt');
+            if (await dg.locator('.quiz-diagram .dg-glow').count()) {
+                await shot(dg, '18-diagram-highlight');
+                await dg.locator('.diagram-open').click();
+                await dg.getByRole('dialog').locator('svg.diagram-svg').waitFor();
+                await dg.getByRole('button', { name: 'Zoom in' }).click();
+                ok((await dg.getByRole('dialog').innerText()).includes('150 %'), 'the diagram opens larger and zooms');
+                await shot(dg, '19-diagram-zoom');
+                await dg.keyboard.press('Escape');
+                await dg.getByRole('dialog').waitFor({ state: 'detached' });
+            }
+            await dg.keyboard.press('2');
+            await dg.locator('.feedback').waitFor();
+        }
+        await dg.keyboard.press('Enter');
+    }
+    ok(prompts >= 2 && answerSets === 1, `diagram questions shown (${prompts} with a diagram, ${answerSets} with diagram answers)`);
+    await dg.getByText('Results').first().waitFor();
 } catch (e) {
     ok(false, `ERROR ${e.message}`);
 }
