@@ -118,6 +118,7 @@ jobs:
       - name: TEMP print installers as base64 (artifact storage is unreachable from the cloud session)
         shell: bash
         run: |
+          cd "$GITHUB_WORKSPACE"
           FILES="${{ matrix.bundles }}"
           for f in $FILES; do
             case "$f" in *.AppImage) continue;; esac
