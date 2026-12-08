@@ -128,7 +128,8 @@ export function Setup({
         else return;
         e.preventDefault();
     }, [data, topics, demoOnly, length, count, examMode]);
-    if (!data) return <div class="screen" />;
+    // Nothing to touch until the saved filters are back, so they never overwrite a choice just made.
+    if (!data || !restored) return <div class="screen" />;
     const questions = data.packs.flatMap((p) => p.questions);
     const { names, chips } = topicsOf(data.packs);
     const allIds = chips.flatMap((c) => c.ids);
