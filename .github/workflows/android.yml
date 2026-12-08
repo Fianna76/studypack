@@ -52,6 +52,11 @@ jobs:
           STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
+      - name: Print diagram renders (temporary)
+        run: |
+          echo "BEGIN-SCHEMA"; cat app/schemas/io.github.fianna76.studypack.data.db.StudyPackDatabase/5.json; echo "END-SCHEMA"
+          for f in app/build/outputs/screenshots/*diagram*.png; do echo "BEGIN-PNG $(basename $f)"; base64 -w0 "$f"; echo; echo "END-PNG"; done
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
