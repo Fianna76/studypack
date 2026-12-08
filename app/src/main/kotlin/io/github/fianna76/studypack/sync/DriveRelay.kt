@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -77,6 +78,12 @@ class DriveRelay(
 ) : SyncRemote {
 
     private fun call(body: Map<String, JsonElement>): JsonObject {
+        // The app allows plain HTTP for group games on the local network; the token only ever goes over HTTPS (or to
+        // this device itself, as in the tests).
+        val parsed = url.toHttpUrlOrNull() ?: throw RelayConfigException("The relay URL isn't a web address")
+        if (!parsed.isHttps && parsed.host != "localhost" && parsed.host != "127.0.0.1") {
+            throw RelayConfigException("The relay URL must start with https://")
+        }
         val payload = JsonObject(body + ("token" to JsonPrimitive(token))).toString()
         val request = Request.Builder()
             .url(url)

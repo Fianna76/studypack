@@ -1,6 +1,6 @@
 /**
- * Study packs: module question banks in the StudyPack format, and quiz sessions over them. Pure functions with no imports, so
- * `node tests/study.test.mjs` can load this file directly (no TypeScript-only syntax). Shared with studyreels
+ * Study packs: module question banks in the StudyPack format, and quiz sessions over them. Pure functions; the only import is
+ * the diagram reader (diagram.ts), so `node tests/study.test.mjs` can load this file directly. Shared with studyreels
  * (app/src/local/study.ts there); keep the two in step.
  *
  * A study pack (`<CODE>-<slug>.studypack.json`, made by the study-pack-builder skill) holds a module's single-answer multiple
@@ -15,6 +15,8 @@
  * - `recordAnswer` / `recordDontKnow` update a question's history (the weak-spot rule of the web quiz).
  * - `parseMath` / `mathToPlain` split text into text and formulas, and read formulas aloud as plain text.
  */
+
+import { checkView, readDiagram, readView, type Diagram, type QuestionDiagrams } from './diagram.ts';
 
 // ---------------------------------------------------------------------------------------------
 // The pack format (studypack-mcq, schema version 1)
@@ -65,9 +67,12 @@ export type StudyQuestion = {
     variantGroup?: string;
     source?: string;
     tags: string[];
+    /** The question's diagrams, already resolved from the pack's `diagrams` and the question's views. */
+    diagrams?: QuestionDiagrams;
 };
 
-export type StudyPack = { info: PackInfo; topics: StudyTopic[]; questions: StudyQuestion[] };
+/** `diagrams` is the pack's diagram list (optional; packs from before diagrams have none). */
+export type StudyPack = { info: PackInfo; topics: StudyTopic[]; questions: StudyQuestion[]; diagrams?: Diagram[] };
 
 export type Severity = 'error' | 'warning' | 'info';
 export type PackIssue = {
@@ -304,6 +309,28 @@ export function parsePack(input: string | unknown): PackParseResult {
     }
     const topicIds = new Set(topics.map((t) => t.id));
 
+    // diagrams: every problem is a warning; a diagram that can't be drawn is left out, never the pack.
+    const diagrams: Diagram[] = [];
+    if (root.diagrams !== undefined && root.diagrams !== null) {
+        if (!Array.isArray(root.diagrams)) warning('"diagrams" must be a list; the diagrams are left out.', 'diagrams');
+        else {
+            const seenDiagrams = new Set<string>();
+            for (const raw of root.diagrams) {
+                const problems: string[] = [];
+                const d = readDiagram(raw, problems);
+                for (const m of problems) warning(m.charAt(0).toUpperCase() + m.slice(1), 'diagrams');
+                if (!d) continue;
+                if (seenDiagrams.has(d.id)) {
+                    warning(`Diagram "${d.id}" appears more than once; only the first is used.`, 'diagrams[].id');
+                    continue;
+                }
+                seenDiagrams.add(d.id);
+                diagrams.push(d);
+            }
+        }
+    }
+    const diagramById = new Map(diagrams.map((d) => [d.id, d]));
+
     // questions
     const questions: StudyQuestion[] = [];
     if (!Array.isArray(root.questions) || root.questions.length === 0) {
@@ -439,6 +466,7 @@ export function parsePack(input: string | unknown): PackParseResult {
 
             const failed = issues.filter((x) => x.severity === 'error').length > before;
             if (failed || !id || !topic || !prompt || !correct || !explanation || !info) return;
+            const qDiagrams = questionDiagrams(q, diagramById, warn);
             questions.push({
                 packId: info.id,
                 id,
@@ -453,6 +481,7 @@ export function parsePack(input: string | unknown): PackParseResult {
                 variantGroup: str(q.variantGroup),
                 source: str(q.source),
                 tags: [...new Set(strList(q.tags) ?? [])],
+                ...(qDiagrams ? { diagrams: qDiagrams } : {}),
             });
         });
     }
@@ -493,7 +522,60 @@ export function parsePack(input: string | unknown): PackParseResult {
     }
 
     const hasErrors = issues.some((x) => x.severity === 'error');
-    return { pack: hasErrors || !info ? null : { info, topics, questions }, issues };
+    const pack: StudyPack | null = hasErrors || !info ? null : { info, topics, questions };
+    if (pack && diagrams.length) pack.diagrams = diagrams;
+    return { pack, issues };
+}
+
+const OPTION_COUNT = 4;
+
+/**
+ * A question's `diagram`, `diagramView`, `optionDiagrams` and `optionCaptions`, resolved against the pack's diagrams.
+ * Problems are warnings: the question is still asked, with its text, without the diagram that failed.
+ */
+function questionDiagrams(
+    q: any,
+    byId: Map<string, Diagram>,
+    warn: (message: string, field: string) => void,
+): QuestionDiagrams | undefined {
+    let promptId: string | undefined;
+    if (q.diagram !== undefined && q.diagram !== null) {
+        if (typeof q.diagram === 'string') promptId = q.diagram.trim() || undefined;
+        else warn('"diagram" must be a diagram id.', 'questions[].diagram');
+    }
+    const view = (raw: unknown, fallback: string | undefined, field: string): Diagram | null => {
+        const problems: string[] = [];
+        const v = readView(raw, fallback, problems);
+        const d = v ? byId.get(v.diagram) : undefined;
+        if (v && !d) problems.push(`diagram "${v.diagram}" is not in "diagrams".`);
+        const shown = v && d ? checkView(d, v, problems) : null;
+        for (const m of problems) warn(m, field);
+        return shown;
+    };
+    let prompt: Diagram | undefined;
+    if (promptId || (q.diagramView !== undefined && q.diagramView !== null)) {
+        prompt = view(q.diagramView, promptId, 'questions[].diagram') ?? undefined;
+        if (!prompt) warn('its diagram is not shown; make sure the prompt makes sense without it.', 'questions[].diagram');
+    }
+    let options: Diagram[] | undefined;
+    const o = q.optionDiagrams;
+    if (o !== undefined && o !== null) {
+        if (!Array.isArray(o))
+            warn(`"optionDiagrams" must be a list of ${OPTION_COUNT} diagram views.`, 'questions[].optionDiagrams');
+        else if (o.length !== OPTION_COUNT)
+            warn(
+                `"optionDiagrams" needs ${OPTION_COUNT} entries (correct answer first, then the distractors); found ${o.length}. The answers are shown as text.`,
+                'questions[].optionDiagrams',
+            );
+        else {
+            const views = o.map((x: unknown) => view(x, undefined, 'questions[].optionDiagrams'));
+            if (views.some((x: Diagram | null) => !x))
+                warn('an answer diagram can\'t be drawn, so the answers are shown as text.', 'questions[].optionDiagrams');
+            else options = views as Diagram[];
+        }
+    }
+    if (!prompt && !options) return undefined;
+    return { ...(prompt ? { prompt } : {}), ...(options ? { options } : {}), optionCaptions: typeof q.optionCaptions === 'boolean' ? q.optionCaptions : true };
 }
 
 function fail(message: string, field?: string): PackParseResult {
@@ -558,8 +640,17 @@ export type HistoryMap = Record<string, StudyHistory | undefined>;
 // ---------------------------------------------------------------------------------------------
 // Sessions
 
-export type StudyLength = 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise';
+/**
+ * What a session asks. Setup offers 'mixed' (a number of questions chosen with a slider, spread across topics), 'weak'
+ * and 'revise'; the fixed lengths remain for sessions saved before the slider.
+ */
+export type StudyLength = 'mixed' | 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise';
+/** The choices on the setup screen. */
+export const SETUP_LENGTHS: StudyLength[] = ['mixed', 'weak', 'revise'];
+/** Where the slider starts: 20 questions, or all of them if there are fewer. */
+export const DEFAULT_COUNT = 20;
 export const STUDY_LENGTHS: StudyLength[] = [
+    'mixed',
     'warmup',
     'bench',
     'mock',
@@ -568,6 +659,7 @@ export const STUDY_LENGTHS: StudyLength[] = [
     'revise',
 ];
 export const LENGTH_COUNT: Record<StudyLength, number | null> = {
+    mixed: null,
     warmup: 12,
     bench: 25,
     mock: 45,
@@ -654,9 +746,11 @@ export function sessionSize(
     pool: StudyQuestion[],
     length: StudyLength,
     history: HistoryMap,
+    /** The number of questions for 'mixed' (the slider); all when omitted. */
+    count?: number,
 ): number {
     const slots = slotsOf(pool);
-    const limit = LENGTH_COUNT[length] ?? slots.length;
+    const limit = (length === 'mixed' ? count : LENGTH_COUNT[length]) ?? slots.length;
     if (length === 'weak')
         return Math.min(limit, slots.filter((s) => s.some((q) => wrongOf(history, q) > 0)).length);
     if (length === 'revise')
@@ -681,6 +775,8 @@ export function buildSession(
     length: StudyLength,
     history: HistoryMap,
     rand: () => number,
+    /** The number of questions for 'mixed' (the slider); all when omitted. */
+    count?: number,
 ): AskedQuestion[] {
     const slots = slotsOf(pool);
     let chosen: StudyQuestion[];
@@ -718,7 +814,7 @@ export function buildSession(
     } else {
         chosen = stratified(
             slots.map((s) => pick(s, rand)),
-            LENGTH_COUNT[length]!,
+            Math.max(0, Math.min(slots.length, (length === 'mixed' ? count : LENGTH_COUNT[length]) ?? slots.length)),
             rand,
         );
     }

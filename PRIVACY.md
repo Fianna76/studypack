@@ -1,6 +1,6 @@
 # StudyPack privacy policy
 
-_Last updated: 8 December 2026 (StudyPack (alarms) 1.9.3, the sideload-only alarms build)_
+_Last updated: 8 December 2026 (StudyPack (alarms) 1.10.0, the sideload-only alarms build)_
 
 StudyPack is built to work without collecting anything about you.
 

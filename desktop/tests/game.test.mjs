@@ -82,6 +82,37 @@ test('everyone answered ends the question; counts, group choice and ties', () =>
     assert.equal(s2.reveal.streaks.c, 0);
 });
 
+test('a player can leave; the host moves on', () => {
+    const g = new G.GameEngine('T', questions);
+    g.join('a', 'Ann');
+    g.join('b', 'Bob');
+    assert.equal(g.control('a', 'leave', null, 0), true);
+    assert.equal(g.playerCount, 1);
+    assert.equal(g.publicState(0).hostId, 'b');
+    assert.equal(g.control('a', 'leave', null, 0), false);
+});
+
+test('another quiz opens in the same lobby, with everyone still in', () => {
+    const g = new G.GameEngine('First', questions, 20000);
+    g.join('a', 'Ann');
+    g.join('b', 'Bob');
+    g.start(0);
+    g.answer('a', 0, questions[0].correct, 1000);
+    g.finish(2000);
+    assert.equal(g.phase, 'end');
+    g.load('Second', questions.slice(0, 1));
+    const st = g.publicState(3000);
+    assert.equal(st.title, 'Second');
+    assert.equal(st.phase, 'lobby');
+    assert.equal(st.total, 1);
+    assert.equal(st.durationMs, 20000);
+    assert.equal(st.hostId, 'a');
+    assert.deepEqual(st.players.map((p) => p.name), ['Ann', 'Bob']);
+    assert.ok(st.leaderboard.every((p) => p.score === 0));
+    assert.equal(g.control('a', 'start', null, 4000), true);
+    assert.equal(g.phase, 'question');
+});
+
 test('leaderboard ranks ties together; the end has a summary', () => {
     const g = new G.GameEngine('T', questions.slice(0, 1), 10000);
     g.join('a', 'Ann');

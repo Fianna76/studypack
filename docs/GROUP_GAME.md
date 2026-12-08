@@ -8,7 +8,9 @@ type the address into a browser.
   topics as for a normal quiz, then tap **Play together**.
 - **Players:** any browser. On the same network they use the host's local address; on any other network (eduroam,
   mobile data) they use the online room's code, once a relay is set up (see [Online rooms](#online-rooms-eduroam)).
-  **Join a game** in the apps takes a room code or an address and opens the game in the browser.
+  **Join a game** in the apps takes a room code or an address and plays the game inside the app (Android in a
+  web view, desktop in a frame, with **Open in browser** if it doesn't load there). **Leave** takes the player out of
+  the game (the host's lobby drops them) and back to the library, ready to join another.
 
 ## How a game goes
 
@@ -36,6 +38,13 @@ type the address into a browser.
 6. **Final results:** a podium, the full ranking, how often the group's choice was right, and **a review of every
    question**. Tap one to see its options with the votes, the right answer, the group's choice, the explanation and
    the say-it line. On each player's phone the review also marks what they answered.
+
+7. **Another quiz, same lobby.** After the final results the host's screen offers **Play another quiz**: pick a
+   module or pack, set it up as usual (topics, slider), and **Use in the lobby**. Its lobby opens on everyone's
+   screen with the same players, the same host and the same time per question; scores start again from 0. Nobody
+   needs to scan or type anything again, so keep the player page open after a game. **Change quiz** in the lobby does
+   the same before a game starts, and **Queue next quiz** during one sets up the next quiz now: when this one ends,
+   **Open the lobby for …** opens it.
 
 **Scoring:** a right answer is worth 1,000 points if instant, falling to 500 at the buzzer, plus 100 for each answer
 in a row after the first (at most +500). A wrong answer or no answer scores 0 and ends the streak.

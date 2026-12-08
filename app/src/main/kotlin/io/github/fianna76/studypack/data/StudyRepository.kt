@@ -3,16 +3,20 @@ package io.github.fianna76.studypack.data
 import io.github.fianna76.studypack.data.db.ModuleEntity
 import io.github.fianna76.studypack.data.db.NoteFileEntity
 import io.github.fianna76.studypack.data.db.PackEntity
+import io.github.fianna76.studypack.data.db.DiagramEntity
 import io.github.fianna76.studypack.data.db.QuestionEntity
 import io.github.fianna76.studypack.data.db.QuestionStatEntity
 import io.github.fianna76.studypack.data.db.SessionResultEntity
 import io.github.fianna76.studypack.data.db.StudyPackDatabase
 import io.github.fianna76.studypack.data.db.TopicEntity
 import io.github.fianna76.studypack.data.files.NoteFileStore
+import io.github.fianna76.studypack.quiz.Diagram
+import io.github.fianna76.studypack.quiz.Diagrams
 import io.github.fianna76.studypack.quiz.Question
 import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizScore
+import io.github.fianna76.studypack.quiz.ResolvedDiagrams
 import io.github.fianna76.studypack.quiz.Scoring
 import io.github.fianna76.studypack.quiz.StudyPack
 import io.github.fianna76.studypack.quiz.Topic
@@ -68,8 +72,14 @@ data class PackChoice(
 data class QuizContent(
     val topics: List<Topic>,
     val questions: List<Question>,
+    /** Diagrams by pack ID, then diagram ID (diagram IDs are only unique within their pack). */
+    val diagrams: Map<String, Map<String, Diagram>> = emptyMap(),
 ) {
     val topicNames: Map<String, String> get() = topics.associate { it.id to it.name }
+
+    /** [question]'s diagrams ready to draw, or `null` if it has none (or one is missing). */
+    fun diagramsFor(question: Question): ResolvedDiagrams? =
+        question.diagrams?.resolve { id -> diagrams[question.packId]?.get(id) }
 }
 
 @Serializable
@@ -149,7 +159,10 @@ class StudyRepository(
         val questions = library.questions(packIds)
             .sortedWith(compareBy({ packIds.indexOf(it.packId) }, { it.ordinal }))
             .map { it.toQuestion() }
-        return QuizContent(topics, questions)
+        val diagrams = library.diagrams(packIds)
+            .groupBy { it.packId }
+            .mapValues { (_, rows) -> rows.mapNotNull { Diagrams.decode(it.json) }.associateBy { it.id } }
+        return QuizContent(topics, questions, diagrams)
     }
 
     suspend fun history(packIds: Collection<String>): Map<QuestionKey, QuestionHistory> =
@@ -221,6 +234,8 @@ class StudyRepository(
 
     suspend fun questionIds(packId: String): List<String> = library.questionIds(packId)
 
+    suspend fun hasDiagrams(packId: String): Boolean = library.diagramCount(packId) > 0
+
     suspend fun noteFileNames(moduleCode: String): List<String> = library.noteFileNames(moduleCode)
 
     suspend fun noteByName(moduleCode: String, fileName: String): NoteFile? = library.noteByName(moduleCode, fileName)?.toNoteFile()
@@ -257,8 +272,10 @@ class StudyRepository(
                     variantGroup = q.variantGroup,
                     source = q.source,
                     tags = q.tags,
+                    diagramJson = q.diagrams?.let(Diagrams::encode),
                 )
             },
+            diagrams = pack.diagrams.mapIndexed { i, d -> DiagramEntity(info.id, d.id, i, Diagrams.encode(d)) },
         )
     }
 
@@ -307,5 +324,6 @@ class StudyRepository(
         variantGroup = variantGroup,
         source = source,
         tags = tags,
+        diagrams = Diagrams.decodeQuestion(diagramJson),
     )
 }

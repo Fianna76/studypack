@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -38,6 +39,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +52,7 @@ import io.github.fianna76.studypack.ui.components.SectionHeader
 import io.github.fianna76.studypack.ui.navigation.GameRoute
 import io.github.fianna76.studypack.ui.navigation.QuizRoute
 import io.github.fianna76.studypack.ui.theme.tabular
+import kotlin.math.roundToInt
 
 @Composable
 fun SetupScreen(
@@ -57,6 +61,9 @@ fun SetupScreen(
     onBack: () -> Unit,
     onStart: (QuizRoute) -> Unit,
     onPlayTogether: (GameRoute) -> Unit = {},
+    /** For the next quiz of a group game: the screen offers only "Use in the lobby". */
+    forGame: Boolean = false,
+    onQueued: () -> Unit = {},
     viewModel: SetupViewModel = viewModel(factory = SetupViewModel.factory(moduleCode, packId)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -66,38 +73,53 @@ fun SetupScreen(
         actions = SetupActions(
             onBack = onBack,
             onLength = viewModel::selectLength,
+            onCount = viewModel::setCount,
+            onCountDone = viewModel::saveCount,
             onToggleTopic = viewModel::toggleTopic,
             onSelectAll = viewModel::selectAllTopics,
+            onSelectNone = viewModel::deselectAllTopics,
+            onClearFilters = viewModel::clearFilters,
             onDemoAsked = viewModel::setDemoAskedOnly,
             onExamMode = viewModel::setExamMode,
             onStart = { viewModel.quizRoute()?.let(onStart) },
             onPlayTogether = { viewModel.gameRoute()?.let(onPlayTogether) },
+            onQueue = { if (viewModel.queueForGame()) onQueued() },
         ),
+        forGame = forGame,
     )
 }
 
 class SetupActions(
     val onBack: () -> Unit = {},
     val onLength: (QuizLength) -> Unit = {},
+    /** The length slider moved. */
+    val onCount: (Int) -> Unit = {},
+    /** The length slider was let go. */
+    val onCountDone: () -> Unit = {},
     val onToggleTopic: (String) -> Unit = {},
     val onSelectAll: () -> Unit = {},
+    val onSelectNone: () -> Unit = {},
+    /** Every topic back on and "Demo-asked only" off. */
+    val onClearFilters: () -> Unit = {},
     val onDemoAsked: (Boolean) -> Unit = {},
     val onExamMode: (Boolean) -> Unit = {},
     val onStart: () -> Unit = {},
     /** Host a group game with these settings. */
     val onPlayTogether: () -> Unit = {},
+    /** Use these settings for the next quiz of the group game being hosted. */
+    val onQueue: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
+fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions, forGame: Boolean = false) {
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = { BackButton(actions.onBack) },
                 title = {
                     Column {
-                        Text(stringResource(R.string.setup_title))
+                        Text(stringResource(if (forGame) R.string.game_next_quiz_title else R.string.setup_title))
                         Text(
                             subtitle,
                             style = MaterialTheme.typography.bodySmall,
@@ -131,6 +153,19 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
                         style = MaterialTheme.typography.bodyMedium.tabular,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (forGame) {
+                        Button(
+                            onClick = actions.onQueue,
+                            enabled = state.canStart,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_group), contentDescription = null)
+                            Text(stringResource(R.string.setup_use_in_lobby), modifier = Modifier.padding(start = 8.dp))
+                        }
+                        return@Column
+                    }
                     Button(
                         onClick = actions.onStart,
                         enabled = state.canStart,
@@ -170,6 +205,9 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
             Column(Modifier.selectableGroup()) {
                 state.lengths.forEach { option ->
                     LengthRow(option, selected = option.length == state.length, onSelect = { actions.onLength(option.length) })
+                    if (option.length == QuizLength.MIXED && state.maxCount > 1) {
+                        CountSlider(state, actions)
+                    }
                 }
             }
 
@@ -180,8 +218,11 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionHeader(stringResource(R.string.setup_topics), Modifier.weight(1f))
-                TextButton(onClick = actions.onSelectAll, enabled = !state.allTopicsSelected) {
-                    Text(stringResource(R.string.setup_select_all))
+                TextButton(onClick = actions.onSelectNone, enabled = state.selectedTopics.isNotEmpty()) {
+                    Text(stringResource(R.string.setup_select_none))
+                }
+                TextButton(onClick = actions.onClearFilters, enabled = state.hasFilters) {
+                    Text(stringResource(R.string.setup_clear_filters))
                 }
             }
             FlowRow(
@@ -233,6 +274,24 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions) {
     }
 }
 
+/** How many questions, from 1 to every question the filters leave. */
+@Composable
+private fun CountSlider(state: SetupUiState, actions: SetupActions) {
+    val description = stringResource(R.string.length_slider_description)
+    Slider(
+        value = state.count.toFloat(),
+        onValueChange = { actions.onCount(it.roundToInt()) },
+        onValueChangeFinished = actions.onCountDone,
+        valueRange = 1f..state.maxCount.toFloat(),
+        // A stop per question while there are few; beyond that the slider is continuous (rounded).
+        steps = if (state.maxCount <= 60) (state.maxCount - 2).coerceAtLeast(0) else 0,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 72.dp, end = 24.dp)
+            .semantics { contentDescription = description },
+    )
+}
+
 @Composable
 private fun LengthRow(option: LengthOption, selected: Boolean, onSelect: () -> Unit) {
     Row(
@@ -267,6 +326,8 @@ private fun LengthRow(option: LengthOption, selected: Boolean, onSelect: () -> U
         }
         Text(
             when {
+                option.max != null && option.count != null && option.count >= option.max -> stringResource(R.string.length_all_count, option.max)
+                option.max != null && option.count != null -> stringResource(R.string.length_count_of, option.count, option.max)
                 option.count != null -> stringResource(R.string.length_count, option.count)
                 option.length == QuizLength.EVERYTHING -> stringResource(R.string.length_all)
                 option.length == QuizLength.WEAK_SPOTS || option.length == QuizLength.MARKED_FOR_REVISION -> ""
@@ -281,6 +342,7 @@ private fun LengthRow(option: LengthOption, selected: Boolean, onSelect: () -> U
 @Composable
 fun lengthLabel(length: QuizLength): String = stringResource(
     when (length) {
+        QuizLength.MIXED -> R.string.length_mixed
         QuizLength.WARM_UP -> R.string.length_warm_up
         QuizLength.BENCH_DEMO -> R.string.length_bench_demo
         QuizLength.FULL_MOCK -> R.string.length_full_mock

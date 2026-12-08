@@ -42,11 +42,16 @@ own webview.
 - **Quizzes** that behave like the web quiz:
   - questions shuffled, answer options shuffled;
   - picks spread across topics (a stratified round-robin), so a short exam still covers every topic;
-  - lengths: Warm-up 12, Bench demo 25, Full mock 45, Everything, and **My weak spots**
-    (the most-missed questions, worst first);
+  - length: a **slider** from 1 question to every question the topics leave (20 to start with), plus
+    **My weak spots** (the most-missed questions, worst first);
   - topic chips with counts, and a **Demo-asked only** chip when a pack tags questions `demo-asked`;
+    **Deselect all** to pick one or two topics, and **Clear filters** to switch everything back on;
+  - **the filters are kept**: topics switched off, Demo-asked only and the slider's number stay as you left them
+    for that pack or module, whether the quiz was started, cancelled or the app closed;
   - **tutor mode** (the answer, model answer, explanation and say-it box after each question)
     or **exam conditions** (change your answer until Next, feedback only at the end);
+  - **diagrams** with a question or as its answers, with parts highlighted or hidden
+    ("what goes in the masked block?"), drawn in theme colours and zoomable full screen;
   - **calculation variants**: questions sharing a `variantGroup` fill one slot, with a
     different instance (different numbers) each session;
   - **Don't know**: skip a question instead of guessing. It is marked for revision, apart from
@@ -62,7 +67,8 @@ own webview.
   quiz's weak-spot rule. Re-importing a newer version of a pack keeps history for question
   IDs that did not change.
 - **Notes viewer** with page swiping, pinch zoom (double-tap to toggle), a page indicator,
-  go to page, and the last page remembered. **Open in another app** hands the PDF to any
+  go to page, and the last page remembered. **The contents page is clickable**: tap an entry to
+  scroll to its section's heading (the PDF's own links work too). **Open in another app** hands the PDF to any
   other viewer.
 - **Speed reading** (secondary tool): read a notes PDF with RSVP, the reader from SpeedRead.
   Words flash at a fixed point, aligned on their optimal recognition point (the red letter).
@@ -83,7 +89,10 @@ own webview.
   and offline, follow the theme's text colour, and are read aloud as plain text by screen readers.
 - **Play together** (group game, Kahoot-style): on the quiz setup screen, tap **Play together**. Everyone on the
   same Wi-Fi joins from their own phone's browser by scanning the QR code, and on eduroam or any other network they
-  join an online room by its code (once the [relay](relay/README.md) is deployed). Everyone votes on each
+  join an online room by its code (once the [relay](relay/README.md) is deployed). **Join a game** in the app plays
+  someone else's game inside the app, and **Leave** takes you out, ready for the next one. The lobby lasts: the host
+  picks **Play another quiz** (or **Change quiz** in the lobby, or **Queue next quiz** mid-game) and its lobby opens
+  with everyone still in, so nobody joins again. Everyone votes on each
   question. The first player to join is the host and can run the game from their phone: start, reveal, next, end,
   and hand the role to someone else. Each step moves on by itself after 30 s. The reveal shows the right answer, each
   option's votes and the group's choice. There are points for speed and streaks, a leaderboard, a podium, and a
@@ -168,6 +177,25 @@ sub/superscripts, Greek, `\left|…\right|`, `\mathrm`, `\text`, matrices and so
 that cannot be parsed is shown as its LaTeX source in monospace. On import, unbalanced braces
 and unclosed `$$`, `\(` or `\[` are reported as warnings naming the question; answer-length
 checks measure the formula as shown, not its source.
+
+### Diagrams
+
+From 1.10.0 a pack can carry a `diagrams` list: small declarative drawings (a `canvas` of boxes
+and arrows, or an `axes` plot of curves, points and circles) that the
+study-pack-builder skill also draws into the notes PDF. The app draws them
+natively, in theme colours for light and dark, with a full-screen pinch-zoom view. Labels are
+plain Unicode and every diagram has an `alt` text for screen readers. Questions use them in
+three ways:
+
+| Field | Shows |
+|---|---|
+| `"diagram": "pz-resonator"` | the diagram under the prompt |
+| `"diagramView": {"highlight": ["p1"], "mask": ["beta"], "hide": [...], "patch": {"p1": {"at": [1.1, 0]}}, "alt": "…", "title": "…"}` | a changed copy for this question, by element `id`: highlighted elements glow and the rest fade, masked labels show "?", patched fields are replaced |
+| `"optionDiagrams": ["pz-a", {"diagram": "pz-a", "patch": {…}}, …]` | four diagrams as the answers, correct first; the answer texts become captions (`"optionCaptions": false` hides them) |
+
+The answer texts stay required, so older app versions, group games and screen readers still
+have a text version. Diagram problems are warnings, never errors: a diagram that cannot be drawn
+is left out and its question is asked as text. Group games skip questions with diagrams.
 
 **Notes PDFs** attach to a module automatically when a pack lists the file name in
 `pack.notes`, or when the file name starts with a module code
@@ -268,7 +296,7 @@ The relay's API, and why it is a relay rather than the Drive API, are in
 
 ## Install the APK
 
-1. Copy `StudyPack-1.9.2-release.apk` to your phone (Android 8.0 or newer). The APK comes
+1. Copy `StudyPack-1.10.0-release.apk` to your phone (Android 8.0 or newer). The APK comes
    from a [CI run's](../../actions) artifacts or from a local build (below).
 2. Open it and allow installs from that source when prompted.
 3. Tap **Load sample pack** to try it, or **Import** to pick your own packs and notes.
@@ -283,7 +311,7 @@ Requirements: JDK 17+ (JDK 21 recommended) and the Android SDK with platform 37
 (`ANDROID_HOME` or `local.properties`). The Gradle wrapper downloads everything else.
 
 ```bash
-./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.9.2-release.apk
+./gradlew assembleRelease   # → app/build/outputs/apk/release/StudyPack-1.10.0-release.apk
 ./gradlew assembleDebug     # → debug build (installs alongside release as "…studypack.debug")
 ./gradlew lint test         # static analysis + all unit, Robolectric and Compose UI tests
 ```
@@ -343,7 +371,8 @@ correct answer tracked through the shuffle, seeded sessions reproducible).
 ## Continuous integration
 
 `.github/workflows/android.yml` runs lint, all tests and `assembleRelease` on every pull
-request and push to `main`, and uploads the APK as a build artifact.
+request and push to `main`, and uploads the APK, the screens drawn by `ScreenRenderTest` and the
+Room schemas as build artifacts.
 
 ## History
 

@@ -1,6 +1,7 @@
 package io.github.fianna76.studypack.quiz
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // Wire format of `.studypack.json` (schemaVersion 1). Every field is optional here so that a
 // missing field becomes a clear validation error naming the question, not a decoding failure.
@@ -12,6 +13,8 @@ internal data class PackFileDto(
     val pack: PackInfoDto? = null,
     val topics: List<TopicDto>? = null,
     val questions: List<QuestionDto>? = null,
+    /** Read leniently by [Diagrams.read], so a bad diagram never refuses the pack. */
+    val diagrams: JsonElement? = null,
 )
 
 @Serializable
@@ -48,4 +51,9 @@ internal data class QuestionDto(
     val variantGroup: String? = null,
     val source: String? = null,
     val tags: List<String>? = null,
+    // Diagrams: read leniently, so a mistake here is a warning and the question still imports.
+    val diagram: JsonElement? = null,
+    val diagramView: JsonElement? = null,
+    val optionDiagrams: JsonElement? = null,
+    val optionCaptions: JsonElement? = null,
 )

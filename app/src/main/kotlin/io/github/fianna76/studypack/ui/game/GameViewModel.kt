@@ -22,7 +22,9 @@ import io.github.fianna76.studypack.ui.navigation.GameRoute
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -42,6 +44,8 @@ data class GameUiState(
     val onlineStatus: RelayConnection.Status? = null,
     /** The relay's address, or `null` when none is set up. */
     val relay: String? = null,
+    /** The title of the quiz queued to play next, once this one ends. */
+    val upNext: String? = null,
 ) {
     val isOnline: Boolean get() = onlineStatus == RelayConnection.Status.ONLINE
 }
@@ -61,6 +65,8 @@ class GameViewModel(
     /** The online relay's address, or `null` for local network only. */
     private val relayUrl: suspend () -> String? = { null },
     private val saveRelayUrl: suspend (String) -> Unit = {},
+    /** Quizzes set up to play next in this game ("Play another quiz"), opened in the same lobby. */
+    private val nextGames: Flow<GameRoute> = emptyFlow(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -71,12 +77,15 @@ class GameViewModel(
     private var online: RelayConnection? = null
     private var lastBroadcast = 0L
 
+    /** The quiz queued while one was being played: its title and questions. */
+    private var queued: Pair<String, List<GameQuestion>>? = null
+
     init {
         viewModelScope.launch { open() }
     }
 
     private suspend fun open() {
-        val questions = buildQuestions()
+        val questions = buildQuestions(route)
         if (questions.isEmpty()) {
             _uiState.value = GameUiState(loading = false, error = "No questions to ask.")
             return
@@ -120,6 +129,7 @@ class GameViewModel(
         )
         withContext(io) { online?.start() }
         publish()
+        viewModelScope.launch { nextGames.collect { queue(it) } }
         viewModelScope.launch {
             while (true) {
                 delay(TICK_MS)
@@ -128,13 +138,14 @@ class GameViewModel(
         }
     }
 
-    private suspend fun buildQuestions(): List<GameQuestion> {
+    private suspend fun buildQuestions(route: GameRoute): List<GameQuestion> {
         val content = repository.quizContent(route.packIds)
-        val pool = SessionBuilder.filterPool(content.questions, route.topicIds?.toSet(), route.demoAskedOnly)
+        // Players' phones show text only, so questions built around a diagram are left out of games.
+        val pool = SessionBuilder.filterPool(content.questions.filter { it.diagrams == null }, route.topicIds?.toSet(), route.demoAskedOnly)
         val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.WARM_UP)
         val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
         val history = if (needsHistory) repository.history(route.packIds) else emptyMap()
-        return SessionBuilder.build(pool, length, history, Random(route.seed)).map { sq ->
+        return SessionBuilder.build(pool, length, history, Random(route.seed), route.count).map { sq ->
             GameQuestion(
                 prompt = sq.question.prompt,
                 options = sq.options,
@@ -195,6 +206,32 @@ class GameViewModel(
         _uiState.value = _uiState.value.copy(state = PublicState.from(game.publicState(now)))
     }
 
+    /**
+     * The next quiz of this game: in the lobby or after the final results, its lobby opens straight away, with everyone
+     * still in it; mid-quiz it waits until this one ends ([openQueued]).
+     */
+    private suspend fun queue(next: GameRoute) {
+        val game = engine ?: return
+        val questions = buildQuestions(next)
+        if (questions.isEmpty()) return
+        if (game.phase == GamePhase.LOBBY || game.phase == GamePhase.END) {
+            queued = null
+            _uiState.value = _uiState.value.copy(upNext = null)
+            act { game.load(next.title, questions) }
+        } else {
+            queued = next.title to questions
+            _uiState.value = _uiState.value.copy(upNext = next.title)
+        }
+    }
+
+    /** Opens the lobby of the quiz queued to play next. */
+    fun openQueued() {
+        val (title, questions) = queued ?: return
+        queued = null
+        _uiState.value = _uiState.value.copy(upNext = null)
+        act { engine?.load(title, questions) }
+    }
+
     fun setDuration(ms: Long) = act { engine?.setDuration(ms) }
 
     fun start() = act { engine?.start(clock()) }
@@ -236,6 +273,7 @@ class GameViewModel(
                     app.assets,
                     relayUrl = { app.container.gameSettings.currentRelay() },
                     saveRelayUrl = { app.container.gameSettings.setRelay(it) },
+                    nextGames = app.container.nextGame,
                 )
             }
         }

@@ -56,6 +56,8 @@ fun LibraryScreen(
     onOpenModule: (String) -> Unit,
     onOpenSync: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
+    /** Plays someone else's group game, in the app, at this address. */
+    onJoinGame: (String) -> Unit = {},
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,6 +76,7 @@ fun LibraryScreen(
         onOpenSync = onOpenSync,
         onOpenAlarms = onOpenAlarms,
         joinRelay = relay,
+        onJoinGame = onJoinGame,
     )
 }
 
@@ -88,15 +91,15 @@ fun LibraryContent(
     onOpenSync: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
     joinRelay: String? = null,
+    onJoinGame: (String) -> Unit = {},
 ) {
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var joining by rememberSaveable { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
     if (joining) {
         io.github.fianna76.studypack.ui.game.JoinGameDialog(
             onJoin = { url ->
                 joining = false
-                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                onJoinGame(url)
             },
             onDismiss = { joining = false },
             relay = joinRelay,

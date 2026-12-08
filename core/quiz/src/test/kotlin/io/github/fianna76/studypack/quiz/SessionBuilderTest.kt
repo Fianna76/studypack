@@ -26,6 +26,21 @@ class SessionBuilderTest {
     }
 
     @Test
+    fun mixedAsksAsManyAsTheSliderSaysAcrossTopics() {
+        val pool = TestPacks.questions(topics = 10, perTopic = 8)
+        for (count in listOf(1, 10, 37, 80)) {
+            val session = SessionBuilder.build(pool, QuizLength.MIXED, emptyMap(), Random(count), count)
+            assertEquals(count, session.size)
+            assertEquals(count, SessionBuilder.sessionSize(pool, QuizLength.MIXED, emptyMap(), count))
+            assertEquals(session.size, session.map { it.question.key }.toSet().size)
+            if (count >= 10) assertEquals(10, session.map { it.question.topicId }.toSet().size)
+        }
+        // More than the pool holds asks everything; no count asks everything too.
+        assertEquals(80, SessionBuilder.build(pool, QuizLength.MIXED, emptyMap(), Random(1), 500).size)
+        assertEquals(80, SessionBuilder.build(pool, QuizLength.MIXED, emptyMap(), Random(1)).size)
+    }
+
+    @Test
     fun ecgBenchDemoCoversAllTenTopics() {
         repeat(1_000) { seed ->
             val session = SessionBuilder.build(ecg.questions, QuizLength.BENCH_DEMO, emptyMap(), Random(seed))

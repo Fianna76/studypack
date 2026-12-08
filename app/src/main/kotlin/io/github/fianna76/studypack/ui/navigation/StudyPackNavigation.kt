@@ -13,6 +13,8 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.fianna76.studypack.ui.alarm.AlarmEditScreen
 import io.github.fianna76.studypack.ui.alarm.AlarmsScreen
 import io.github.fianna76.studypack.ui.game.GameScreen
+import io.github.fianna76.studypack.ui.game.NextQuizScreen
+import io.github.fianna76.studypack.ui.game.PlayerScreen
 import io.github.fianna76.studypack.ui.library.LibraryScreen
 import io.github.fianna76.studypack.ui.module.ModuleScreen
 import io.github.fianna76.studypack.ui.pdf.PdfScreen
@@ -30,9 +32,16 @@ data object LibraryRoute : NavKey
 @Serializable
 data class ModuleRoute(val moduleCode: String) : NavKey
 
-/** Quiz setup for every pack in a module, or for one pack ([packId]). */
+/**
+ * Quiz setup for every pack in a module, or for one pack ([packId]). [forGame]: setting up the next quiz of the group
+ * game being hosted, which opens in its lobby.
+ */
 @Serializable
-data class SetupRoute(val moduleCode: String, val packId: String? = null) : NavKey
+data class SetupRoute(val moduleCode: String, val packId: String? = null, val forGame: Boolean = false) : NavKey
+
+/** Picking the next quiz of the group game being hosted (a module or a pack); its setup screen comes next. */
+@Serializable
+data object NextQuizRoute : NavKey
 
 /**
  * A quiz session. Everything needed to rebuild it is here (the [seed] makes it reproducible);
@@ -48,6 +57,8 @@ data class QuizRoute(
     /** A [io.github.fianna76.studypack.quiz.QuizLength] name, ignored for retries. */
     val length: String,
     val examMode: Boolean,
+    /** The number of questions for the MIXED length (the slider); `null` for all. */
+    val count: Int? = null,
     /** For "retry missed": the encoded keys of the questions to ask again. */
     val retryKeys: List<String> = emptyList(),
     val seed: Long,
@@ -64,8 +75,14 @@ data class GameRoute(
     val topicIds: List<String>? = null,
     val demoAskedOnly: Boolean = false,
     val length: String,
+    /** The number of questions for the MIXED length (the slider); `null` for all. */
+    val count: Int? = null,
     val seed: Long,
 ) : NavKey
+
+/** Someone else's group game, played inside the app: the host's player page at [url]. */
+@Serializable
+data class PlayerRoute(val url: String) : NavKey
 
 /** Drive sync settings and status. */
 @Serializable
@@ -122,6 +139,7 @@ fun StudyPackNavigation(
                     onOpenModule = { backStack.navigate(ModuleRoute(it)) },
                     onOpenSync = { backStack.navigate(SyncRoute) },
                     onOpenAlarms = { backStack.navigate(AlarmsRoute) },
+                    onJoinGame = { backStack.navigate(PlayerRoute(it)) },
                 )
             }
             entry<ModuleRoute> { route ->
@@ -137,9 +155,12 @@ fun StudyPackNavigation(
                 SetupScreen(
                     moduleCode = route.moduleCode,
                     packId = route.packId,
+                    forGame = route.forGame,
                     onBack = { backStack.removeLastOrNull() },
                     onStart = { backStack.navigate(it) },
                     onPlayTogether = { backStack.navigate(it) },
+                    // Back to the game, whose lobby now has the quiz set up here.
+                    onQueued = { while (backStack.size > 1 && backStack.last() !is GameRoute) backStack.removeLastOrNull() },
                 )
             }
             entry<QuizRoute> { route ->
@@ -154,7 +175,16 @@ fun StudyPackNavigation(
                 )
             }
             entry<GameRoute> { route ->
-                GameScreen(route = route, onExit = { backStack.removeLastOrNull() })
+                GameScreen(route = route, onExit = { backStack.removeLastOrNull() }, onPickNext = { backStack.navigate(NextQuizRoute) })
+            }
+            entry<NextQuizRoute> {
+                NextQuizScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onPick = { code, packId -> backStack.navigate(SetupRoute(code, packId, forGame = true)) },
+                )
+            }
+            entry<PlayerRoute> { route ->
+                PlayerScreen(url = route.url, onLeave = { backStack.removeLastOrNull() })
             }
             entry<AlarmsRoute> {
                 AlarmsScreen(

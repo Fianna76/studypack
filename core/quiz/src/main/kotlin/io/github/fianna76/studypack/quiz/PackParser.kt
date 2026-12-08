@@ -4,8 +4,10 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -36,7 +38,8 @@ data class PackParseResult(
 /**
  * Reads and validates `.studypack.json` files (`format: "studypack-mcq"`, `schemaVersion: 1`).
  *
- * Unknown fields are ignored, so packs from newer generators still import. Missing or invalid
+ * Unknown fields are ignored, so packs from newer generators still import. Diagrams are optional
+ * and read leniently: a problem with one is a warning and never refuses the pack. Missing or invalid
  * required fields are errors, and the pack is refused. Over-long text and other soft problems
  * are warnings: the pack is imported anyway.
  */
@@ -164,10 +167,11 @@ object PackParser {
         fun run(): PackParseResult {
             val info = packInfo()
             val topics = topics()
-            val questions = questions(info?.id, topics.mapTo(HashSet()) { it.id })
+            val diagrams = diagrams()
+            val questions = questions(info?.id, topics.mapTo(HashSet()) { it.id }, diagrams.associateBy { it.id })
             if (questions.isNotEmpty()) crossChecks(questions, topics)
             val hasErrors = issues.any { it.severity == Severity.ERROR }
-            val pack = if (!hasErrors && info != null) StudyPack(info, topics, questions) else null
+            val pack = if (!hasErrors && info != null) StudyPack(info, topics, questions, diagrams) else null
             return PackParseResult(pack, issues.toList())
         }
 
@@ -244,17 +248,108 @@ object PackParser {
             }.distinctBy { it.id }
         }
 
-        private fun questions(packId: String?, topicIds: Set<String>): List<Question> {
+        /** The pack's diagrams. Problems are warnings: a diagram that can't be drawn is left out, never the pack. */
+        private fun diagrams(): List<Diagram> {
+            val raw = when (val element = dto.diagrams) {
+                null, is JsonNull -> return emptyList()
+                is JsonArray -> element
+                else -> {
+                    warning("\"diagrams\" must be a list; the diagrams are left out.", field = "diagrams")
+                    return emptyList()
+                }
+            }
+            val seen = HashSet<String>()
+            return raw.mapNotNull { element ->
+                val problems = ArrayList<String>()
+                val diagram = Diagrams.read(element, problems)
+                problems.forEach { warning(it.replaceFirstChar(Char::uppercaseChar), field = "diagrams") }
+                when {
+                    diagram == null -> null
+                    !seen.add(diagram.id) -> {
+                        warning("Diagram \"${diagram.id}\" appears more than once; only the first is used.", field = "diagrams[].id")
+                        null
+                    }
+                    else -> diagram
+                }
+            }
+        }
+
+        /**
+         * A question's `diagram`, `diagramView`, `optionDiagrams` and `optionCaptions`. Problems are
+         * warnings: the question is still asked, with its text, without the diagram that failed.
+         */
+        private fun questionDiagrams(q: QuestionDto, id: String?, name: String, diagrams: Map<String, Diagram>): QuestionDiagrams? {
+            fun warn(message: String, field: String) = warning("$name: $message", id, field)
+            val diagram = q.diagram
+            val promptId = when {
+                diagram == null || diagram is JsonNull -> null
+                diagram is JsonPrimitive && diagram.isString -> diagram.content.trim().ifEmpty { null }
+                else -> {
+                    warn("\"diagram\" must be a diagram id.", "questions[].diagram")
+                    null
+                }
+            }
+
+            fun view(element: JsonElement?, default: String?, field: String): DiagramView? {
+                val problems = ArrayList<String>()
+                val read = Diagrams.readView(element, default, problems)
+                val diagram = read?.let { diagrams[it.diagram] }
+                if (read != null && diagram == null) problems += "diagram \"${read.diagram}\" is not in \"diagrams\"."
+                val checked = diagram?.let { Diagrams.check(it, read, problems) }
+                problems.forEach { warn(it, field) }
+                return checked
+            }
+
+            val prompt = if (promptId != null || q.diagramView.let { it != null && it !is JsonNull }) {
+                view(q.diagramView, promptId, "questions[].diagram").also {
+                    if (it == null) warn("its diagram is not shown; make sure the prompt makes sense without it.", "questions[].diagram")
+                }
+            } else {
+                null
+            }
+
+            val options = when (val o = q.optionDiagrams) {
+                null, is JsonNull -> null
+                is JsonArray -> if (o.size != DISTRACTOR_COUNT + 1) {
+                    warn("\"optionDiagrams\" needs ${DISTRACTOR_COUNT + 1} entries (correct answer first, then the distractors); found ${o.size}. The answers are shown as text.", "questions[].optionDiagrams")
+                    null
+                } else {
+                    val views = o.map { view(it, null, "questions[].optionDiagrams") }
+                    if (views.any { it == null }) {
+                        warn("an answer diagram can't be drawn, so the answers are shown as text.", "questions[].optionDiagrams")
+                        null
+                    } else {
+                        views.filterNotNull()
+                    }
+                }
+                else -> {
+                    warn("\"optionDiagrams\" must be a list of ${DISTRACTOR_COUNT + 1} diagram views.", "questions[].optionDiagrams")
+                    null
+                }
+            }
+            val captions = (q.optionCaptions as? JsonPrimitive)?.booleanOrNull ?: true
+            if (prompt == null && options == null) return null
+            return QuestionDiagrams(prompt, options, captions)
+        }
+
+        private fun questions(packId: String?, topicIds: Set<String>, diagrams: Map<String, Diagram>): List<Question> {
             val list = dto.questions
             if (list.isNullOrEmpty()) {
                 error("\"questions\" is missing or empty. A pack needs at least one question.", field = "questions")
                 return emptyList()
             }
             val ids = HashSet<String>()
-            return list.mapIndexedNotNull { i, q -> question(i, q, packId.orEmpty(), topicIds, ids) }
+            return list.mapIndexedNotNull { i, q -> question(i, q, packId.orEmpty(), topicIds, ids, diagrams) }
         }
 
-        private fun question(index: Int, q: QuestionDto, packId: String, topicIds: Set<String>, ids: MutableSet<String>): Question? {
+        private fun question(
+            index: Int,
+            q: QuestionDto,
+            packId: String,
+            topicIds: Set<String>,
+            ids: MutableSet<String>,
+            diagrams: Map<String, Diagram>,
+        ): Question? {
             val id = q.id?.trim()?.ifEmpty { null }
             val name = if (id != null) "Question $id" else "Question #${index + 1}"
             val before = issues.count { it.severity == Severity.ERROR }
@@ -312,6 +407,8 @@ object PackParser {
                 MathMarkup.problems(text.orEmpty()).forEach { warn("in the $label, $it.", "questions[].math") }
             }
 
+            val questionDiagrams = questionDiagrams(q, id, name, diagrams)
+
             val failed = issues.count { it.severity == Severity.ERROR } > before
             if (failed || id == null || topic == null || prompt == null || correct == null || explanation == null) return null
             return Question(
@@ -328,6 +425,7 @@ object PackParser {
                 variantGroup = q.variantGroup.clean(),
                 source = q.source.clean(),
                 tags = q.tags.orEmpty().mapNotNull { it.clean() }.distinct(),
+                diagrams = questionDiagrams,
             )
         }
 

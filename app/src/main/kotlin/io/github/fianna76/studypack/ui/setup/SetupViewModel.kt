@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.data.QuizContent
 import io.github.fianna76.studypack.data.StudyRepository
+import io.github.fianna76.studypack.data.settings.QuizFilterStore
+import io.github.fianna76.studypack.data.settings.SavedFilters
 import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizLength
@@ -25,20 +27,25 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 data class TopicChip(val id: String, val name: String, val count: Int)
 
 /** A quiz length on the setup screen. [count] is how many questions it would ask, where that varies. */
-data class LengthOption(val length: QuizLength, val enabled: Boolean, val count: Int? = null)
+data class LengthOption(val length: QuizLength, val enabled: Boolean, val count: Int? = null, val max: Int? = null)
 
 data class SetupUiState(
     val isLoading: Boolean = true,
     /** The pack's title when quizzing one pack, otherwise `null` (all packs in the module). */
     val packTitle: String? = null,
     val lengths: List<LengthOption> = emptyList(),
-    val length: QuizLength = QuizLength.BENCH_DEMO,
+    val length: QuizLength = QuizLength.MIXED,
+    /** The number of questions on the slider ([QuizLength.MIXED]), 1 to [maxCount]. */
+    val count: Int = 0,
+    /** Every question the filters leave (variant groups count once): the slider's end. */
+    val maxCount: Int = 0,
     val topics: List<TopicChip> = emptyList(),
     val selectedTopics: Set<String> = emptySet(),
     val demoAskedAvailable: Boolean = false,
@@ -51,11 +58,16 @@ data class SetupUiState(
     val sessionTopics: Int = 0,
 ) {
     val allTopicsSelected: Boolean get() = topics.isNotEmpty() && selectedTopics.size == topics.size
+
+    /** A topic is switched off or "Demo-asked only" is on: "Clear filters" has something to clear. */
+    val hasFilters: Boolean get() = !allTopicsSelected || demoAskedOnly
     val canStart: Boolean get() = !isLoading && sessionSize > 0
 }
 
 private data class Choices(
-    val length: QuizLength = QuizLength.BENCH_DEMO,
+    val length: QuizLength = QuizLength.MIXED,
+    /** The slider's number of questions; `null` for the default ([DEFAULT_COUNT], or all if fewer). */
+    val count: Int? = null,
     /** `null` until content loads, then every topic. */
     val topics: Set<String>? = null,
     val demoAskedOnly: Boolean = false,
@@ -70,7 +82,13 @@ class SetupViewModel(
     private val packId: String?,
     private val repository: StudyRepository,
     private val randomSeed: () -> Long = { Random.nextLong() },
+    /** Keeps the topic filters between visits; `null` forgets them when the screen closes. */
+    private val filters: QuizFilterStore? = null,
+    /** Hands a quiz to the group game being hosted, for its lobby ("Play another quiz"). */
+    private val queueGame: (GameRoute) -> Unit = {},
 ) : ViewModel() {
+
+    private val filterScope = QuizFilterStore.scope(moduleCode, packId)
 
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val choices = MutableStateFlow(Choices())
@@ -88,7 +106,11 @@ class SetupViewModel(
             val packIds = packId?.let(::listOf) ?: repository.packIdsInModule(moduleCode)
             val content = repository.quizContent(packIds)
             val title = packId?.let { repository.pack(it)?.title }
-            choices.update { it.copy(topics = content.topics.map { t -> t.id }.toSet()) }
+            val all = content.topics.map { t -> t.id }.toSet()
+            val saved = filters?.load(filterScope)
+            // The filters this setup last had, as long as they still leave a topic to ask about.
+            val topics = saved?.let { all - it.excludedTopics }?.takeIf { it.isNotEmpty() } ?: all
+            choices.update { it.copy(topics = topics, demoAskedOnly = saved?.demoAskedOnly ?: false, count = saved?.questionCount) }
             loaded.value = Loaded(packIds, title, content)
         }
     }
@@ -101,9 +123,18 @@ class SetupViewModel(
         val pool = SessionBuilder.filterPool(questions, selected, demoOnly)
         val weakAvailable = SessionBuilder.hasWeakSpots(pool, history)
         val markedAvailable = SessionBuilder.hasMarkedForRevision(pool, history)
-        val size = SessionBuilder.sessionSize(pool, choices.length, history)
+        val maxCount = SessionBuilder.slotCount(pool)
+        val count = (choices.count ?: DEFAULT_COUNT).coerceIn(minOf(1, maxCount), maxCount)
+        // A mode whose questions the filters no longer include falls back to the slider.
+        val length = when {
+            choices.length == QuizLength.WEAK_SPOTS && !weakAvailable -> QuizLength.MIXED
+            choices.length == QuizLength.MARKED_FOR_REVISION && !markedAvailable -> QuizLength.MIXED
+            choices.length in SLIDER_LENGTHS -> QuizLength.MIXED
+            else -> choices.length
+        }
+        val size = SessionBuilder.sessionSize(pool, length, history, count)
         val topicsInPool = pool.map { it.topicId }.toSet().size
-        val sessionTopics = when (choices.length) {
+        val sessionTopics = when (length) {
             QuizLength.EVERYTHING -> topicsInPool
             QuizLength.WEAK_SPOTS -> pool.filter { (history[it.key]?.wrong ?: 0) > 0 }.map { it.topicId }.toSet().size
             QuizLength.MARKED_FOR_REVISION -> pool.filter { history[it.key]?.isMarkedForRevision == true }.map { it.topicId }.toSet().size
@@ -113,16 +144,18 @@ class SetupViewModel(
         return SetupUiState(
             isLoading = false,
             packTitle = loaded.packTitle,
-            lengths = QuizLength.entries.map { length ->
-                when (length) {
-                    QuizLength.WEAK_SPOTS ->
-                        LengthOption(length, weakAvailable, SessionBuilder.sessionSize(pool, length, history).takeIf { weakAvailable })
-                    QuizLength.MARKED_FOR_REVISION ->
-                        LengthOption(length, markedAvailable, SessionBuilder.sessionSize(pool, length, history).takeIf { markedAvailable })
-                    else -> LengthOption(length, enabled = true)
-                }
-            },
-            length = choices.length,
+            lengths = listOf(
+                LengthOption(QuizLength.MIXED, enabled = maxCount > 0, count = count, max = maxCount),
+                LengthOption(QuizLength.WEAK_SPOTS, weakAvailable, SessionBuilder.sessionSize(pool, QuizLength.WEAK_SPOTS, history).takeIf { weakAvailable }),
+                LengthOption(
+                    QuizLength.MARKED_FOR_REVISION,
+                    markedAvailable,
+                    SessionBuilder.sessionSize(pool, QuizLength.MARKED_FOR_REVISION, history).takeIf { markedAvailable },
+                ),
+            ),
+            length = length,
+            count = count,
+            maxCount = maxCount,
             topics = loaded.content.topics.map { topic ->
                 TopicChip(topic.id, topic.name, SessionBuilder.slotCount(chipPool.filter { it.topicId == topic.id }))
             },
@@ -138,17 +171,50 @@ class SetupViewModel(
 
     fun selectLength(length: QuizLength) = choices.update { it.copy(length = length) }
 
-    fun toggleTopic(id: String) = choices.update {
+    /** Moves the slider: [count] questions, spread across the chosen topics. */
+    fun setCount(count: Int) {
+        val max = uiState.value.maxCount
+        choices.update { it.copy(length = QuizLength.MIXED, count = count.coerceIn(minOf(1, max), max)) }
+    }
+
+    /** The slider was let go: keeps its number for next time. */
+    fun saveCount() = persist(choices.value)
+
+    fun toggleTopic(id: String) = changeFilters {
         val current = it.topics.orEmpty()
         it.copy(topics = if (id in current) current - id else current + id)
     }
 
     fun selectAllTopics() {
-        val all = loaded.value?.content?.topics?.map { it.id }?.toSet() ?: return
-        choices.update { it.copy(topics = all) }
+        val all = allTopics() ?: return
+        changeFilters { it.copy(topics = all) }
     }
 
-    fun setDemoAskedOnly(on: Boolean) = choices.update { it.copy(demoAskedOnly = on) }
+    /** Switches every topic off, to pick one or two. */
+    fun deselectAllTopics() {
+        if (allTopics() == null) return
+        changeFilters { it.copy(topics = emptySet()) }
+    }
+
+    /** Every topic on and "Demo-asked only" off: no filters at all. */
+    fun clearFilters() {
+        val all = allTopics() ?: return
+        changeFilters { it.copy(topics = all, demoAskedOnly = false) }
+    }
+
+    fun setDemoAskedOnly(on: Boolean) = changeFilters { it.copy(demoAskedOnly = on) }
+
+    private fun allTopics(): Set<String>? = loaded.value?.content?.topics?.map { it.id }?.toSet()
+
+    /** Changes the filters and saves them at once, so they are kept whether or not a quiz starts. */
+    private fun changeFilters(change: (Choices) -> Choices) = persist(choices.updateAndGet(change))
+
+    private fun persist(choices: Choices) {
+        val all = allTopics() ?: return
+        val store = filters ?: return
+        val saved = SavedFilters(excludedTopics = all - choices.topics.orEmpty(), demoAskedOnly = choices.demoAskedOnly, questionCount = choices.count)
+        viewModelScope.launch { store.save(filterScope, saved) }
+    }
 
     fun setExamMode(on: Boolean) = choices.update { it.copy(examMode = on) }
 
@@ -163,6 +229,7 @@ class SetupViewModel(
             topicIds = if (state.allTopicsSelected) null else state.selectedTopics.toList(),
             demoAskedOnly = state.demoAskedOnly,
             length = state.length.name,
+            count = state.count.takeIf { state.length == QuizLength.MIXED },
             examMode = state.examMode,
             seed = randomSeed(),
         )
@@ -179,15 +246,35 @@ class SetupViewModel(
             topicIds = if (state.allTopicsSelected) null else state.selectedTopics.toList(),
             demoAskedOnly = state.demoAskedOnly,
             length = state.length.name,
+            count = state.count.takeIf { state.length == QuizLength.MIXED },
             seed = randomSeed(),
         )
     }
 
+    /** Sends a quiz with these settings to the group game being hosted; `false` if nothing would be asked. */
+    fun queueForGame(): Boolean {
+        val route = gameRoute() ?: return false
+        queueGame(route)
+        return true
+    }
+
     companion object {
+        /** Where the slider starts: 20 questions, or all of them if there are fewer. */
+        const val DEFAULT_COUNT = 20
+
+        /** The old fixed lengths, now the slider. */
+        private val SLIDER_LENGTHS = setOf(QuizLength.WARM_UP, QuizLength.BENCH_DEMO, QuizLength.FULL_MOCK, QuizLength.EVERYTHING)
+
         fun factory(moduleCode: String, packId: String?): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
-                SetupViewModel(moduleCode, packId, container.repository)
+                SetupViewModel(
+                    moduleCode,
+                    packId,
+                    container.repository,
+                    filters = container.quizFilters,
+                    queueGame = { container.nextGame.tryEmit(it) },
+                )
             }
         }
     }

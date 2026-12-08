@@ -17,14 +17,18 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   - files are checked by their content, not their name;
   - packs are imported before PDFs, so notes named in `pack.notes` attach to that pack's module;
   - every pack is validated;
-  - an equal or older version asks before replacing;
+  - an equal or older version asks before replacing, except the same version with diagrams over a copy without them;
   - history is kept for question IDs that didn't change.
 - **Library by module:** notes and packs side by side, with last and best scores and how many questions are marked for
   revision. You can delete a pack, a notes PDF or a whole module.
 - **Quizzes:**
-  - Warm-up 12, Bench demo 25, Full mock 45, Everything, My weak spots and Marked for revision;
-  - topic chips and Demo-asked only;
+  - a length slider (1 to every question the topics leave), My weak spots and Marked for revision;
+  - topic chips and Demo-asked only, with **Deselect all** and **Clear filters**; the filters and the slider are
+    kept per pack or module, whether or not the quiz starts;
   - tutor mode or exam conditions;
+  - **diagrams** under a question or as its four answers, with parts highlighted, hidden or masked ("?"), drawn as SVG in
+    theme colours; click one to open it larger and zoom (buttons, **+**/**−** or Ctrl+wheel). Group games skip
+    diagram questions;
   - calculation variants;
   - **Don't know** (skip and mark for revision);
   - results by topic, with Retry missed and Retry skipped.
@@ -33,6 +37,9 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   fonts, and follows the theme.
 - **Notes viewer:** pages drawn by pdf.js as you scroll, zoom (**+**/**−**/**0**), go to page (**G**), and the page you
   were on is remembered.
+  - **Ctrl+F** (**⌘F**, or **/**) searches the notes' text, ignoring case and accents: matches are highlighted,
+    **Enter**/**Shift+Enter** (or **F3**, **Ctrl+G**) go to the next or previous one, **Esc** closes the search;
+  - the contents page is clickable: an entry scrolls to its section's heading (the PDF's own links work too).
 - **Speed reading** from the start or from the viewer's page (**S**). It uses the same section detection as Android:
   - reading starts at section 1 and skips the title page, contents and sources;
   - a sections list (**L**);
@@ -43,7 +50,8 @@ The same as the Android app (see the main README), adapted for a keyboard and a 
   same network join by QR code or address in any browser and vote. With the [relay](../relay/README.md), players on
   eduroam or any other network join an online room by its code. The first to join is the host and can run the game
   from their phone (and hand that on), each step moves on by itself after 30 s, and everyone can review every question
-  at the end. The reveal shows the votes and the group's choice,
+  at the end. **Play another quiz** (or **Change quiz** in the lobby, **Queue next quiz** mid-game) opens the next
+  quiz's lobby with everyone still in. **Join a game** plays someone else's game in the app; **Leave** takes you out. The reveal shows the votes and the group's choice,
   followed by points, a leaderboard and a podium. Show this window on a projector. See
   [`../docs/GROUP_GAME.md`](../docs/GROUP_GAME.md). Windows asks once whether StudyPack may accept connections: allow it
   on private networks.
@@ -63,9 +71,9 @@ Installers come from the **Desktop** workflow's build artifacts (Actions → Des
 
 | | File | Notes |
 |---|---|---|
-| Windows 10/11 | `StudyPack_1.3.1_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
-| macOS 11+ | `StudyPack_1.3.1_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
-| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.3.1_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
+| Windows 10/11 | `StudyPack_1.4.0_x64-setup.exe` (or the `.msi`) | Installs for the current user, no admin needed. The build is unsigned, so SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. WebView2 is built into Windows 10/11. |
+| macOS 11+ | `StudyPack_1.4.0_universal.dmg` | Apple silicon and Intel. Unsigned: the first time, right-click the app → **Open** → **Open**. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/StudyPack.app` once. |
+| Linux | `.deb` (Debian, Ubuntu) or `.AppImage` | `sudo apt install ./StudyPack_1.4.0_amd64.deb`, or `chmod +x` the AppImage and run it. Needs WebKitGTK 4.1, which the .deb pulls in. |
 
 ## Build
 
@@ -91,7 +99,8 @@ and the speed reader. It needs Playwright and a Chromium.
 
 ```
 src/engine/   Pure TypeScript, shared logic with no DOM: the pack format and validator, sessions and scoring, LaTeX
-              (study.ts, shared with studyreels), speed reading (rsvp.ts, a port of core/rsvp) and notes sections
+              (study.ts, shared with studyreels), diagrams (diagram.ts: reading, question views, layout and SVG, a
+              port of core/quiz Diagram.kt and DiagramScene.kt), speed reading (rsvp.ts, a port of core/rsvp) and notes sections
               (notes.ts, a port of NotesStructure). node runs these files directly for the tests.
 src/data/     IndexedDB storage (db.ts), the import pipeline (importer.ts), pdf.js (pdf.ts, loaded on first use) and
               Drive sync (sync.ts).

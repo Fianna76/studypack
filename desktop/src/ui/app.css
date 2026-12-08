@@ -763,6 +763,7 @@ input[aria-invalid='true'] {
     gap: 12px;
 }
 .pdf-page {
+    position: relative;
     background: #fff;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
     flex: none;
@@ -1249,4 +1250,197 @@ input[aria-invalid='true'] {
 .relay-setting {
     text-align: left;
     margin-top: 12px;
+}
+
+/* Quiz setup: the number of questions */
+.count-slider {
+    width: calc(100% - 48px);
+    margin: 4px 24px 10px;
+    accent-color: var(--primary);
+}
+
+/* Notes viewer: contents entries and the PDF's own links */
+.pdf-link {
+    position: absolute;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+.pdf-link:hover,
+.pdf-link:focus-visible {
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+    outline: none;
+}
+
+/* Notes viewer: search (Ctrl+F) */
+.pdf-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+}
+.pdf-search input {
+    flex: 1;
+    max-width: 420px;
+    font: inherit;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+}
+.pdf-search-count {
+    min-width: 6em;
+    font-variant-numeric: tabular-nums;
+}
+.pdf-hit {
+    position: absolute;
+    pointer-events: none;
+    background: rgb(255 200 0 / 0.38);
+    border-radius: 2px;
+}
+.pdf-hit.active {
+    background: rgb(255 140 0 / 0.55);
+    outline: 2px solid rgb(230 110 0);
+}
+
+/* "Play another quiz": modules and packs to pick from. */
+.pick-row {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.pick-row:hover {
+    border-color: var(--primary);
+}
+
+/* A game joined in the app: the host's player page. */
+.player-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: var(--surface);
+}
+/* Diagrams (engine/diagram.ts draws them as SVG with these colours). */
+:root {
+    --dg-ink: var(--text);
+    --dg-blue: #2b6cb0;
+    --dg-red: #c53030;
+    --dg-green: #2f855a;
+    --dg-orange: #c05621;
+    --dg-purple: #6b46c1;
+    --dg-grey: #718096;
+    --dg-axis: var(--text);
+    --dg-tick: var(--dim);
+    --dg-grid: var(--surface-3);
+    --dg-background: var(--surface);
+    --dg-glow: rgb(246 195 67 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --dg-blue: #63b3ed;
+        --dg-red: #fc8181;
+        --dg-green: #68d391;
+        --dg-orange: #f6ad55;
+        --dg-purple: #b794f4;
+        --dg-grey: #a0aec0;
+        --dg-glow: rgb(246 224 94 / 0.5);
+    }
+}
+.diagram svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: inherit;
+}
+.diagram .dg-label {
+    paint-order: stroke;
+    stroke: var(--dg-background);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+.diagram .dg-glow {
+    fill: none;
+    stroke: var(--dg-glow);
+    stroke-width: 8px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.quiz-diagram {
+    margin: 0 0 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+.diagram-open {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 560px;
+    padding: 10px;
+    border-radius: 14px;
+    border: 1px solid var(--surface-3);
+    background: var(--surface);
+    cursor: zoom-in;
+}
+.diagram-open .diagram svg {
+    max-height: 40vh;
+}
+.diagram-enlarge {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    color: var(--dim);
+    display: flex;
+}
+.options.diagram-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.option.with-diagram {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+.option-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 24px;
+}
+.option.with-diagram .diagram {
+    border-radius: 8px;
+    background: var(--surface);
+    padding: 4px;
+}
+.diagram-pan {
+    overflow: auto;
+    max-height: 60vh;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 8px;
+}
+.diagram-pan .diagram.large {
+    min-width: 100%;
+}
+.diagram-zoom {
+    min-width: 3.5em;
+    text-align: center;
+    align-self: center;
+}
+.review-diagram {
+    max-width: 360px;
+    margin: 6px 0;
+}
+@media (max-width: 560px) {
+    .options.diagram-options {
+        grid-template-columns: 1fr;
+    }
 }

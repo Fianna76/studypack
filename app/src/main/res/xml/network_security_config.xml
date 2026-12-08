@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Plain HTTP is allowed because group games on the same Wi-Fi are served over it: by this app's own game server, and
+    by another player's phone or laptop that "Join a game" opens inside the app (at whatever local address it has).
+    Drive sync refuses relay addresses that are not https:// (DriveRelay), and the online relay is always https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

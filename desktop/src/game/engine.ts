@@ -119,8 +119,9 @@ export function pointsFor(ms: number, durationMs: number, streak: number): numbe
 }
 
 export class GameEngine {
-    readonly title: string;
-    readonly questions: GameQuestion[];
+    /** The quiz being played; `load` replaces it with the next one, in the same lobby. */
+    title: string;
+    questions: GameQuestion[];
     durationMs: number;
     phase: GamePhase = 'lobby';
     q = -1;
@@ -168,6 +169,24 @@ export class GameEngine {
         if (this.hostId === id) this.hostId = this.players.keys().next().value ?? null;
     }
 
+    /**
+     * The next quiz, in the same room: everyone stays in, back in the lobby with scores at 0, with the same host and
+     * time per question. Players don't need to join again.
+     */
+    load(title: string, questions: GameQuestion[]) {
+        this.title = title;
+        this.questions = questions;
+        this.phase = 'lobby';
+        this.q = -1;
+        this.results = [];
+        for (const p of this.players.values()) {
+            p.score = 0;
+            p.streak = 0;
+            p.answers.clear();
+            p.points.clear();
+        }
+    }
+
     /** Makes another player the host. */
     transferHost(to: string): boolean {
         if (!this.players.has(to)) return false;
@@ -182,10 +201,16 @@ export class GameEngine {
     }
 
     /**
-     * A control from a player's phone: only the host's count. Actions: start, reveal (end the question now), next,
-     * end, transfer (`arg`: the new host's ID), duration (`arg`: milliseconds). Returns whether anything changed.
+     * A control from a player's phone. Any player can leave (the app's in-app player does when its Leave is tapped);
+     * the rest count from the host only. Actions: start, reveal (end the question now), next, end, transfer (`arg`: the
+     * new host's ID), duration (`arg`: milliseconds). Returns whether anything changed.
      */
     control(id: string, action: string, arg: string | number | null, now: number): boolean {
+        if (action === 'leave') {
+            if (!this.players.has(id)) return false;
+            this.remove(id);
+            return true;
+        }
         if (id !== this.hostId) return false;
         const before = `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}`;
         if (action === 'start') this.start(now);

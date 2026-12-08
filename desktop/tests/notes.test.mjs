@@ -116,4 +116,66 @@ test('note titles and modules', () => {
     assert.equal(N.moduleForNotes('random.pdf', [], ['EE5105']), null);
 });
 
+test('contents links: each entry leads to its section, nested entries included', () => {
+    const links = N.contentsLinks([titlePage, contentsPage(), ...body]);
+    assert.deepEqual(
+        links.map((l) => [l.contentsPage, l.line.replace(/ \.+ \d+$/, ''), l.targetPage, l.heading]),
+        [
+            [1, '1. The big picture', 2, '1. The big picture'],
+            [1, '2. Requirements', 2, '2. Requirements'],
+            [1, '3. CMRR', 3, '3. CMRR'],
+            [1, '3.1 Mechanisms', 3, '3.1 Mechanisms'],
+            [1, '4. Drill sheet', 4, '4. Drill sheet'],
+            [1, '5. Formula sheet', 5, '5. Formula sheet'],
+            [1, 'Sources', 5, 'Sources'],
+        ],
+    );
+});
+test('contents links: an entry whose heading is missing goes by its printed page, offset like the others', () => {
+    const renamed = [...body];
+    renamed[2] = page(5, 'Practice', 'Why does CMRR peak near 5 Hz? Mismatch below, stray capacitance above.');
+    const link = N.contentsLinks([titlePage, contentsPage(), ...renamed]).find((l) => l.line.startsWith('4. Drill sheet'));
+    // Printed page 5 is the PDF's fifth page (index 4): the entries found agree that printed n is index n - 1.
+    assert.deepEqual([link.targetPage, link.heading], [4, null]);
+});
+test('no contents page, no contents links', () => {
+    assert.deepEqual(N.contentsLinks(body), []);
+});
+test('contents links are placed on their lines, with the heading as the place to scroll to', () => {
+    const entries = [
+        { contentsPage: 1, line: '1. Intro ........ 3', targetPage: 2, heading: '1. Intro' },
+        { contentsPage: 1, line: '2. Method ........ 4', targetPage: 3, heading: '2. Method' },
+    ];
+    const placed = new Map([
+        [1, [
+            { text: 'Contents', left: 0.1, top: 0.1, right: 0.3, bottom: 0.13 },
+            { text: '1. Intro', left: 0.1, top: 0.2, right: 0.4, bottom: 0.22 },
+            { text: '2. Method . . . . 4', left: 0.1, top: 0.25, right: 0.9, bottom: 0.27 },
+        ]],
+        [3, [{ text: 'Preamble', left: 0.1, top: 0.1, right: 0.5, bottom: 0.12 }, { text: '2. Method', left: 0.1, top: 0.4, right: 0.4, bottom: 0.43 }]],
+    ]);
+    const links = N.placeContentsLinks(entries, placed);
+    assert.equal(links.length, 2);
+    assert.deepEqual([links[0].page, links[0].targetPage, links[0].targetTop], [1, 2, null]);
+    assert.ok(links[0].top < 0.2 && links[0].bottom > 0.22);
+    assert.deepEqual([links[1].targetPage, links[1].targetTop], [3, 0.4]);
+});
+test('search: case, accents and spacing ignored, highlighted over the matching characters', () => {
+    const item = (str, left, right, baseline) => ({ str, left, right, baseline, height: 0.02 });
+    const pages = [
+        [item('The CMRR of the', 0.1, 0.5, 0.2), item('amplifier', 0.52, 0.7, 0.2), item('Résumé', 0.1, 0.3, 0.3)],
+        [item('cmrr  again', 0.1, 0.4, 0.5)],
+    ];
+    const hits = N.searchPages(pages, 'cmrr');
+    assert.deepEqual(hits.map((h) => h.page), [0, 1]);
+    const [box] = hits[0].boxes;
+    // "CMRR" is characters 4–7 of the 15 in "The CMRR of the".
+    assert.ok(Math.abs(box.left - (0.1 + (0.4 * 4) / 15)) < 1e-9 && Math.abs(box.right - (0.1 + (0.4 * 8) / 15)) < 1e-9);
+    assert.equal(N.searchPages(pages, 'the amplifier').length, 1, 'a match across two items of a line');
+    assert.equal(N.searchPages(pages, 'the amplifier')[0].boxes.length, 2);
+    assert.equal(N.searchPages(pages, 'resume').length, 1);
+    assert.equal(N.searchPages(pages, 'CMRR again').length, 1);
+    assert.deepEqual(N.searchPages(pages, '   '), []);
+});
+
 await run('notes');

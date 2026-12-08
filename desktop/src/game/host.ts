@@ -209,4 +209,37 @@ export class HostSession {
         this.broadcast();
         this.changed();
     }
+
+    /** The quiz queued to play next while one was being played ("Play another quiz"). */
+    queued: { title: string; questions: GameQuestion[] } | null = null;
+
+    /**
+     * The next quiz of this game: in the lobby or after the final results its lobby opens straight away, with everyone
+     * still in it; mid-quiz it waits for this one to end ([openQueued]).
+     */
+    queue(title: string, questions: GameQuestion[]) {
+        if (!questions.length) return;
+        const phase = this.engine.phase;
+        if (phase === 'lobby' || phase === 'end') {
+            this.queued = null;
+            this.load(title, questions);
+        } else {
+            this.queued = { title, questions };
+            this.changed();
+        }
+    }
+
+    /** Opens the lobby of the quiz queued to play next. */
+    openQueued() {
+        const next = this.queued;
+        if (!next) return;
+        this.queued = null;
+        this.load(next.title, next.questions);
+    }
+
+    private load(title: string, questions: GameQuestion[]) {
+        this.engine.load(title, questions);
+        this.broadcast();
+        this.changed();
+    }
 }

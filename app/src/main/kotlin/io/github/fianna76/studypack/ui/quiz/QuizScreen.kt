@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -35,12 +36,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,11 +71,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.quiz.Answers
+import io.github.fianna76.studypack.quiz.Diagram
 import io.github.fianna76.studypack.quiz.MathMarkup
 import io.github.fianna76.studypack.quiz.MathSegment
 import io.github.fianna76.studypack.quiz.SessionQuestion
+import io.github.fianna76.studypack.ui.components.DiagramCanvas
+import io.github.fianna76.studypack.ui.components.DiagramDialog
 import io.github.fianna76.studypack.ui.components.EmptyState
 import io.github.fianna76.studypack.ui.components.MathText
+import io.github.fianna76.studypack.ui.components.QuizDiagram
 import io.github.fianna76.studypack.ui.navigation.QuizRoute
 import io.github.fianna76.studypack.ui.theme.StudyTheme
 import io.github.fianna76.studypack.ui.theme.tabular
@@ -258,6 +265,8 @@ private fun QuestionContent(state: QuizUiState, actions: QuizActions) {
                 limit = PROMPT_LIMIT,
                 style = MaterialTheme.typography.titleLarge,
             )
+            val diagrams = state.currentDiagrams
+            diagrams?.prompt?.let { key(question.question.key) { QuizDiagram(it, showTitle = it.title.isNotEmpty()) } }
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.options.forEachIndexed { i, text ->
                     OptionCard(
@@ -266,6 +275,8 @@ private fun QuestionContent(state: QuizUiState, actions: QuizActions) {
                         look = optionLook(state, question, i),
                         enabled = state.examMode || state.currentAnswer == null,
                         onClick = { actions.onChoose(i) },
+                        diagram = diagrams?.options?.get(question.optionOrder[i]),
+                        showCaption = diagrams?.optionCaptions ?: true,
                     )
                 }
             }
@@ -316,8 +327,20 @@ private fun optionLook(state: QuizUiState, question: SessionQuestion, index: Int
     else -> OptionLook.DIMMED
 }
 
+/**
+ * One answer. With a [diagram] the answer is the diagram, drawn under the letter, with [text] as
+ * its caption if [showCaption] (screen readers always get the text).
+ */
 @Composable
-internal fun OptionCard(letter: String, text: String, look: OptionLook, enabled: Boolean, onClick: () -> Unit) {
+internal fun OptionCard(
+    letter: String,
+    text: String,
+    look: OptionLook,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    diagram: Diagram? = null,
+    showCaption: Boolean = true,
+) {
     val colors = StudyTheme.colors
     val scheme = MaterialTheme.colorScheme
     val (container, content, border) = when (look) {
@@ -327,7 +350,11 @@ internal fun OptionCard(letter: String, text: String, look: OptionLook, enabled:
         OptionLook.WRONG -> Triple(colors.wrongContainer, colors.onWrongContainer, colors.wrong)
         OptionLook.DIMMED -> Triple(scheme.surfaceContainerLow, scheme.onSurface.copy(alpha = 0.6f), scheme.outlineVariant)
     }
-    val description = stringResource(R.string.quiz_option, letter, MathMarkup.plain(text))
+    val description = if (diagram == null) {
+        stringResource(R.string.quiz_option, letter, MathMarkup.plain(text))
+    } else {
+        stringResource(R.string.quiz_option_diagram, letter, MathMarkup.plain(text))
+    }
     val select = onClick
     val stateText = when (look) {
         OptionLook.RIGHT -> stringResource(R.string.quiz_option_correct)
@@ -360,12 +387,44 @@ internal fun OptionCard(letter: String, text: String, look: OptionLook, enabled:
                 }
             },
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = border.copy(alpha = 0.15f), contentColor = content, modifier = Modifier.size(32.dp)) {
-                Box(contentAlignment = Alignment.Center) { Text(letter, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+        if (diagram == null) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                LetterBadge(letter, border, content)
+                MathText(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
             }
-            MathText(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
+        } else {
+            var expanded by remember { mutableStateOf(false) }
+            Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LetterBadge(letter, border, content)
+                    Box(Modifier.padding(start = 12.dp).weight(1f)) {
+                        if (showCaption) MathText(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(painterResource(R.drawable.ic_open_in_full), contentDescription = stringResource(R.string.diagram_enlarge))
+                    }
+                }
+                DiagramCanvas(
+                    diagram,
+                    background = container,
+                    description = null,
+                    modifier = Modifier
+                        .padding(end = 8.dp, top = 4.dp)
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .alpha(if (look == OptionLook.DIMMED) 0.6f else 1f),
+                )
+            }
+            if (expanded) DiagramDialog(diagram, showTitle = false, onDismiss = { expanded = false })
         }
+    }
+}
+
+@Composable
+private fun LetterBadge(letter: String, border: Color, content: Color) {
+    Surface(shape = CircleShape, color = border.copy(alpha = 0.15f), contentColor = content, modifier = Modifier.size(32.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(letter, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
     }
 }
 
