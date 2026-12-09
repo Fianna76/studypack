@@ -1,6 +1,6 @@
 # StudyPack (alarms): sideload-only
 
-This is the **sideload-alarms** branch: Android 1.11.0, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
+This is the **sideload-alarms** branch: Android 1.11.1, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
 It's a separate app with a red icon, installed beside the everyday StudyPack (on the
 [main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads)) rather than over it. The two keep
 their own packs, history and settings: import your packs into this one too, or set up **⋮ → Drive sync** in it.
@@ -11,6 +11,9 @@ their own packs, history and settings: import your packs into this one too, or s
 - Choose how many right answers turn it off, and optionally how many wrong ones also do. Questions can come from
   all your packs, whole modules or single packs.
 - Each alarm can use one of the phone's alarm sounds or any audio file.
+
+**New in 1.11.1**: a ringing alarm now opens its questions over the lock screen by itself, so you can turn it off
+without unlocking the phone (1.11.0 only showed a notification there).
 
 **New in 1.11.0**, the same as the main app: **Memorise**, a flash-card helper for acronyms, definitions,
 formulas, parts of formulas, diagrams and their labelled parts, and lists whose order matters. Each item shows its
@@ -46,7 +49,7 @@ Even without notification access, StudyPack rings 10 seconds after the phone's n
 
 | Device | Download |
 |---|---|
-| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Android.apk) (StudyPack (alarms) 1.11.0). Installs beside the main StudyPack. Had 1.9.2 from this page? That was the old, combined build: uninstall it once you've moved to this one. |
+| **Android phone** | [StudyPack-Android.apk](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Android.apk) (StudyPack (alarms) 1.11.1). Installs beside the main StudyPack. Had 1.9.2 from this page? That was the old, combined build: uninstall it once you've moved to this one. |
 | **Windows 10/11** | [StudyPack-Windows-setup.exe](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Windows-setup.exe) (desktop 1.6.0, the same as on main; no alarms on desktop). If "Windows protected your PC" appears: **More info → Run anyway**. ([.msi version](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Windows.msi)) |
 | **Mac** | [StudyPack-macOS.dmg](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-macOS.dmg). The first time, right-click the app → **Open** → **Open**. |
 | **Linux (Ubuntu/Debian)** | [StudyPack-Linux.deb](https://github.com/Fianna76/studypack/raw/sideload-alarms/downloads/StudyPack-Linux.deb). Install with `sudo apt install ./StudyPack-Linux.deb`. |

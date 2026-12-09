@@ -229,8 +229,10 @@ class AlarmService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
+            // Not setSilent(): NotificationCompat puts silent notifications in a group whose alerts are suppressed,
+            // and Android then never fires the full-screen intent, so the questions didn't open over the lock screen.
+            // The channel itself has no sound or vibration; the service plays both.
             .setOnlyAlertOnce(true)
-            .setSilent(true)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
             .setDeleteIntent(repost)
