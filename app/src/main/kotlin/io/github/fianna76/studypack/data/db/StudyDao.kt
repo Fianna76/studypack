@@ -26,6 +26,7 @@ data class PackSummaryRow(
     val version: String,
     val description: String?,
     val questionCount: Int,
+    val memoriseCount: Int = 0,
 )
 
 @Dao
@@ -85,7 +86,8 @@ interface LibraryDao {
     @Query(
         """
         SELECT p.id, p.moduleCode, p.title, p.version, p.description,
-            (SELECT COUNT(*) FROM questions q WHERE q.packId = p.id) AS questionCount
+            (SELECT COUNT(*) FROM questions q WHERE q.packId = p.id) AS questionCount,
+            (SELECT COUNT(*) FROM memorise_items m WHERE m.packId = p.id) AS memoriseCount
         FROM packs p WHERE p.moduleCode = :moduleCode ORDER BY p.title COLLATE NOCASE
         """,
     )
@@ -133,6 +135,18 @@ interface LibraryDao {
     @Query("DELETE FROM diagrams WHERE packId = :packId")
     suspend fun deleteDiagrams(packId: String)
 
+    @Insert
+    suspend fun insertMemorise(items: List<MemoriseEntity>)
+
+    @Query("SELECT * FROM memorise_items WHERE packId IN (:packIds) ORDER BY packId, ordinal")
+    suspend fun memorise(packIds: Collection<String>): List<MemoriseEntity>
+
+    @Query("SELECT COUNT(*) FROM memorise_items WHERE packId = :packId")
+    suspend fun memoriseCount(packId: String): Int
+
+    @Query("DELETE FROM memorise_items WHERE packId = :packId")
+    suspend fun deleteMemorise(packId: String)
+
     @Query("DELETE FROM topics WHERE packId = :packId")
     suspend fun deleteTopics(packId: String)
 
@@ -153,6 +167,7 @@ interface LibraryDao {
         topics: List<TopicEntity>,
         questions: List<QuestionEntity>,
         diagrams: List<DiagramEntity> = emptyList(),
+        memorise: List<MemoriseEntity> = emptyList(),
     ) {
         val previous = pack(pack.id)
         removePackRows(pack.id)
@@ -161,6 +176,7 @@ interface LibraryDao {
         insertTopics(topics)
         insertQuestions(questions)
         if (diagrams.isNotEmpty()) insertDiagrams(diagrams)
+        if (memorise.isNotEmpty()) insertMemorise(memorise)
         if (previous != null && previous.moduleCode != pack.moduleCode) deleteModuleIfEmpty(previous.moduleCode)
     }
 
@@ -217,6 +233,7 @@ interface LibraryDao {
     /** Deletes a pack's rows; children explicitly, rather than relying on foreign-key cascades. */
     @Transaction
     suspend fun removePackRows(packId: String) {
+        deleteMemorise(packId)
         deleteDiagrams(packId)
         deleteQuestions(packId)
         deleteTopics(packId)

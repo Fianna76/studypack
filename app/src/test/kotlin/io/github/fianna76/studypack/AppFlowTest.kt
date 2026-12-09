@@ -54,24 +54,25 @@ class AppFlowTest {
         waitFor(hasText("Circuit Basics: Overview"))
         compose.onNodeWithText("Circuit Basics (sample pack)").assertExists()
 
-        // Setup: 22 questions with one 4-instance variant group = 19 slots, all of them in a bench demo.
+        // Setup: 22 written questions with one 4-instance variant group = 19 slots, plus 16 generated from the 14 memorisation
+        // items = 35; the slider starts at 20.
         compose.onNodeWithText(string(R.string.module_quiz)).performClick()
         waitFor(hasText(string(R.string.setup_start)))
-        waitFor(hasText("19 questions from 4 topics"))
+        waitFor(hasText("20 questions from 4 topics"))
         compose.onNodeWithText(string(R.string.setup_start)).performClick()
 
         // Tutor mode: answer A, see feedback and the explanation.
-        waitFor(hasText(string(R.string.quiz_progress, 1, 19)))
+        waitFor(hasText(string(R.string.quiz_progress, 1, 20)))
         compose.onNode(hasContentDescription(string(R.string.quiz_option, "A", ""), substring = true)).performClick()
         waitFor(hasText(string(R.string.quiz_explanation)))
         compose.onNodeWithText(string(R.string.quiz_next)).performClick()
-        waitFor(hasText(string(R.string.quiz_progress, 2, 19)))
+        waitFor(hasText(string(R.string.quiz_progress, 2, 20)))
 
         // End early: results for the one answered question.
         compose.onNodeWithText(string(R.string.quiz_end_early)).performClick()
         compose.onNodeWithText(string(R.string.quiz_end_confirm)).performClick()
         waitFor(hasText(string(R.string.results_title)))
-        waitFor(hasText(string(R.string.results_answered_of, 1, 19)))
+        waitFor(hasText(string(R.string.results_answered_of, 1, 20)))
 
         // History and the session summary are written in the background.
         compose.waitUntil(TIMEOUT_MS) {

@@ -7,6 +7,10 @@ import {
     correctIndexOf,
     DONT_KNOW,
     filterPool,
+    inCategory,
+    QUIZ_CATEGORIES,
+    QUIZ_CATEGORY_NAMES,
+    type QuizCategory,
     hasMarkedForRevision,
     hasWeakSpots,
     isDemoAsked,
@@ -45,7 +49,7 @@ const LETTERS = 'ABCD';
  * "Demo-asked only". Kept per pack, or per module when quizzing all of its packs, so they survive a cancelled quiz and
  * closing the app.
  */
-export type SavedFilters = { excluded: string[]; demoOnly: boolean; count?: number | null };
+export type SavedFilters = { excluded: string[]; demoOnly: boolean; count?: number | null; categoriesOff?: QuizCategory[] };
 export const filtersKey = (code: string, packId?: string) => `quizFilters:${packId ? `pack:${packId}` : `module:${code}`}`;
 
 type SetupData = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; saved: SavedFilters | null };
@@ -100,6 +104,8 @@ export function Setup({
     const [length, setLength] = useState<StudyLength>('mixed');
     const [count, setCountState] = useState<number | null>(null);
     const [examMode, setExamMode] = useState(false);
+    /** Kinds of question left out: memorisation, calculation, diagram. */
+    const [categoriesOff, setCategoriesOffState] = useState<Set<QuizCategory>>(new Set());
     // The filters this setup had last time.
     useEffect(() => {
         if (!data || restored) return;
@@ -107,13 +113,22 @@ export function Setup({
         setTopicsState(restoreTopics(topicsOf(data.packs).chips.flatMap((c) => c.ids), data.saved));
         setDemoOnlyState(!!data.saved?.demoOnly);
         setCountState(data.saved?.count ?? null);
+        setCategoriesOffState(new Set((data.saved?.categoriesOff ?? []).filter((c) => QUIZ_CATEGORIES.includes(c))));
     }, [data]);
     /** Saved as soon as they change, whether or not a quiz starts. */
-    const saveFilters = (t: Set<string> | null, demo: boolean, n: number | null = count) => {
+    const saveFilters = (t: Set<string> | null, demo: boolean, n: number | null = count, off: Set<QuizCategory> = categoriesOff) => {
         if (!data) return;
         const all = topicsOf(data.packs).chips.flatMap((c) => c.ids);
         const excluded = t === null ? [] : all.filter((id) => !t.has(id));
-        void s.db.setSetting(filtersKey(code, packId), excluded.length || demo || n !== null ? { excluded, demoOnly: demo, count: n } : null, false);
+        const keep = excluded.length || demo || n !== null || off.size;
+        void s.db.setSetting(filtersKey(code, packId), keep ? { excluded, demoOnly: demo, count: n, categoriesOff: [...off] } : null, false);
+    };
+    const toggleCategory = (c: QuizCategory) => {
+        const next = new Set(categoriesOff);
+        if (next.has(c)) next.delete(c);
+        else next.add(c);
+        setCategoriesOffState(next);
+        saveFilters(topics, demoOnly, count, next);
     };
     const setTopics = (t: Set<string> | null) => {
         setTopicsState(t);
@@ -128,13 +143,16 @@ export function Setup({
         else if (e.key === 'Enter') (onQueue ? playTogether : start)();
         else return;
         e.preventDefault();
-    }, [data, topics, demoOnly, length, count, examMode]);
+    }, [data, topics, demoOnly, length, count, examMode, categoriesOff]);
     // Nothing to touch until the saved filters are back, so they never overwrite a choice just made.
     if (!data || !restored) return <div class="screen" />;
     const questions = data.packs.flatMap((p) => p.questions);
     const { names, chips } = topicsOf(data.packs);
     const allIds = chips.flatMap((c) => c.ids);
-    const pool = filterPool(questions, topics, demoOnly);
+    const categories = QUIZ_CATEGORIES.filter((c) => questions.some((q) => inCategory(q, c)));
+    const off = new Set(categories.filter((c) => categoriesOff.has(c)));
+    const pool = filterPool(questions, topics, demoOnly, off);
+    const topicPool = filterPool(questions, topics, demoOnly);
     const lengths = SETUP_LENGTHS.filter((l) => (l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : true));
     const chosen = lengths.includes(length) ? length : 'mixed';
     // The slider: 1 to every question the filters leave (variant groups count once).
@@ -220,13 +238,14 @@ export function Setup({
                         </button>
                         <button
                             class="text-btn small"
-                            disabled={topics === null && !demoOnly}
+                            disabled={topics === null && !demoOnly && off.size === 0}
                             onClick={() => {
                                 setTopicsState(null);
                                 setDemoOnlyState(false);
-                                saveFilters(null, false);
+                                setCategoriesOffState(new Set());
+                                saveFilters(null, false, count, new Set());
                             }}
-                            title="Every topic, and not only demo-asked questions">
+                            title="Every topic and kind of question, and not only demo-asked questions">
                             Clear filters
                         </button>
                     </span>
@@ -249,6 +268,23 @@ export function Setup({
                         </button>
                     ) : null}
                 </div>
+                {categories.length ? (
+                    <>
+                        <h3 class="section-title">Kinds of question</h3>
+                        <div class="chips">
+                            {categories.map((c) => {
+                                const on = !off.has(c);
+                                const n = slotsOf(topicPool.filter((q) => inCategory(q, c))).length;
+                                return (
+                                    <button class={`chip ${on ? 'on' : ''}`} aria-pressed={on} key={c} onClick={() => toggleCategory(c)}>
+                                        {on ? <Icon name="check" size={16} /> : null}
+                                        {QUIZ_CATEGORY_NAMES[c]} ({n})
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </>
+                ) : null}
                 <label class="switch-row" hidden={!!onQueue}>
                     <span class="grow">
                         <strong>Exam conditions</strong>

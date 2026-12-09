@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
+import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.ui.components.BackButton
 import io.github.fianna76.studypack.ui.components.SectionHeader
@@ -80,6 +81,7 @@ fun SetupScreen(
             onSelectNone = viewModel::deselectAllTopics,
             onClearFilters = viewModel::clearFilters,
             onDemoAsked = viewModel::setDemoAskedOnly,
+            onToggleCategory = viewModel::toggleCategory,
             onExamMode = viewModel::setExamMode,
             onStart = { viewModel.quizRoute()?.let(onStart) },
             onPlayTogether = { viewModel.gameRoute()?.let(onPlayTogether) },
@@ -102,6 +104,8 @@ class SetupActions(
     /** Every topic back on and "Demo-asked only" off. */
     val onClearFilters: () -> Unit = {},
     val onDemoAsked: (Boolean) -> Unit = {},
+    /** A kind of question (memorisation, calculation, diagram) switched in or out. */
+    val onToggleCategory: (QuizCategory) -> Unit = {},
     val onExamMode: (Boolean) -> Unit = {},
     val onStart: () -> Unit = {},
     /** Host a group game with these settings. */
@@ -249,6 +253,35 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions, f
                         label = { Text(stringResource(R.string.setup_demo_asked)) },
                         leadingIcon = { Icon(painterResource(R.drawable.ic_flag), contentDescription = null) },
                     )
+                }
+            }
+
+            if (state.categories.isNotEmpty()) {
+                SectionHeader(stringResource(R.string.setup_question_kinds), Modifier.padding(top = 16.dp))
+                FlowRow(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    state.categories.forEach { chip ->
+                        val selected = chip.category !in state.excludedCategories
+                        val name = stringResource(
+                            when (chip.category) {
+                                QuizCategory.MEMORISATION -> R.string.setup_kind_memorisation
+                                QuizCategory.CALCULATION -> R.string.setup_kind_calculation
+                                QuizCategory.DIAGRAM -> R.string.setup_kind_diagram
+                            },
+                        )
+                        FilterChip(
+                            selected = selected,
+                            onClick = { actions.onToggleCategory(chip.category) },
+                            label = { Text(stringResource(R.string.setup_topic_chip, name, chip.count)) },
+                            leadingIcon = if (selected) {
+                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
 

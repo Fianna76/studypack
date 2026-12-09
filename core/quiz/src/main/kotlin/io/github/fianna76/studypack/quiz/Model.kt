@@ -7,6 +7,8 @@ data class StudyPack(
     val questions: List<Question>,
     /** Diagrams from the pack's `diagrams` list, in file order. */
     val diagrams: List<Diagram> = emptyList(),
+    /** Items for the memorisation helper, from the pack's `memorise` list, in file order. */
+    val memorise: List<MemoriseItem> = emptyList(),
 )
 
 /** The `pack` block of a `.studypack.json` file. */
@@ -64,10 +66,16 @@ data class Question(
     val tags: List<String> = emptyList(),
     /** The diagram shown with the question and the diagrams used as answers, if any. */
     val diagrams: QuestionDiagrams? = null,
+    /** The memorisation item this question tests, if any (generated questions always have one). */
+    val memoriseId: String? = null,
 ) {
     val key: QuestionKey get() = QuestionKey(packId, id)
 
-    val isCalculation: Boolean get() = variantGroup != null
+    /** Tests a memorisation item: linked to one, or tagged [MEMORISATION_TAG]. */
+    val isMemorisation: Boolean get() = memoriseId != null || MEMORISATION_TAG in tags
+
+    /** Tagged [CALCULATION_TAG], or one of a calculation's pre-computed variants. */
+    val isCalculation: Boolean get() = CALCULATION_TAG in tags || (variantGroup != null && !isMemorisation)
 
     val isDemoAsked: Boolean get() = DEMO_ASKED_TAG in tags
 
@@ -80,6 +88,9 @@ data class Question(
     companion object {
         /** Tag for questions asked in a real demo or viva; it gets its own filter chip. */
         const val DEMO_ASKED_TAG = "demo-asked"
+        const val MEMORISATION_TAG = "memorisation"
+        const val CALCULATION_TAG = "calculation"
+        const val DIAGRAM_TAG = "diagram"
     }
 }
 

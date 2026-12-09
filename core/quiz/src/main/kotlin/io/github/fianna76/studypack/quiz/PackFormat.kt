@@ -15,6 +15,8 @@ internal data class PackFileDto(
     val questions: List<QuestionDto>? = null,
     /** Read leniently by [Diagrams.read], so a bad diagram never refuses the pack. */
     val diagrams: JsonElement? = null,
+    /** Read leniently by [Memorise.read]. */
+    val memorise: JsonElement? = null,
 )
 
 @Serializable
@@ -56,4 +58,6 @@ internal data class QuestionDto(
     val diagramView: JsonElement? = null,
     val optionDiagrams: JsonElement? = null,
     val optionCaptions: JsonElement? = null,
+    /** The memorisation item this question tests. */
+    val memorise: String? = null,
 )

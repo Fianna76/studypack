@@ -1,3 +1,4 @@
+import { Memorise } from './memorise.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Db } from '../data/db.ts';
 import type { Asker, ImportReport, Importer, IncomingFile, ModuleChoice } from '../data/importer.ts';
@@ -152,6 +153,9 @@ export function App({ db, importer, sync, appVersion, makeRemote, sample }: AppP
             break;
         case 'setup':
             screen = <Setup code={route.code} packId={route.packId} />;
+            break;
+        case 'memorise':
+            screen = <Memorise code={route.code} packId={route.packId} />;
             break;
         case 'quiz':
             screen = <Quiz key={route.session.seed} session={route.session} />;

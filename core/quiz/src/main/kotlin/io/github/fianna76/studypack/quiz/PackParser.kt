@@ -168,10 +168,15 @@ object PackParser {
             val info = packInfo()
             val topics = topics()
             val diagrams = diagrams()
-            val questions = questions(info?.id, topics.mapTo(HashSet()) { it.id }, diagrams.associateBy { it.id })
-            if (questions.isNotEmpty()) crossChecks(questions, topics)
+            val diagramsById = diagrams.associateBy { it.id }
+            val memorise = memorise(topics, diagramsById)
+            val authored = questions(info?.id, topics.mapTo(HashSet()) { it.id }, diagramsById, memorise.mapTo(HashSet()) { it.id })
+            if (authored.isNotEmpty()) crossChecks(authored, topics)
+            // Generated after the checks, so they don't count towards the answer-length warning.
+            val generated = Memorise.questions(info?.id.orEmpty(), memorise, authored.mapTo(HashSet()) { it.id })
+            val questions = authored + generated
             val hasErrors = issues.any { it.severity == Severity.ERROR }
-            val pack = if (!hasErrors && info != null) StudyPack(info, topics, questions, diagrams) else null
+            val pack = if (!hasErrors && info != null) StudyPack(info, topics, questions, diagrams, memorise) else null
             return PackParseResult(pack, issues.toList())
         }
 
@@ -274,6 +279,14 @@ object PackParser {
             }
         }
 
+        /** The `memorise` list. Problems are warnings: a bad item is left out, never the pack. */
+        private fun memorise(topics: List<Topic>, diagrams: Map<String, Diagram>): List<MemoriseItem> {
+            val problems = ArrayList<String>()
+            val items = Memorise.read(dto.memorise, topics.map { it.id }, diagrams, problems)
+            problems.forEach { warning(it.replaceFirstChar(Char::uppercaseChar), field = "memorise") }
+            return items
+        }
+
         /**
          * A question's `diagram`, `diagramView`, `optionDiagrams` and `optionCaptions`. Problems are
          * warnings: the question is still asked, with its text, without the diagram that failed.
@@ -332,14 +345,15 @@ object PackParser {
             return QuestionDiagrams(prompt, options, captions)
         }
 
-        private fun questions(packId: String?, topicIds: Set<String>, diagrams: Map<String, Diagram>): List<Question> {
+        private fun questions(packId: String?, topicIds: Set<String>, diagrams: Map<String, Diagram>, memoriseIds: Set<String>): List<Question> {
             val list = dto.questions
             if (list.isNullOrEmpty()) {
-                error("\"questions\" is missing or empty. A pack needs at least one question.", field = "questions")
+                // A pack of only memorisation items is fine: its questions are generated.
+                if (memoriseIds.isEmpty()) error("\"questions\" is missing or empty. A pack needs at least one question.", field = "questions")
                 return emptyList()
             }
             val ids = HashSet<String>()
-            return list.mapIndexedNotNull { i, q -> question(i, q, packId.orEmpty(), topicIds, ids, diagrams) }
+            return list.mapIndexedNotNull { i, q -> question(i, q, packId.orEmpty(), topicIds, ids, diagrams, memoriseIds) }
         }
 
         private fun question(
@@ -349,6 +363,7 @@ object PackParser {
             topicIds: Set<String>,
             ids: MutableSet<String>,
             diagrams: Map<String, Diagram>,
+            memoriseIds: Set<String>,
         ): Question? {
             val id = q.id?.trim()?.ifEmpty { null }
             val name = if (id != null) "Question $id" else "Question #${index + 1}"
@@ -409,6 +424,11 @@ object PackParser {
 
             val questionDiagrams = questionDiagrams(q, id, name, diagrams)
 
+            val memoriseId = q.memorise.clean()
+            if (memoriseId != null && memoriseId !in memoriseIds) {
+                warn("\"memorise\" names \"$memoriseId\", which is not in the \"memorise\" list; the link is ignored.", "questions[].memorise")
+            }
+
             val failed = issues.count { it.severity == Severity.ERROR } > before
             if (failed || id == null || topic == null || prompt == null || correct == null || explanation == null) return null
             return Question(
@@ -426,6 +446,7 @@ object PackParser {
                 source = q.source.clean(),
                 tags = q.tags.orEmpty().mapNotNull { it.clean() }.distinct(),
                 diagrams = questionDiagrams,
+                memoriseId = memoriseId?.takeIf { it in memoriseIds },
             )
         }
 
