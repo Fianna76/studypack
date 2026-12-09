@@ -248,7 +248,9 @@ class DiagramTest {
         assertTrue(result.warnings.joinToString("\n") { it.message }, result.warnings.isEmpty())
         val byId = pack.diagrams.associateBy { it.id }
         val withDiagrams = pack.questions.filter { it.diagrams != null }
-        assertEquals(3, withDiagrams.size)
+        // Three written questions, and two generated from the memorisation items that draw a diagram.
+        assertEquals(3, withDiagrams.count { it.memoriseId == null })
+        assertEquals(2, withDiagrams.count { it.memoriseId != null })
         withDiagrams.forEach { q ->
             val resolved = assertNotNull(q.diagrams!!.resolve(byId::get))
             (listOfNotNull(resolved.prompt) + resolved.options.orEmpty()).forEach { DiagramScene.layout(it) }

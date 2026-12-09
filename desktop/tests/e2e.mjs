@@ -66,9 +66,9 @@ try {
     await page.keyboard.press('q');
     await page.getByText('New quiz').waitFor();
     await shot(page, '04-setup');
-    // The length slider: 12 of the sample's 19 questions.
+    // The length slider: 12 of the sample's 35 questions (19 written, 16 from its memorisation items).
     await page.locator('.count-slider').fill('12');
-    ok(await page.getByText('12 of 19').isVisible(), 'the slider sets the number of questions');
+    ok(await page.getByText('12 of 35').isVisible(), 'the slider sets the number of questions');
     await page.locator('.screen-heading').click();
     await page.keyboard.press('Enter');
     await page.getByText(/^Question 1 \/ 12$/).waitFor();
@@ -222,6 +222,7 @@ try {
         ...sample,
         pack: { ...sample.pack, id: 'diagram-demo', moduleCode: 'DIAG101', moduleName: 'Diagrams', notes: [] },
         questions: sample.questions.filter((q) => q.diagram || q.diagramView || q.optionDiagrams),
+        memorise: undefined,
     };
     const dg = await newPage();
     const dgChooser = dg.waitForEvent('filechooser');
@@ -267,6 +268,60 @@ try {
     }
     ok(prompts >= 2 && answerSets === 1, `diagram questions shown (${prompts} with a diagram, ${answerSets} with diagram answers)`);
     await dg.getByText('Results').first().waitFor();
+
+    // Memorisation helper: the sample's four acronyms, played fast once each, then the quiz on them.
+    const memPack = {
+        ...sample,
+        pack: { ...sample.pack, id: 'memorise-demo', moduleCode: 'MEM101', moduleName: 'Memorise', notes: [] },
+        questions: sample.questions.slice(0, 2),
+        memorise: sample.memorise.filter((m) => m.kind === 'acronym'),
+    };
+    const mem = await newPage();
+    const memChooser = mem.waitForEvent('filechooser');
+    await mem.getByRole('button', { name: 'Import' }).first().click();
+    await (await memChooser).setFiles([{ name: 'MEM101.studypack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(memPack)) }]);
+    await mem.getByRole('dialog').getByText(/Imported .* in MEM101/).waitFor();
+    await mem.getByRole('button', { name: 'OK' }).click();
+    await mem.locator('.module-card', { hasText: 'MEM101' }).click();
+    await mem.getByRole('button', { name: 'Memorise' }).click();
+    await mem.getByText('What to memorise').waitFor();
+    await shot(mem, '20-memorise-setup');
+    const press = async (label, times) => {
+        for (let i = 0; i < times; i++) await mem.getByRole('button', { name: label }).click();
+    };
+    await press('Less: Prompt shown for', 3);
+    await press('Less: Answer shown for', 5);
+    await press('Less: Pause after', 3);
+    await press('Less: Times each is shown', 2);
+    ok(await mem.getByText('4 items, about 0.1 min').isVisible(), 'memorise timing and repeats are set on the start screen');
+    await mem.getByRole('button', { name: 'Start' }).click();
+    await mem.locator('.memorise-card .memorise-cue').first().waitFor();
+    await shot(mem, '21-memorise-card');
+    // Skip by item, jump to an item, and leave and come back to the same place.
+    await mem.getByRole('button', { name: 'Pause' }).click();
+    await mem.getByRole('button', { name: 'Next item' }).click();
+    await mem.getByRole('button', { name: 'Item 2 of 4' }).waitFor();
+    await mem.getByRole('button', { name: 'Item 2 of 4' }).click();
+    await mem.getByLabel('Item number, 1 to 4').fill('4');
+    await mem.getByRole('button', { name: 'Go', exact: true }).click();
+    await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
+    await mem.getByRole('button', { name: 'Back' }).first().click();
+    await mem.getByRole('button', { name: 'Memorise' }).click();
+    await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
+    ok(await mem.getByText(/paused/).isVisible(), 'memorise skips by item, jumps to an item and resumes where it was left');
+    await mem.getByRole('button', { name: 'Play' }).click();
+    await mem.getByText('Done', { exact: true }).waitFor({ timeout: 15000 });
+    await mem.getByRole('button', { name: /Quiz me on these/ }).click();
+    await mem.getByText(/^Question 1 \/ 4$/).waitFor();
+    ok(true, 'memorise then quiz on the items played');
+    // Quiz setup: memorisation questions are a kind that can be left out.
+    await mem.reload();
+    await mem.locator('.module-card', { hasText: 'MEM101' }).click();
+    await mem.getByText('Question packs').waitFor();
+    await mem.keyboard.press('q');
+    await mem.getByText('Kinds of question').waitFor();
+    await mem.getByRole('button', { name: /^Memorisation/ }).click();
+    ok(await mem.getByText('All 2').isVisible(), 'leaving out memorisation leaves the written questions');
 } catch (e) {
     ok(false, `ERROR ${e.message}`);
 }

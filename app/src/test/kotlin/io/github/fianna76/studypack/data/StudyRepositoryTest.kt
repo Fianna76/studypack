@@ -64,6 +64,13 @@ class StudyRepositoryTest {
         assertEquals("?", masked.elements.first { it.id == "beta" }.label)
         assertNull(content.diagramsFor(content.questions.first { it.id == "ohm-001" }))
 
+        // Memorisation items and the questions made from them survive storage.
+        assertTrue(repository.hasMemorise(sample.info.id))
+        assertEquals(sample.memorise, repository.memoriseItems(listOf(sample.info.id)).map { it.second })
+        val generated = content.questions.first { it.id == "mem-cmrr-fwd" }
+        assertEquals("cmrr", generated.memoriseId)
+        assertTrue(generated.isMemorisation)
+
         repository.deletePack(sample.info.id)
         assertTrue(repository.quizContent(listOf(sample.info.id)).diagrams.isEmpty())
         assertEquals(false, repository.hasDiagrams(sample.info.id))

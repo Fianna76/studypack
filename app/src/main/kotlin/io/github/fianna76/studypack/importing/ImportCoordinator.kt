@@ -262,7 +262,9 @@ class ImportCoordinator(
             val oldVersion = PackVersion.parse(existing.version)
             // A pack saved by an app version that skipped diagrams is filled in from the same version.
             val addsDiagrams = newVersion == oldVersion && pack.diagrams.isNotEmpty() && !repository.hasDiagrams(info.id)
-            if (newVersion != null && oldVersion != null && newVersion <= oldVersion && !addsDiagrams) {
+            // Likewise for memorisation items.
+            val addsMemorise = newVersion == oldVersion && pack.memorise.isNotEmpty() && !repository.hasMemorise(info.id)
+            if (newVersion != null && oldVersion != null && newVersion <= oldVersion && !addsDiagrams && !addsMemorise) {
                 // Sync never replaces an equal or newer version: re-importing the same file changes nothing.
                 if (unattended) return ImportOutcome.KeptExisting(existing.version)
                 val decision = ImportDecision.ReplacePack(staged.fileName, existing.title, existing.version, info.version, isOlder = newVersion < oldVersion)

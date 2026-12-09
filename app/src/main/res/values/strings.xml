@@ -454,4 +454,60 @@
     <string name="alarm_no_questions_title">No questions to ask</string>
     <string name="alarm_no_questions_body">This alarm\'s packs have no questions (they may have been deleted), so it can be turned off as it is.</string>
     <string name="alarm_turn_off">Turn off</string>
+
+    <!-- Quiz setup: kinds of question -->
+    <string name="setup_question_kinds">Kinds of question</string>
+    <string name="setup_kind_memorisation">Memorisation</string>
+    <string name="setup_kind_calculation">Calculations</string>
+    <string name="setup_kind_diagram">Diagrams</string>
+
+    <!-- Memorisation helper -->
+    <string name="memorise_title">Memorise</string>
+    <string name="memorise_this">Memorise</string>
+    <string name="memorise_open_for">Memorise %1$s</string>
+    <string name="memorise_none">This pack has nothing to memorise yet.</string>
+    <string name="memorise_kinds">What to memorise</string>
+    <string name="memorise_timing">Timing</string>
+    <string name="memorise_cue_time">Prompt shown for</string>
+    <string name="memorise_reveal_time">Answer shown for</string>
+    <string name="memorise_pause_time">Pause after</string>
+    <string name="memorise_repeats">Times each is shown</string>
+    <string name="memorise_less">Less: %1$s</string>
+    <string name="memorise_more">More: %1$s</string>
+    <string name="memorise_cycle">Cycle through the set</string>
+    <string name="memorise_cycle_on">A B C, A B C: the whole set, round after round</string>
+    <string name="memorise_cycle_off">A A A, B B B: each item repeated before the next</string>
+    <string name="memorise_shuffle">Shuffle</string>
+    <plurals name="memorise_summary">
+        <item quantity="one">%1$d item, about %2$s min</item>
+        <item quantity="other">%1$d items, about %2$s min</item>
+    </plurals>
+    <string name="memorise_start">Start</string>
+    <string name="memorise_quiz_only">Skip to the quiz</string>
+    <string name="memorise_position">Item %1$d of %2$d · showing %3$d of %4$d</string>
+    <string name="memorise_step">Step %1$d of %2$d</string>
+    <string name="memorise_previous">Previous item</string>
+    <string name="memorise_next">Next item</string>
+    <string name="memorise_stop">Stop</string>
+    <string name="memorise_shuffle_rest">Shuffle the items still to come</string>
+    <string name="memorise_go_to">Go to item</string>
+    <string name="memorise_go_to_label">Item number, 1 to %1$d</string>
+    <string name="memorise_go">Go</string>
+    <string name="memorise_cancel">Cancel</string>
+    <string name="memorise_done">Done</string>
+    <string name="memorise_done_quiz">Test yourself now, or play the set again.</string>
+    <string name="memorise_done_no_quiz">These items have no quiz questions.</string>
+    <plurals name="memorise_quiz_me">
+        <item quantity="one">Quiz me on this (%d item)</item>
+        <item quantity="other">Quiz me on these (%d items)</item>
+    </plurals>
+    <string name="memorise_again">Play again</string>
+    <string name="memorise_change">Change what to memorise</string>
+    <string name="memorise_kind_acronym">Acronym</string>
+    <string name="memorise_kind_term">Definition</string>
+    <string name="memorise_kind_formula">Formula</string>
+    <string name="memorise_kind_formula_part">Part of a formula</string>
+    <string name="memorise_kind_diagram">Diagram</string>
+    <string name="memorise_kind_diagram_part">Part of a diagram</string>
+    <string name="memorise_kind_sequence">Sequence</string>
 </resources>

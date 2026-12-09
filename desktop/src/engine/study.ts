@@ -17,6 +17,14 @@
  */
 
 import { checkView, readDiagram, readView, type Diagram, type QuestionDiagrams } from './diagram.ts';
+import {
+    CALCULATION_TAG,
+    DIAGRAM_TAG,
+    MEMORISATION_TAG,
+    memoriseQuestions,
+    readMemorise,
+    type MemoriseItem,
+} from './memorise.ts';
 
 // ---------------------------------------------------------------------------------------------
 // The pack format (studypack-mcq, schema version 1)
@@ -69,10 +77,19 @@ export type StudyQuestion = {
     tags: string[];
     /** The question's diagrams, already resolved from the pack's `diagrams` and the question's views. */
     diagrams?: QuestionDiagrams;
+    /** The memorisation item the question tests (generated questions always have one). */
+    memoriseId?: string;
 };
 
 /** `diagrams` is the pack's diagram list (optional; packs from before diagrams have none). */
-export type StudyPack = { info: PackInfo; topics: StudyTopic[]; questions: StudyQuestion[]; diagrams?: Diagram[] };
+export type StudyPack = {
+    info: PackInfo;
+    topics: StudyTopic[];
+    questions: StudyQuestion[];
+    diagrams?: Diagram[];
+    /** Items for the memorisation helper (optional), diagrams already applied. */
+    memorise?: MemoriseItem[];
+};
 
 export type Severity = 'error' | 'warning' | 'info';
 export type PackIssue = {
@@ -95,6 +112,31 @@ export function answersOf(q: StudyQuestion): string[] {
 
 export function isDemoAsked(q: StudyQuestion): boolean {
     return q.tags.includes(DEMO_ASKED_TAG);
+}
+
+/** Tests a memorisation item: linked to one, or tagged `memorisation`. */
+export function isMemorisation(q: StudyQuestion): boolean {
+    return !!q.memoriseId || q.tags.includes(MEMORISATION_TAG);
+}
+
+/** Tagged `calculation`, or one of a calculation's pre-computed variants. */
+export function isCalculation(q: StudyQuestion): boolean {
+    return q.tags.includes(CALCULATION_TAG) || (!!q.variantGroup && !isMemorisation(q));
+}
+
+/** Kinds of question that quiz setup can leave out. */
+export type QuizCategory = 'memorisation' | 'calculation' | 'diagram';
+export const QUIZ_CATEGORIES: QuizCategory[] = ['memorisation', 'calculation', 'diagram'];
+export const QUIZ_CATEGORY_NAMES: Record<QuizCategory, string> = {
+    memorisation: 'Memorisation',
+    calculation: 'Calculations',
+    diagram: 'Diagrams',
+};
+
+export function inCategory(q: StudyQuestion, c: QuizCategory): boolean {
+    if (c === 'memorisation') return isMemorisation(q);
+    if (c === 'calculation') return isCalculation(q);
+    return !!q.diagrams || q.tags.includes(DIAGRAM_TAG);
 }
 
 const PACK_ID = /^[a-z0-9-]{3,64}$/;
@@ -331,10 +373,17 @@ export function parsePack(input: string | unknown): PackParseResult {
     }
     const diagramById = new Map(diagrams.map((d) => [d.id, d]));
 
+    // memorisation items: problems are warnings; a bad item is left out, never the pack.
+    const memoriseProblems: string[] = [];
+    const memorise = readMemorise(root.memorise, topics.map((t) => t.id), diagramById, memoriseProblems, mathProblems);
+    for (const m of memoriseProblems) warning(m.charAt(0).toUpperCase() + m.slice(1), 'memorise');
+    const memoriseIds = new Set(memorise.map((m) => m.id));
+
     // questions
     const questions: StudyQuestion[] = [];
     if (!Array.isArray(root.questions) || root.questions.length === 0) {
-        error('"questions" is missing or empty. A pack needs at least one question.', 'questions');
+        // A pack of only memorisation items is fine: its questions are generated.
+        if (!memorise.length) error('"questions" is missing or empty. A pack needs at least one question.', 'questions');
     } else {
         const ids = new Set<string>();
         root.questions.forEach((q: any, i: number) => {
@@ -467,6 +516,9 @@ export function parsePack(input: string | unknown): PackParseResult {
             const failed = issues.filter((x) => x.severity === 'error').length > before;
             if (failed || !id || !topic || !prompt || !correct || !explanation || !info) return;
             const qDiagrams = questionDiagrams(q, diagramById, warn);
+            const memoriseId = str(q.memorise);
+            if (memoriseId && !memoriseIds.has(memoriseId))
+                warn(`"memorise" names "${memoriseId}", which is not in the "memorise" list; the link is ignored.`, 'questions[].memorise');
             questions.push({
                 packId: info.id,
                 id,
@@ -482,6 +534,7 @@ export function parsePack(input: string | unknown): PackParseResult {
                 source: str(q.source),
                 tags: [...new Set(strList(q.tags) ?? [])],
                 ...(qDiagrams ? { diagrams: qDiagrams } : {}),
+                ...(memoriseId && memoriseIds.has(memoriseId) ? { memoriseId } : {}),
             });
         });
     }
@@ -521,9 +574,13 @@ export function parsePack(input: string | unknown): PackParseResult {
         }
     }
 
+    // Generated after the checks, so they don't count towards the answer-length warning.
+    if (info) questions.push(...memoriseQuestions(info.id, memorise, new Set(questions.map((q) => q.id))));
+
     const hasErrors = issues.some((x) => x.severity === 'error');
     const pack: StudyPack | null = hasErrors || !info ? null : { info, topics, questions };
     if (pack && diagrams.length) pack.diagrams = diagrams;
+    if (pack && memorise.length) pack.memorise = memorise;
     return { pack, issues };
 }
 
@@ -708,15 +765,29 @@ function pick<T>(arr: T[], rand: () => number): T {
     return arr[Math.floor(rand() * arr.length)];
 }
 
-/** Questions matching the topic filter (null = all topics) and the demo-asked filter. */
+/** Questions matching the topic filter (null = all topics) and the demo-asked filter, leaving out excluded kinds. */
 export function filterPool(
     questions: StudyQuestion[],
     topicIds: Set<string> | null,
     demoAskedOnly: boolean,
+    excluded: ReadonlySet<QuizCategory> = new Set(),
 ): StudyQuestion[] {
     return questions.filter(
-        (q) => (topicIds === null || topicIds.has(q.topicId)) && (!demoAskedOnly || isDemoAsked(q)),
+        (q) =>
+            (topicIds === null || topicIds.has(q.topicId)) &&
+            (!demoAskedOnly || isDemoAsked(q)) &&
+            ![...excluded].some((c) => inCategory(q, c)),
     );
+}
+
+/** Names a memorisation item across packs (item IDs are only unique within their pack). */
+export function memoriseKey(packId: string, itemId: string): string {
+    return `${packId}/${itemId}`;
+}
+
+/** The questions testing the items `keys` (see memoriseKey): the quiz after a memorisation run. */
+export function memorisationPool(questions: StudyQuestion[], keys: ReadonlySet<string>): StudyQuestion[] {
+    return questions.filter((q) => !!q.memoriseId && keys.has(memoriseKey(q.packId, q.memoriseId)));
 }
 
 /** The pool in slots, in pool order: each question alone, or all instances of a variant group (within its pack) together. */

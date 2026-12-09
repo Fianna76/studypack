@@ -13,6 +13,7 @@ import io.github.fianna76.studypack.data.settings.QuizFilterStore
 import io.github.fianna76.studypack.data.settings.SavedFilters
 import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
+import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.ui.navigation.GameRoute
@@ -33,6 +34,9 @@ import kotlin.random.Random
 
 data class TopicChip(val id: String, val name: String, val count: Int)
 
+/** A kind of question the pack has, and how many (with the topic filters applied). */
+data class CategoryChip(val category: QuizCategory, val count: Int)
+
 /** A quiz length on the setup screen. [count] is how many questions it would ask, where that varies. */
 data class LengthOption(val length: QuizLength, val enabled: Boolean, val count: Int? = null, val max: Int? = null)
 
@@ -50,6 +54,10 @@ data class SetupUiState(
     val selectedTopics: Set<String> = emptySet(),
     val demoAskedAvailable: Boolean = false,
     val demoAskedOnly: Boolean = false,
+    /** Kinds of question the pack has: memorisation, calculation, diagram. */
+    val categories: List<CategoryChip> = emptyList(),
+    /** Kinds switched off. */
+    val excludedCategories: Set<QuizCategory> = emptySet(),
     val examMode: Boolean = false,
     val weakSpotsAvailable: Boolean = false,
     /** Questions the session would have. */
@@ -59,8 +67,8 @@ data class SetupUiState(
 ) {
     val allTopicsSelected: Boolean get() = topics.isNotEmpty() && selectedTopics.size == topics.size
 
-    /** A topic is switched off or "Demo-asked only" is on: "Clear filters" has something to clear. */
-    val hasFilters: Boolean get() = !allTopicsSelected || demoAskedOnly
+    /** A topic or kind of question is switched off, or "Demo-asked only" is on: "Clear filters" has something to clear. */
+    val hasFilters: Boolean get() = !allTopicsSelected || demoAskedOnly || excludedCategories.isNotEmpty()
     val canStart: Boolean get() = !isLoading && sessionSize > 0
 }
 
@@ -71,6 +79,7 @@ private data class Choices(
     /** `null` until content loads, then every topic. */
     val topics: Set<String>? = null,
     val demoAskedOnly: Boolean = false,
+    val excludedCategories: Set<QuizCategory> = emptySet(),
     val examMode: Boolean = false,
 )
 
@@ -110,7 +119,10 @@ class SetupViewModel(
             val saved = filters?.load(filterScope)
             // The filters this setup last had, as long as they still leave a topic to ask about.
             val topics = saved?.let { all - it.excludedTopics }?.takeIf { it.isNotEmpty() } ?: all
-            choices.update { it.copy(topics = topics, demoAskedOnly = saved?.demoAskedOnly ?: false, count = saved?.questionCount) }
+            val categories = saved?.excludedCategories.orEmpty().mapNotNull(QuizCategory::of).toSet()
+            choices.update {
+                it.copy(topics = topics, demoAskedOnly = saved?.demoAskedOnly ?: false, count = saved?.questionCount, excludedCategories = categories)
+            }
             loaded.value = Loaded(packIds, title, content)
         }
     }
@@ -120,7 +132,9 @@ class SetupViewModel(
         val selected = choices.topics ?: emptySet()
         val demoAvailable = questions.any { it.isDemoAsked }
         val demoOnly = choices.demoAskedOnly && demoAvailable
-        val pool = SessionBuilder.filterPool(questions, selected, demoOnly)
+        val present = QuizCategory.entries.filter { c -> questions.any { c.matches(it) } }
+        val excluded = choices.excludedCategories.intersect(present.toSet())
+        val pool = SessionBuilder.filterPool(questions, selected, demoOnly, excluded)
         val weakAvailable = SessionBuilder.hasWeakSpots(pool, history)
         val markedAvailable = SessionBuilder.hasMarkedForRevision(pool, history)
         val maxCount = SessionBuilder.slotCount(pool)
@@ -140,7 +154,8 @@ class SetupViewModel(
             QuizLength.MARKED_FOR_REVISION -> pool.filter { history[it.key]?.isMarkedForRevision == true }.map { it.topicId }.toSet().size
             else -> minOf(topicsInPool, size)
         }
-        val chipPool = SessionBuilder.filterPool(questions, null, demoOnly)
+        val chipPool = SessionBuilder.filterPool(questions, null, demoOnly, excluded)
+        val categoryPool = SessionBuilder.filterPool(questions, selected, demoOnly)
         return SetupUiState(
             isLoading = false,
             packTitle = loaded.packTitle,
@@ -162,6 +177,8 @@ class SetupViewModel(
             selectedTopics = selected,
             demoAskedAvailable = demoAvailable,
             demoAskedOnly = demoOnly,
+            categories = present.map { c -> CategoryChip(c, SessionBuilder.slotCount(categoryPool.filter { c.matches(it) })) },
+            excludedCategories = excluded,
             examMode = choices.examMode,
             weakSpotsAvailable = weakAvailable,
             sessionSize = size,
@@ -196,13 +213,18 @@ class SetupViewModel(
         changeFilters { it.copy(topics = emptySet()) }
     }
 
-    /** Every topic on and "Demo-asked only" off: no filters at all. */
+    /** Every topic and kind on and "Demo-asked only" off: no filters at all. */
     fun clearFilters() {
         val all = allTopics() ?: return
-        changeFilters { it.copy(topics = all, demoAskedOnly = false) }
+        changeFilters { it.copy(topics = all, demoAskedOnly = false, excludedCategories = emptySet()) }
     }
 
     fun setDemoAskedOnly(on: Boolean) = changeFilters { it.copy(demoAskedOnly = on) }
+
+    /** Switches a kind of question (memorisation, calculation, diagram) in or out of the quiz. */
+    fun toggleCategory(category: QuizCategory) = changeFilters {
+        it.copy(excludedCategories = if (category in it.excludedCategories) it.excludedCategories - category else it.excludedCategories + category)
+    }
 
     private fun allTopics(): Set<String>? = loaded.value?.content?.topics?.map { it.id }?.toSet()
 
@@ -212,7 +234,12 @@ class SetupViewModel(
     private fun persist(choices: Choices) {
         val all = allTopics() ?: return
         val store = filters ?: return
-        val saved = SavedFilters(excludedTopics = all - choices.topics.orEmpty(), demoAskedOnly = choices.demoAskedOnly, questionCount = choices.count)
+        val saved = SavedFilters(
+            excludedTopics = all - choices.topics.orEmpty(),
+            demoAskedOnly = choices.demoAskedOnly,
+            questionCount = choices.count,
+            excludedCategories = choices.excludedCategories.mapTo(HashSet()) { it.name },
+        )
         viewModelScope.launch { store.save(filterScope, saved) }
     }
 
@@ -232,6 +259,7 @@ class SetupViewModel(
             count = state.count.takeIf { state.length == QuizLength.MIXED },
             examMode = state.examMode,
             seed = randomSeed(),
+            excludedCategories = state.excludedCategories.map { it.name },
         )
     }
 
@@ -248,6 +276,7 @@ class SetupViewModel(
             length = state.length.name,
             count = state.count.takeIf { state.length == QuizLength.MIXED },
             seed = randomSeed(),
+            excludedCategories = state.excludedCategories.map { it.name },
         )
     }
 

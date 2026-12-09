@@ -4,6 +4,7 @@ import io.github.fianna76.studypack.data.db.ModuleEntity
 import io.github.fianna76.studypack.data.db.NoteFileEntity
 import io.github.fianna76.studypack.data.db.PackEntity
 import io.github.fianna76.studypack.data.db.DiagramEntity
+import io.github.fianna76.studypack.data.db.MemoriseEntity
 import io.github.fianna76.studypack.data.db.QuestionEntity
 import io.github.fianna76.studypack.data.db.QuestionStatEntity
 import io.github.fianna76.studypack.data.db.SessionResultEntity
@@ -12,6 +13,8 @@ import io.github.fianna76.studypack.data.db.TopicEntity
 import io.github.fianna76.studypack.data.files.NoteFileStore
 import io.github.fianna76.studypack.quiz.Diagram
 import io.github.fianna76.studypack.quiz.Diagrams
+import io.github.fianna76.studypack.quiz.Memorise
+import io.github.fianna76.studypack.quiz.MemoriseItem
 import io.github.fianna76.studypack.quiz.Question
 import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
@@ -46,6 +49,8 @@ data class PackSummary(
     val lastPercent: Int?,
     /** Questions skipped with "Don't know" and not answered right since. */
     val markedForRevision: Int = 0,
+    /** Items for the memorisation helper. */
+    val memoriseCount: Int = 0,
 )
 
 data class NoteFile(
@@ -130,6 +135,7 @@ class StudyRepository(
                     bestPercent = scored.maxOfOrNull { Scoring.percent(it.correct, it.answered) },
                     lastPercent = scored.firstOrNull()?.let { Scoring.percent(it.correct, it.answered) },
                     markedForRevision = markedByPack[pack.id] ?: 0,
+                    memoriseCount = pack.memoriseCount,
                 )
             }
         }
@@ -164,6 +170,14 @@ class StudyRepository(
             .mapValues { (_, rows) -> rows.mapNotNull { Diagrams.decode(it.json) }.associateBy { it.id } }
         return QuizContent(topics, questions, diagrams)
     }
+
+    /** The memorisation items of [packIds], pack by pack in file order, with the pack they came from. */
+    suspend fun memoriseItems(packIds: Collection<String>): List<Pair<String, MemoriseItem>> =
+        library.memorise(packIds)
+            .sortedWith(compareBy({ packIds.indexOf(it.packId) }, { it.ordinal }))
+            .mapNotNull { row -> Memorise.decode(row.json)?.let { row.packId to it } }
+
+    suspend fun hasMemorise(packId: String): Boolean = library.memoriseCount(packId) > 0
 
     suspend fun history(packIds: Collection<String>): Map<QuestionKey, QuestionHistory> =
         stats.stats(packIds).associate { it.key() to it.toHistory() }
@@ -273,9 +287,11 @@ class StudyRepository(
                     source = q.source,
                     tags = q.tags,
                     diagramJson = q.diagrams?.let(Diagrams::encode),
+                    memoriseId = q.memoriseId,
                 )
             },
             diagrams = pack.diagrams.mapIndexed { i, d -> DiagramEntity(info.id, d.id, i, Diagrams.encode(d)) },
+            memorise = pack.memorise.mapIndexed { i, m -> MemoriseEntity(info.id, m.id, i, Memorise.encode(m)) },
         )
     }
 
@@ -325,5 +341,6 @@ class StudyRepository(
         source = source,
         tags = tags,
         diagrams = Diagrams.decodeQuestion(diagramJson),
+        memoriseId = memoriseId,
     )
 }

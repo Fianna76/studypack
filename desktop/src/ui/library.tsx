@@ -269,6 +269,14 @@ export function ModuleScreen({ code }: { code: string }) {
                                 {p.marked ? <p class="meta amber">{p.marked} marked for revision</p> : null}
                                 {p.info.description ? <p class="dim small">{p.info.description}</p> : null}
                             </div>
+                            {p.memorise?.length ? (
+                                <button
+                                    class="tonal-btn"
+                                    onClick={() => s.go({ name: 'memorise', code, packId: p.info.id })}
+                                    title={`Memorise: ${plural(p.memorise.length, 'item', 'items')}, then a quiz on them`}>
+                                    <Icon name="bolt" /> Memorise
+                                </button>
+                            ) : null}
                             <button class="tonal-btn" onClick={() => s.go({ name: 'setup', code, packId: p.info.id })}>
                                 <Icon name="quiz" /> Quiz
                             </button>
