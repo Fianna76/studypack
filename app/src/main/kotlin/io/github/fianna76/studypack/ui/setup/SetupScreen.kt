@@ -351,6 +351,7 @@ private fun LengthRow(option: LengthOption, selected: Boolean, onSelect: () -> U
                 option.enabled -> null
                 option.length == QuizLength.WEAK_SPOTS -> R.string.weak_spots_none
                 option.length == QuizLength.MARKED_FOR_REVISION -> R.string.marked_none
+                option.length == QuizLength.NOT_YET_ANSWERED -> R.string.not_yet_answered_none
                 else -> null
             }
             if (hint != null) {
@@ -382,5 +383,6 @@ fun lengthLabel(length: QuizLength): String = stringResource(
         QuizLength.EVERYTHING -> R.string.length_everything
         QuizLength.WEAK_SPOTS -> R.string.length_weak_spots
         QuizLength.MARKED_FOR_REVISION -> R.string.length_marked
+        QuizLength.NOT_YET_ANSWERED -> R.string.length_not_yet_answered
     },
 )

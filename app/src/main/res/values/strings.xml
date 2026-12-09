@@ -81,6 +81,8 @@
     <string name="length_all">all</string>
     <string name="length_marked">Marked for revision</string>
     <string name="marked_none">Questions you skip with Don\'t know are kept here until you answer them right.</string>
+    <string name="length_not_yet_answered">Not answered yet</string>
+    <string name="not_yet_answered_none">You have answered or skipped every question here.</string>
     <string name="weak_spots_none">Missed questions show up here once you have answered some wrong.</string>
     <string name="setup_topics">Topics</string>
     <string name="setup_select_none">Deselect all</string>

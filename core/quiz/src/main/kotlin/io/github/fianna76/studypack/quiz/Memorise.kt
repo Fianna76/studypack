@@ -193,8 +193,9 @@ object Memorise {
 
     /**
      * Quiz questions testing [items], tagged [Question.MEMORISATION_TAG] and the item's kind, with [Question.memoriseId] set.
-     * Distractors are the item's own, else answers of other items of the same kind (same topic first), so they stay
-     * plausible. Two directions of one item (and the instances of a sequence's "next" and "which step" questions)
+     * Distractors are the item's own, else (for an acronym) its expansion with words swapped for others with the same
+     * initials, else answers of other items of the same kind (same topic first), so they stay plausible. Acronyms are
+     * only asked acronym → expansion. Two directions of one item (and the instances of a sequence's "next" and "which step" questions)
      * share a variant group, so a session asks one of them. IDs already in [takenIds] are never reused.
      */
     fun questions(packId: String, items: List<MemoriseItem>, takenIds: Set<String> = emptySet()): List<Question> {
@@ -246,14 +247,18 @@ object Memorise {
                         // The cue is usually a question already ("Name the masked block.").
                         else -> if (item.cue.trimEnd().endsWith("?") || item.cueDiagram != null) item.cue else "What fills the gap? ${item.cue}"
                     }
-                    val wrong = item.distractors.ifEmpty { null } ?: pickOthers(item, items, random) { it.reveal }
+                    // An acronym's wrong answers keep its letters (other expansions would give it away).
+                    val wrong = item.distractors.ifEmpty { null }
+                        ?: (if (item.kind == MemoriseKind.ACRONYM) lookalikes(reveal, items, random) else null)
+                        ?: pickOthers(item, items, random) { it.reveal }
                     val explanation = when (item.kind) {
                         MemoriseKind.ACRONYM -> "${item.cue} stands for $reveal.$hook"
                         MemoriseKind.TERM -> "${item.cue}: $reveal$hook"
                         MemoriseKind.FORMULA -> "${item.cue}: $reveal$hook"
                         else -> "The answer is $reveal.$hook"
                     }
-                    val reversible = item.kind in setOf(MemoriseKind.ACRONYM, MemoriseKind.TERM, MemoriseKind.FORMULA)
+                    // No "which acronym stands for …?": the letters of the expansion give the answer away.
+                    val reversible = item.kind in setOf(MemoriseKind.TERM, MemoriseKind.FORMULA)
                     val reverse = if (reversible) pickOthers(item, items, random) { it.cue } else null
                     val group = if (reverse != null) "$QUESTION_PREFIX${item.id}" else null
                     add(
@@ -272,6 +277,77 @@ object Memorise {
             }
         }
         return out
+    }
+
+    private val SMALL_WORDS = setOf("a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "via", "with")
+
+    /** Stand-in words by first letter, for expansions whose pack has too few of its own. */
+    private val STOCK_WORDS: Map<Char, List<String>> = listOf(
+        "Access Adaptive Advanced Analog Application Array Automatic Average",
+        "Balanced Band Base Binary Bit Block Buffer Bus",
+        "Cell Central Channel Circuit Code Common Computer Control Current Cycle",
+        "Data Delay Device Digital Direct Distributed Domain Dynamic",
+        "Electronic Embedded Encoded Energy Error Event Extended External",
+        "Fast Feedback Field File Filter Fixed Frame Frequency Function",
+        "Gain Gate General Generic Global Graph Grid Group",
+        "Hardware Header High Host Hybrid Hyper",
+        "Image Index Input Integrated Interface Internal Interrupt Inverse",
+        "Java Job Joint Junction",
+        "Kernel Key Kinetic",
+        "Layer Level Line Linear Link Load Local Logic Low",
+        "Machine Main Management Matrix Memory Message Mode Module Multiple",
+        "Name Native Network Node Noise Nominal Normal Number",
+        "Object Offset Online Open Operating Optical Order Output",
+        "Packet Parallel Peak Phase Point Power Primary Process Program Protocol",
+        "Quadrature Quality Quantum Query Queue Quick",
+        "Radio Random Range Rate Real Register Remote Request Resource Response",
+        "Sample Secure Serial Service Signal Single Source Standard State Static System",
+        "Table Target Terminal Test Thread Time Total Transfer Transmission Transport",
+        "Unified Uniform Unit Universal User Utility",
+        "Value Variable Vector Version Virtual Voltage",
+        "Wave Web Wide Window Wireless Word",
+        "Xenon",
+        "Yield",
+        "Zero Zone",
+    ).flatMap { it.split(' ') }.groupBy { it[0].lowercaseChar() }
+
+    private val WORD = Regex("^[A-Za-z][A-Za-z-]{2,}$")
+
+    /**
+     * Three wrong expansions with the same initials as [reveal]: one or two of its words swapped for others starting with
+     * the same letter, taken from the pack's other answers first, then from a stock list. `null` if there aren't three.
+     */
+    internal fun lookalikes(reveal: String, items: List<MemoriseItem>, random: Random): List<String>? {
+        val words = reveal.split(' ')
+        val slots = words.indices.filter { WORD.matches(words[it]) && words[it].lowercase() !in SMALL_WORDS }
+        if (slots.isEmpty()) return null
+        val packWords = items.filter { it.kind == MemoriseKind.ACRONYM || it.kind == MemoriseKind.TERM }
+            .flatMap { it.reveal.orEmpty().split(' ') }
+            .filter { WORD.matches(it) && it.lowercase() !in SMALL_WORDS }
+            .groupBy { it[0].lowercaseChar() }
+        fun swap(word: String): String? {
+            val letter = word[0].lowercaseChar()
+            val own = packWords[letter].orEmpty().distinctBy { it.lowercase() }.shuffled(random)
+            val stock = STOCK_WORDS[letter].orEmpty().shuffled(random)
+            val pick = (own + stock).firstOrNull { !it.equals(word, ignoreCase = true) } ?: return null
+            return when {
+                word.all { !it.isLetter() || it.isUpperCase() } && word.length > 1 -> pick.uppercase()
+                word[0].isUpperCase() -> pick.replaceFirstChar { it.uppercaseChar() }
+                else -> pick.lowercase()
+            }
+        }
+        val out = LinkedHashMap<String, String>()
+        repeat(60) { attempt ->
+            if (out.size == 3) return@repeat
+            val changes = if (attempt < 20 || slots.size == 1) 1 else 2
+            val chosen = slots.shuffled(random).take(changes)
+            val next = words.toMutableList()
+            for (i in chosen) next[i] = swap(words[i]) ?: return@repeat
+            val text = next.joinToString(" ")
+            val key = text.lowercase()
+            if (key != reveal.lowercase() && key !in out) out[key] = text
+        }
+        return out.values.toList().takeIf { it.size == 3 }
     }
 
     /** Kinds whose answers look alike, so one can stand in as a wrong answer for the other. */

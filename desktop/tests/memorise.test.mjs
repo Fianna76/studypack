@@ -30,15 +30,19 @@ test('reads good items and warns about bad ones', () => {
     assert.equal(mix.cueDiagram.elements.find((e) => e.id === 'mix').label, '?');
 });
 
-test('acronyms make forward and reverse questions in one variant group', () => {
+test('acronyms are asked one way, with wrong answers that keep the initials', () => {
     const qs = pack.questions.filter((q) => q.memoriseId === 'tcp');
-    assert.deepEqual(qs.map((q) => q.id).sort(), ['mem-tcp-fwd', 'mem-tcp-rev']);
-    const fwd = qs.find((q) => q.id === 'mem-tcp-fwd');
+    assert.deepEqual(qs.map((q) => q.id), ['mem-tcp-fwd']);
+    const fwd = qs[0];
     assert.equal(fwd.prompt, 'What does TCP stand for?');
     assert.equal(fwd.correct, 'Transmission Control Protocol');
-    assert.ok(fwd.distractors.every((d) => ['User Datagram Protocol', 'Internet Protocol', 'Domain Name System'].includes(d)));
-    assert.ok(qs.every((q) => q.variantGroup === 'mem-tcp'));
+    assert.equal(new Set(fwd.distractors).size, 3);
+    assert.ok(fwd.distractors.every((d) => d.split(' ').map((w) => w[0]).join('') === 'TCP' && d !== fwd.correct), fwd.distractors.join(' / '));
+    assert.equal(fwd.variantGroup, undefined);
     assert.ok(S.isMemorisation(fwd) && !S.isCalculation(fwd));
+    const dod = M.lookalikes('Department of Defense', pack.memorise, S.seededRandom(1));
+    assert.ok(dod.every((d) => /^D\S+ of D\S+$/.test(d)), dod.join(' / '));
+    assert.equal(M.lookalikes('of the', pack.memorise, Math.random), null);
 });
 
 test('authored distractors are used; one formula has no reverse question', () => {

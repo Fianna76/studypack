@@ -194,6 +194,95 @@ function shuffle<T>(arr: T[], rand: () => number): T[] {
     return a;
 }
 
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'via', 'with']);
+
+/** Stand-in words by first letter, for expansions whose pack has too few of its own (as in Memorise.kt). */
+const STOCK_WORDS: Map<string, string[]> = (() => {
+    const m = new Map<string, string[]>();
+    for (const w of [
+        'Access Adaptive Advanced Analog Application Array Automatic Average',
+        'Balanced Band Base Binary Bit Block Buffer Bus',
+        'Cell Central Channel Circuit Code Common Computer Control Current Cycle',
+        'Data Delay Device Digital Direct Distributed Domain Dynamic',
+        'Electronic Embedded Encoded Energy Error Event Extended External',
+        'Fast Feedback Field File Filter Fixed Frame Frequency Function',
+        'Gain Gate General Generic Global Graph Grid Group',
+        'Hardware Header High Host Hybrid Hyper',
+        'Image Index Input Integrated Interface Internal Interrupt Inverse',
+        'Java Job Joint Junction',
+        'Kernel Key Kinetic',
+        'Layer Level Line Linear Link Load Local Logic Low',
+        'Machine Main Management Matrix Memory Message Mode Module Multiple',
+        'Name Native Network Node Noise Nominal Normal Number',
+        'Object Offset Online Open Operating Optical Order Output',
+        'Packet Parallel Peak Phase Point Power Primary Process Program Protocol',
+        'Quadrature Quality Quantum Query Queue Quick',
+        'Radio Random Range Rate Real Register Remote Request Resource Response',
+        'Sample Secure Serial Service Signal Single Source Standard State Static System',
+        'Table Target Terminal Test Thread Time Total Transfer Transmission Transport',
+        'Unified Uniform Unit Universal User Utility',
+        'Value Variable Vector Version Virtual Voltage',
+        'Wave Web Wide Window Wireless Word',
+        'Xenon',
+        'Yield',
+        'Zero Zone',
+    ].flatMap((l) => l.split(' '))) {
+        const k = w[0].toLowerCase();
+        m.set(k, [...(m.get(k) ?? []), w]);
+    }
+    return m;
+})();
+
+const WORD = /^[A-Za-z][A-Za-z-]{2,}$/;
+const isWord = (w: string) => WORD.test(w) && !SMALL_WORDS.has(w.toLowerCase());
+
+/**
+ * Three wrong expansions with the same initials as `reveal`: one or two of its words swapped for others starting with the
+ * same letter, from the pack's other answers first, then a stock list. `null` if there aren't three.
+ */
+export function lookalikes(reveal: string, items: MemoriseItem[], rand: () => number): string[] | null {
+    const words = reveal.split(' ');
+    const slots = words.map((w, i) => (isWord(w) ? i : -1)).filter((i) => i >= 0);
+    if (!slots.length) return null;
+    const packWords = new Map<string, string[]>();
+    for (const m of items) {
+        if (m.kind !== 'acronym' && m.kind !== 'term') continue;
+        for (const w of (m.reveal ?? '').split(' ')) {
+            if (!isWord(w)) continue;
+            const k = w[0].toLowerCase();
+            const list = packWords.get(k) ?? [];
+            if (!list.some((x) => x.toLowerCase() === w.toLowerCase())) list.push(w);
+            packWords.set(k, list);
+        }
+    }
+    const swap = (word: string): string | null => {
+        const k = word[0].toLowerCase();
+        const pool = [...shuffle([...(packWords.get(k) ?? [])], rand), ...shuffle([...(STOCK_WORDS.get(k) ?? [])], rand)];
+        const pick = pool.find((w) => w.toLowerCase() !== word.toLowerCase());
+        if (!pick) return null;
+        if (word.length > 1 && word === word.toUpperCase()) return pick.toUpperCase();
+        if (word[0] === word[0].toUpperCase()) return pick[0].toUpperCase() + pick.slice(1);
+        return pick.toLowerCase();
+    };
+    const out = new Map<string, string>();
+    for (let attempt = 0; attempt < 60 && out.size < 3; attempt++) {
+        const changes = attempt < 20 || slots.length === 1 ? 1 : 2;
+        const chosen = shuffle([...slots], rand).slice(0, changes);
+        const next = [...words];
+        let ok = true;
+        for (const i of chosen) {
+            const w = swap(words[i]);
+            if (w === null) ok = false;
+            else next[i] = w;
+        }
+        if (!ok) continue;
+        const text = next.join(' ');
+        const key = text.toLowerCase();
+        if (key !== reveal.toLowerCase() && !out.has(key)) out.set(key, text);
+    }
+    return out.size === 3 ? [...out.values()] : null;
+}
+
 const ALIKE: MemoriseKind[][] = [
     ['acronym', 'term'],
     ['formula', 'formula-part'],
@@ -229,7 +318,8 @@ function pickOthers(
 
 /**
  * Quiz questions testing `items`, tagged `memorisation` and the item's kind, with `memoriseId` set. IDs are
- * `mem-<item id>-<variant>`; IDs in `taken` are never reused. Two directions of one item, and the instances of a sequence's
+ * `mem-<item id>-<variant>`; IDs in `taken` are never reused. An acronym without its own distractors gets its expansion
+ * with words swapped for others with the same initials, and is only asked acronym → expansion. Two directions of one item, and the instances of a sequence's
  * "next", "which step" and "order" questions, share a variant group, so a session asks one of each.
  */
 export function memoriseQuestions(packId: string, items: MemoriseItem[], taken: Set<string> = new Set()): GeneratedQuestion[] {
@@ -285,14 +375,18 @@ export function memoriseQuestions(packId: string, items: MemoriseItem[], taken: 
                         : item.cue.trimEnd().endsWith('?') || item.cueDiagram
                           ? item.cue
                           : `What fills the gap? ${item.cue}`);
-            const wrong = item.distractors.length ? item.distractors : pickOthers(item, items, rand, (m) => m.reveal);
+            // An acronym's wrong answers keep its letters (other expansions would give it away).
+            const wrong = item.distractors.length
+                ? item.distractors
+                : ((item.kind === 'acronym' ? lookalikes(reveal, items, rand) : null) ?? pickOthers(item, items, rand, (m) => m.reveal));
             const explanation =
                 item.kind === 'acronym'
                     ? `${item.cue} stands for ${reveal}.${hook}`
                     : item.kind === 'term' || item.kind === 'formula'
                       ? `${item.cue}: ${reveal}${hook}`
                       : `The answer is ${reveal}.${hook}`;
-            const reversible = item.kind === 'acronym' || item.kind === 'term' || item.kind === 'formula';
+            // No "which acronym stands for …?": the letters of the expansion give the answer away.
+            const reversible = item.kind === 'term' || item.kind === 'formula';
             const reverse = reversible ? pickOthers(item, items, rand, (m) => m.cue) : null;
             const group = reverse ? `${QUESTION_PREFIX}${item.id}` : undefined;
             add('fwd', prompt, reveal, wrong, explanation, group, item.cueDiagram);

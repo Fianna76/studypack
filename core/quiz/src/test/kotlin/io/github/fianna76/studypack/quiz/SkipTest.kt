@@ -80,4 +80,19 @@ class SkipTest {
         assertEquals(33, score.percent)
         assertEquals(TopicScore("t", "Topic", correct = 1, answered = 3), score.perTopic.single())
     }
+
+    @Test
+    fun notYetAnsweredLeavesOutAnsweredAndSkippedQuestions() {
+        val pool = TestPacks.questions(topics = 2, perTopic = 5)
+        val history = mapOf(
+            pool[0].key to QuestionHistory().record(correct = true, tutorMode = false, now = 1),
+            pool[1].key to QuestionHistory().record(correct = false, tutorMode = false, now = 2),
+            pool[6].key to QuestionHistory().recordSkip(3),
+        )
+        assertEquals(7, SessionBuilder.sessionSize(pool, QuizLength.NOT_YET_ANSWERED, history))
+        val asked = SessionBuilder.build(pool, QuizLength.NOT_YET_ANSWERED, history, Random(2)).map { it.question.key }.toSet()
+        assertEquals((pool.indices - setOf(0, 1, 6)).map { pool[it].key }.toSet(), asked)
+        assertTrue(SessionBuilder.hasNotYetAnswered(pool, history))
+        assertFalse(SessionBuilder.hasNotYetAnswered(pool.take(2), history))
+    }
 }
