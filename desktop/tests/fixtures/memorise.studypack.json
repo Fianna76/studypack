@@ -1,0 +1,43 @@
+{
+  "format": "studypack-mcq",
+  "schemaVersion": 1,
+  "pack": { "id": "mem-test", "title": "Memorise test", "moduleCode": "TEST101", "version": "1.0.0", "created": "2026-12-08" },
+  "topics": [ { "id": "net", "name": "Networks" }, { "id": "circ", "name": "Circuits" } ],
+  "diagrams": [
+    { "id": "rx", "title": "Receiver", "alt": "Antenna to mixer to IF amp", "frame": { "type": "canvas", "w": 300, "h": 100 },
+      "elements": [
+        { "id": "ant", "type": "box", "at": [40, 50], "w": 60, "h": 30, "label": "Antenna" },
+        { "id": "mix", "type": "box", "at": [150, 50], "w": 60, "h": 30, "label": "Mixer" },
+        { "id": "if", "type": "box", "at": [260, 50], "w": 60, "h": 30, "label": "IF amp" },
+        { "type": "arrow", "from": "ant", "to": "mix" },
+        { "type": "arrow", "from": "mix", "to": "if" }
+      ] }
+  ],
+  "memorise": [
+    { "id": "tcp", "kind": "acronym", "topic": "net", "cue": "TCP", "reveal": "Transmission Control Protocol" },
+    { "id": "udp", "kind": "acronym", "topic": "net", "cue": "UDP", "reveal": "User Datagram Protocol" },
+    { "id": "ip", "kind": "acronym", "topic": "net", "cue": "IP", "reveal": "Internet Protocol" },
+    { "id": "dns", "kind": "acronym", "topic": "net", "cue": "DNS", "reveal": "Domain Name System", "note": "The internet's phone book." },
+    { "id": "ohm", "kind": "formula", "topic": "circ", "cue": "Ohm's law", "reveal": "$V = IR$",
+      "distractors": ["$V = I/R$", "$V = R/I$", "$V = I^2 R$"] },
+    { "id": "ohm-r", "kind": "formula-part", "topic": "circ", "cue": "$V = I \\times \\square$", "reveal": "$R$" ,
+      "distractors": ["$V$", "$I$", "$P$"] },
+    { "id": "osi", "kind": "sequence", "topic": "net", "cue": "the OSI layers (bottom up)",
+      "steps": ["Physical", "Data link", "Network", "Transport", "Session", "Presentation", "Application"],
+      "note": "Please Do Not Throw Sausage Pizza Away." },
+    { "id": "rx-mix", "kind": "diagram-part", "topic": "circ", "cue": "Name the hidden block.",
+      "cueDiagram": { "diagram": "rx", "mask": ["mix"], "highlight": ["mix"] },
+      "revealDiagram": { "diagram": "rx", "highlight": ["mix"] }, "reveal": "Mixer",
+      "distractors": ["Detector", "Local oscillator", "RF amplifier"] },
+    { "id": "rx-whole", "kind": "diagram", "topic": "circ", "cue": "Superhet receiver front end", "revealDiagram": "rx",
+      "distractors": ["Direct-conversion receiver", "Crystal set", "Regenerative receiver"] },
+    { "id": "bad-kind", "kind": "poem", "cue": "x", "reveal": "y" },
+    { "id": "short-seq", "kind": "sequence", "cue": "too short", "steps": ["a", "b"] }
+  ],
+  "questions": [
+    { "id": "q1", "topic": "net", "type": "single", "prompt": "Which layer routes packets?", "correct": "Network",
+      "distractors": ["Transport", "Session", "Physical"], "explanation": "Layer 3 routes.", "memorise": "osi", "tags": ["memorisation"] },
+    { "id": "q2", "topic": "circ", "type": "single", "prompt": "2 A through 3 Ω gives?", "correct": "6 V",
+      "distractors": ["1.5 V", "5 V", "0.67 V"], "explanation": "V = IR.", "tags": ["calculation"] }
+  ]
+}
