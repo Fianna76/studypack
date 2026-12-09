@@ -19,6 +19,7 @@ import io.github.fianna76.studypack.data.pdf.SectionKind
 import io.github.fianna76.studypack.data.settings.ReadingPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -235,9 +236,16 @@ class RsvpViewModel(
         player.updateSettings(player.state.value.settings.copy(wordsPerMinute = clamped))
     }
 
+    /** The last speed write: each new one waits for it, so quick taps are saved in order and the last one wins. */
+    private var speedWrite: Job? = null
+
     fun commitWordsPerMinute() {
         val wpm = player.state.value.settings.wordsPerMinute
-        writeScope.launch { preferences.setWordsPerMinute(wpm) }
+        val previous = speedWrite
+        speedWrite = writeScope.launch {
+            previous?.join()
+            preferences.setWordsPerMinute(wpm)
+        }
     }
 
     fun changeWordsPerMinuteBy(delta: Int) {
