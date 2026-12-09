@@ -1,16 +1,15 @@
 # StudyPack downloads
 
-Desktop 1.4.0 (Windows, Mac, Linux). New in this version:
-- **Clickable contents pages** in the notes: tap or click an entry to scroll to that section.
-- **Ctrl+F** (⌘F on a Mac) searches the notes in the desktop app.
-- **Join a game inside the app**: no browser. **Leave** takes you out, ready to join the next one.
-- **Lobbies that last**: the host picks **Play another quiz** and its lobby opens with everyone still in. Nobody
-  needs to join again.
-- **Topic filters are kept** per pack or module, even if the quiz is cancelled or the app closed. **Clear filters**
-  switches everything back on.
-- **A slider for quiz length**: 1 question up to all of them, instead of fixed lengths.
+Desktop 1.5.0 (Windows, Mac, Linux). New in this version:
+- **Diagrams in quizzes**: packs with diagrams show them under the question, with parts highlighted, faded or hidden
+  ("what goes in the masked block?"). Click a diagram to open it larger and zoom.
+- **Diagram answers**: some questions ask you to pick the right plot or circuit out of four.
+- The sample pack has three diagram questions to try.
 
-The Android download is still 1.8.2 for now: Android 1.10.0, with the same changes, follows here soon.
+Also in 1.4.0: clickable contents pages and Ctrl+F in the notes, joining a game inside the app, lobbies that last
+between quizzes, topic filters that are kept, and a slider for quiz length.
+
+The Android download is still 1.8.2 for now: Android 1.10.0, with diagrams too, follows here once it is signed with the release key.
 
 Still there: **Play together** with online rooms (players on eduroam, other Wi-Fi or mobile data join by a 5-letter
 room code), a player hosting the game from their phone, questions moving on by themselves after 30 s, and a
