@@ -15,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.core.content.getSystemService
 import io.github.fianna76.studypack.MainActivity
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.fianna76.studypack.ui.alarm.ChallengeScreen
 import io.github.fianna76.studypack.ui.theme.StudyPackTheme
 
@@ -43,6 +44,16 @@ class AlarmActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        inFront.value = true
+    }
+
+    override fun onPause() {
+        inFront.value = false
+        super.onPause()
     }
 
     /** Any touch on the questions keeps the alarm quiet for a while, so they can be read in peace. */
@@ -82,6 +93,9 @@ class AlarmActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Whether the questions are the screen in front right now ([AlarmService] brings them back if not). */
+        val inFront = MutableStateFlow(false)
+
         fun intent(context: Context): Intent =
             Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }

@@ -67,6 +67,8 @@ class AlarmService : Service() {
     private var deferred = false
     private var deferJob: Job? = null
     private var lastStartId = 0
+    private var frontJob: Job? = null
+    private var ringingSince = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -141,7 +143,11 @@ class AlarmService : Service() {
         val ringing = container.alarmStore.startRinging(candidate)
         current.value = ringing
         notify(ringing)
-        if (!alreadyRinging) openQuestions()
+        if (!alreadyRinging) {
+            ringingSince = System.currentTimeMillis()
+            openQuestions()
+        }
+        if (frontJob == null) frontJob = scope.launch { keepQuestionsInFront() }
         // Decided before any sound starts, so a guarded alarm's own sound is never talked over, even briefly.
         deferred = !GuardedAlarms.shouldPlayOwnSound(container.alarmStore.currentGuard(), GuardedAlarms.ringing.value)
         startSound(ringing.sound)
@@ -173,6 +179,44 @@ class AlarmService : Service() {
         }
     }
 
+    /**
+     * Another app's alarm screen (the Clock app's, which a guarded alarm opens just as StudyPack starts ringing) can
+     * land on top of the questions, most of all when the screen was off and both open at once. So while the questions
+     * aren't in front, they're brought back: during the first minute of ringing, and for as long as a guarded alarm
+     * is still ringing. After that, leaving the questions is allowed (the notification brings them back).
+     */
+    private suspend fun keepQuestionsInFront() {
+        while (scope.isActive && current.value != null) {
+            delay(FRONT_CHECK_MS)
+            if (current.value == null) break
+            val early = System.currentTimeMillis() - ringingSince < FRONT_WINDOW_MS
+            val guardedRinging = GuardedAlarms.ringing.value.isNotEmpty()
+            if (AlarmActivity.inFront.value || !(early || guardedRinging)) continue
+            // Give a just-opened screen a moment to come up before trying again.
+            delay(FRONT_SETTLE_MS)
+            if (current.value == null || AlarmActivity.inFront.value) continue
+            if (Settings.canDrawOverlays(this)) {
+                openQuestions()
+            } else {
+                // Without "Display over other apps" a background start is ignored: a fresh full-screen notification
+                // is the other way Android lets the questions open over the lock screen or another alarm.
+                repostFullScreen()
+            }
+        }
+        frontJob = null
+    }
+
+    private fun repostFullScreen() {
+        val manager = NotificationManagerCompat.from(this)
+        if (!manager.areNotificationsEnabled()) return
+        manager.cancel(FRONT_NOTIFICATION_ID)
+        try {
+            manager.notify(FRONT_NOTIFICATION_ID, notification(current.value, ongoing = false))
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Notification permission missing", e)
+        }
+    }
+
     private fun goForeground(active: ActiveAlarm?): Boolean = try {
         ServiceCompat.startForeground(
             this,
@@ -201,7 +245,7 @@ class AlarmService : Service() {
         }
     }
 
-    private fun notification(active: ActiveAlarm?): Notification {
+    private fun notification(active: ActiveAlarm?, ongoing: Boolean = true): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
@@ -220,7 +264,7 @@ class AlarmService : Service() {
             val left = (it.rules.requiredCorrect - it.progress.correct).coerceAtLeast(0)
             resources.getQuantityString(R.plurals.alarm_ringing_text, left, left)
         } ?: getString(R.string.alarm_ringing_starting)
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(title)
             .setContentText(text)
@@ -235,8 +279,13 @@ class AlarmService : Service() {
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .setFullScreenIntent(open, true)
-            .setDeleteIntent(repost)
             .addAction(R.drawable.ic_quiz, getString(R.string.alarm_answer_questions), open)
+        if (!ongoing) {
+            // The extra nudge ([repostFullScreen]): goes away by itself, the ongoing notification stays.
+            return builder.setOngoing(false).setTimeoutAfter(FRONT_CHECK_MS * 4).build()
+        }
+        return builder
+            .setDeleteIntent(repost)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
             .apply { flags = flags or Notification.FLAG_NO_CLEAR }
@@ -366,6 +415,9 @@ class AlarmService : Service() {
     private fun shutDown() {
         watching?.cancel()
         watching = null
+        frontJob?.cancel()
+        frontJob = null
+        NotificationManagerCompat.from(this).cancel(FRONT_NOTIFICATION_ID)
         hushJob?.cancel()
         deferJob?.cancel()
         deferJob = null
@@ -396,6 +448,10 @@ class AlarmService : Service() {
         private const val TAG = "AlarmService"
         const val CHANNEL_ID = "quiz_alarms"
         private const val NOTIFICATION_ID = 4711
+        private const val FRONT_NOTIFICATION_ID = 4712
+        private const val FRONT_CHECK_MS = 2_000L
+        private const val FRONT_SETTLE_MS = 1_000L
+        private const val FRONT_WINDOW_MS = 60_000L
         private const val ACTION_FIRE = "io.github.fianna76.studypack.alarm.SERVICE_FIRE"
         private const val ACTION_RING = "io.github.fianna76.studypack.alarm.SERVICE_RING"
         private const val ACTION_HUSH = "io.github.fianna76.studypack.alarm.SERVICE_HUSH"
