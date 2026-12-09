@@ -137,9 +137,9 @@ class MemoriseViewModel(
     /** Picks up a run left part-way, paused on the item and showing it was on. */
     private suspend fun resume() {
         val saved = preferences.memoriseResume(resumeScope)
+            ?.let { runCatching { Json.decodeFromString(MemoriseResume.serializer(), it) }.getOrNull() } ?: return
         // A run started (or put on hold) while the saved one was being read wins over it.
         if (_uiState.value.frames.isNotEmpty()) return
-            ?.let { runCatching { Json.decodeFromString(MemoriseResume.serializer(), it) }.getOrNull() } ?: return
         val byKey = all.associateBy { it.key }
         val items = saved.keys.mapNotNull(byKey::get)
         if (items.size != saved.keys.size || items.isEmpty()) return preferences.setMemoriseResume(resumeScope, null)
