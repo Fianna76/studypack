@@ -52,11 +52,6 @@ jobs:
           STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
-      # Temporary: print the new Room schema so it can be committed without a local Android SDK.
-      - name: Print Room schema 6
-        if: always()
-        run: cat app/schemas/io.github.fianna76.studypack.data.db.StudyPackDatabase/6.json || true
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
