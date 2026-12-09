@@ -72,8 +72,11 @@ class GameServer(
     /** Sends the game's public state to every player, and keeps it for players who connect later. */
     fun broadcast(state: String) {
         val line = state.replace('\n', ' ')
-        last = line
-        if (!stopped.get()) sender.execute { sendAll("data: $line\n\n") }
+        // `last` and `clients` change only on the sender thread, so a player who connects mid-broadcast gets each state once.
+        if (!stopped.get()) sender.execute {
+            last = line
+            sendAll("data: $line\n\n")
+        }
     }
 
     fun stop() {
@@ -156,9 +159,16 @@ class GameServer(
                 socket.soTimeout = 0
                 val out = socket.getOutputStream()
                 out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n".toByteArray())
-                last.takeIf { it.isNotEmpty() }?.let { out.write("data: $it\n\n".toByteArray()) }
                 out.flush()
-                clients += out
+                sender.execute {
+                    try {
+                        last.takeIf { it.isNotEmpty() }?.let { out.write("data: $it\n\n".toByteArray()) }
+                        out.flush()
+                        clients += out
+                    } catch (e: IOException) {
+                        runCatching { out.close() }
+                    }
+                }
             }
             req.method == "POST" && req.path == "/api/join" -> {
                 val body = parse(req.body)
