@@ -7,6 +7,9 @@ Android 1.11.1 and desktop 1.6.1 (Windows, Mac, Linux). New in this version:
 - **Hold a group quiz for discussion** (desktop host, and the host's phone): after a question is answered, **Hold for
   discussion** (or **H**) keeps the answer up until you move on, instead of it moving on by itself after 30 s.
   **Let it run on** starts the countdown again.
+- **Not answered yet**: a quiz of only the questions you haven't answered or skipped yet (Android and desktop).
+- **Fairer acronym questions**: acronyms are only asked as "What does X stand for?", and the wrong answers keep the
+  same initials (e.g. TCP: Transfer Control Protocol), so the letters no longer give the answer away.
 
 New in 1.11.0 and 1.6.0:
 - **Memorise**: a flash-card helper for what must be learned word-perfect (acronyms, definitions, formulas, parts of

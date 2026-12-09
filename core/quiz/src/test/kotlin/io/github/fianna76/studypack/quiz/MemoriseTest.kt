@@ -31,18 +31,26 @@ class MemoriseTest {
     }
 
     @Test
-    fun `acronyms make forward and reverse questions in one variant group`() {
+    fun `acronyms are asked one way, with wrong answers that keep the initials`() {
         val qs = pack.questions.filter { it.memoriseId == "tcp" }
-        assertEquals(setOf("mem-tcp-fwd", "mem-tcp-rev"), qs.map { it.id }.toSet())
-        val fwd = qs.first { it.id == "mem-tcp-fwd" }
+        assertEquals(listOf("mem-tcp-fwd"), qs.map { it.id })
+        val fwd = qs.single()
         assertEquals("What does TCP stand for?", fwd.prompt)
         assertEquals("Transmission Control Protocol", fwd.correct)
-        assertEquals(3, fwd.distractors.size)
-        assertTrue(fwd.distractors.all { it in setOf("User Datagram Protocol", "Internet Protocol", "Domain Name System") })
-        assertEquals(qs.map { it.variantGroup }.toSet().single(), "mem-tcp")
+        assertEquals(3, fwd.distractors.toSet().size)
+        assertTrue(fwd.distractors.none { it.equals(fwd.correct, ignoreCase = true) })
+        assertTrue(fwd.distractors.all { d -> d.split(' ').map { it[0] } == listOf('T', 'C', 'P') })
+        assertNull(fwd.variantGroup)
         assertTrue(fwd.isMemorisation)
         assertFalse(fwd.isCalculation)
         assertTrue(Question.MEMORISATION_TAG in fwd.tags && "acronym" in fwd.tags)
+    }
+
+    @Test
+    fun `lookalikes keep small words and need something to swap`() {
+        val got = Memorise.lookalikes("Department of Defense", pack.memorise, Random(1))!!
+        assertTrue(got.all { d -> d.split(' ').let { it.size == 3 && it[0][0] == 'D' && it[1] == "of" && it[2][0] == 'D' } })
+        assertNull(Memorise.lookalikes("of the", pack.memorise, Random(1)))
     }
 
     @Test

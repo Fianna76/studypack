@@ -22,6 +22,9 @@ enum class QuizLength(val questionCount: Int?) {
 
     /** Questions skipped with "Don't know" and not answered right since, most-skipped first. */
     MARKED_FOR_REVISION(SessionBuilder.REVISION_LIMIT),
+
+    /** Questions never answered or skipped yet (on this device), all of them, spread across topics. */
+    NOT_YET_ANSWERED(null),
 }
 
 /** Answer values with a special meaning. */
@@ -101,6 +104,7 @@ object SessionBuilder {
             QuizLength.MIXED -> (count ?: slots.size).coerceIn(0, slots.size)
             QuizLength.WEAK_SPOTS -> minOf(WEAK_SPOT_LIMIT, slots.count { slot -> slot.sumOf { history[it.key]?.wrong ?: 0 } > 0 })
             QuizLength.MARKED_FOR_REVISION -> minOf(REVISION_LIMIT, slots.count { slot -> slot.any { history[it.key]?.isMarkedForRevision == true } })
+            QuizLength.NOT_YET_ANSWERED -> slots.count { untouched(it, history) }
             else -> minOf(length.questionCount ?: slots.size, slots.size)
         }
     }
@@ -112,6 +116,14 @@ object SessionBuilder {
     /** True if any question in [pool] is marked for revision (skipped and not answered right since). */
     fun hasMarkedForRevision(pool: List<Question>, history: Map<QuestionKey, QuestionHistory>): Boolean =
         pool.any { history[it.key]?.isMarkedForRevision == true }
+
+    /** True if any question in [pool] has never been answered or skipped. */
+    fun hasNotYetAnswered(pool: List<Question>, history: Map<QuestionKey, QuestionHistory>): Boolean =
+        slots(pool).any { untouched(it, history) }
+
+    /** No instance of the slot has been answered or skipped. */
+    private fun untouched(slot: List<Question>, history: Map<QuestionKey, QuestionHistory>): Boolean =
+        slot.all { q -> history[q.key].let { it == null || (it.seen == 0 && it.skipped == 0 && it.lastSeenAt == null) } }
 
     fun hasWeakSpots(pool: List<Question>, history: Map<QuestionKey, QuestionHistory>): Boolean =
         pool.any { (history[it.key]?.wrong ?: 0) > 0 }
@@ -130,6 +142,7 @@ object SessionBuilder {
             QuizLength.MIXED -> stratified(slots.map { it.random(random) }, (count ?: slots.size).coerceIn(0, slots.size), random)
             QuizLength.WEAK_SPOTS -> weakSpots(slots, history, random)
             QuizLength.MARKED_FOR_REVISION -> markedForRevision(slots, history, random)
+            QuizLength.NOT_YET_ANSWERED -> slots.filter { untouched(it, history) }.map { it.random(random) }.let { stratified(it, it.size, random) }
             else -> stratified(slots.map { it.random(random) }, length.questionCount ?: slots.size, random)
         }
         return chosen.map { shuffleOptions(it, random) }
