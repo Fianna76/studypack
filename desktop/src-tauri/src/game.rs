@@ -77,8 +77,12 @@ impl GameServer {
 
     /// Sends the game's public state (JSON) to every player, and keeps it for players who connect later.
     pub fn broadcast(&self, state: &str) {
+        // Holding the client list while `last` changes means a player connecting now gets this state exactly once:
+        // either in its first message or from this broadcast.
+        let mut clients = self.shared.clients.lock().unwrap();
         *self.shared.last.lock().unwrap() = state.to_string();
-        send_all(&self.shared, &format!("data: {}\n\n", state.replace('\n', " ")));
+        let text = format!("data: {}\n\n", state.replace('\n', " "));
+        clients.retain_mut(|c| c.write_all(text.as_bytes()).and_then(|_| c.flush()).is_ok());
     }
 
     pub fn stop(&self) {
@@ -227,13 +231,15 @@ fn handle(stream: TcpStream, shared: &Arc<Shared>) -> std::io::Result<()> {
             let _ = &req.query;
             let mut s = &stream;
             write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n")?;
+            // The last state and joining the list happen under one lock, so no broadcast falls between them.
+            let mut clients = shared.clients.lock().unwrap();
             let last = shared.last.lock().unwrap().clone();
             if !last.is_empty() {
                 write!(s, "data: {}\n\n", last.replace('\n', " "))?;
             }
             s.flush()?;
             stream.set_read_timeout(None)?;
-            shared.clients.lock().unwrap().push(stream.try_clone()?);
+            clients.push(stream.try_clone()?);
             Ok(())
         }
         ("POST", "/api/join") => {
