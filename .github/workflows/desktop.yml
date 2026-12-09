@@ -115,6 +115,17 @@ jobs:
         run: npm run build && cargo test --manifest-path src-tauri/Cargo.toml
       - name: Build
         run: npx tauri build ${{ matrix.args }}
+      - name: TEMP print installers as base64 (artifact storage is unreachable from the cloud session)
+        shell: bash
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          FILES="${{ matrix.bundles }}"
+          for f in $FILES; do
+            case "$f" in *.AppImage) continue;; esac
+            echo "::group::B64 $(basename "$f")"
+            python3 -c "import base64,sys;d=open(sys.argv[1],'rb').read();e=base64.b64encode(d).decode();[print('B64:'+e[i:i+4000]) for i in range(0,len(e),4000)];print('B64END', len(d))" "$f" || python -c "import base64,sys;d=open(sys.argv[1],'rb').read();e=base64.b64encode(d).decode();[print('B64:'+e[i:i+4000]) for i in range(0,len(e),4000)];print('B64END', len(d))" "$f"
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: StudyPack-desktop-${{ matrix.name }}

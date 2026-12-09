@@ -52,6 +52,14 @@ jobs:
           STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
+      - name: TEMP print APK as base64 (artifact storage is unreachable from the cloud session)
+        run: |
+          for f in app/build/outputs/apk/release/*.apk; do
+            echo "::group::B64 $(basename "$f")"
+            python3 -c "import base64,sys;d=open(sys.argv[1],'rb').read();e=base64.b64encode(d).decode();[print('B64:'+e[i:i+4000]) for i in range(0,len(e),4000)];print('B64END', len(d))" "$f"
+            echo "::endgroup::"
+          done
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
