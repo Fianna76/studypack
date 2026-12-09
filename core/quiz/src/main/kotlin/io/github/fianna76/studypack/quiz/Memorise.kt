@@ -274,11 +274,23 @@ object Memorise {
         return out
     }
 
-    /** Three different answers from other items of the same kind (same topic first), or `null` if there aren't three. */
+    /** Kinds whose answers look alike, so one can stand in as a wrong answer for the other. */
+    private val ALIKE = listOf(
+        setOf(MemoriseKind.ACRONYM, MemoriseKind.TERM),
+        setOf(MemoriseKind.FORMULA, MemoriseKind.FORMULA_PART),
+    )
+
+    /**
+     * Three different answers from other items of the same kind (same topic first), then of a kind that looks alike, or
+     * `null` if there aren't three.
+     */
     private fun pickOthers(item: MemoriseItem, items: List<MemoriseItem>, random: Random, answer: (MemoriseItem) -> String?): List<String>? {
         val own = answer(item)?.lowercase() ?: return null
+        val alike = ALIKE.firstOrNull { item.kind in it } ?: setOf(item.kind)
         val others = items.filter { it.id != item.id && it.kind == item.kind }
-        val ranked = others.filter { it.topicId == item.topicId }.shuffled(random) + others.filter { it.topicId != item.topicId }.shuffled(random)
+        val near = items.filter { it.id != item.id && it.kind != item.kind && it.kind in alike }
+        val ranked = others.filter { it.topicId == item.topicId }.shuffled(random) + others.filter { it.topicId != item.topicId }.shuffled(random) +
+            near.shuffled(random)
         val picked = LinkedHashMap<String, String>()
         for (other in ranked) {
             val text = answer(other) ?: continue

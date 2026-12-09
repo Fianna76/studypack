@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// Unit tests for src/engine/memorise.ts and its use in study.ts: memorisation items, generated questions, the timeline
+// and the question-kind filters. Uses the same fixture as the Android core's MemoriseTest.
+
+process.removeAllListeners('warning');
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const S = await import(pathToFileURL(join(here, '../src/engine/study.ts')).href);
+const M = await import(pathToFileURL(join(here, '../src/engine/memorise.ts')).href);
+const text = readFileSync(join(here, 'fixtures/memorise.studypack.json'), 'utf8');
+
+let passed = 0;
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+const result = S.parsePack(text);
+const pack = result.pack;
+const warnings = result.issues.filter((i) => i.severity === 'warning').map((i) => i.message);
+
+test('reads good items and warns about bad ones', () => {
+    assert.ok(pack, JSON.stringify(result.issues));
+    assert.deepEqual(pack.memorise.map((m) => m.id), ['tcp', 'udp', 'ip', 'dns', 'ohm', 'ohm-r', 'osi', 'rx-mix', 'rx-whole']);
+    assert.ok(warnings.some((w) => w.includes('bad-kind')));
+    assert.ok(warnings.some((w) => w.includes('short-seq')));
+    const mix = pack.memorise.find((m) => m.id === 'rx-mix');
+    assert.equal(mix.cueDiagram.elements.find((e) => e.id === 'mix').label, '?');
+});
+
+test('acronyms make forward and reverse questions in one variant group', () => {
+    const qs = pack.questions.filter((q) => q.memoriseId === 'tcp');
+    assert.deepEqual(qs.map((q) => q.id).sort(), ['mem-tcp-fwd', 'mem-tcp-rev']);
+    const fwd = qs.find((q) => q.id === 'mem-tcp-fwd');
+    assert.equal(fwd.prompt, 'What does TCP stand for?');
+    assert.equal(fwd.correct, 'Transmission Control Protocol');
+    assert.ok(fwd.distractors.every((d) => ['User Datagram Protocol', 'Internet Protocol', 'Domain Name System'].includes(d)));
+    assert.ok(qs.every((q) => q.variantGroup === 'mem-tcp'));
+    assert.ok(S.isMemorisation(fwd) && !S.isCalculation(fwd));
+});
+
+test('authored distractors are used; one formula has no reverse question', () => {
+    const ohm = pack.questions.find((q) => q.id === 'mem-ohm-fwd');
+    assert.deepEqual(ohm.distractors, ['$V = I/R$', '$V = R/I$', '$V = I^2 R$']);
+    assert.equal(pack.questions.find((q) => q.id === 'mem-ohm-rev'), undefined);
+});
+
+test('sequences make next, step and order questions', () => {
+    const qs = pack.questions.filter((q) => q.memoriseId === 'osi' && q.id.startsWith('mem-'));
+    assert.equal(qs.filter((q) => q.variantGroup === 'mem-osi-next').length, 6);
+    assert.equal(qs.filter((q) => q.variantGroup === 'mem-osi-step').length, 7);
+    assert.equal(qs.filter((q) => q.variantGroup === 'mem-osi-order').length, 4);
+    assert.equal(qs.find((q) => q.id === 'mem-osi-order-1').correct, 'Physical → Data link → Network → Transport');
+    for (const q of pack.questions.filter((x) => x.id.startsWith('mem-'))) {
+        const d = q.distractors.map((x) => x.toLowerCase());
+        assert.equal(new Set(d).size, 3, q.id);
+        assert.ok(!d.includes(q.correct.toLowerCase()), q.id);
+    }
+});
+
+test('diagram items carry their diagrams', () => {
+    const part = pack.questions.find((q) => q.id === 'mem-rx-mix-fwd');
+    assert.equal(part.diagrams.prompt.elements.find((e) => e.id === 'mix').label, '?');
+    const whole = pack.questions.find((q) => q.id === 'mem-rx-whole-fwd');
+    assert.ok(S.inCategory(whole, 'diagram'));
+    assert.equal(whole.correct, 'Superhet receiver front end');
+});
+
+test('categories filter the pool; a run quizzes only its items', () => {
+    assert.equal(pack.questions.find((q) => q.id === 'q1').memoriseId, 'osi');
+    assert.ok(S.isCalculation(pack.questions.find((q) => q.id === 'q2')));
+    assert.deepEqual(S.filterPool(pack.questions, null, false, new Set(['memorisation'])).map((q) => q.id), ['q2']);
+    assert.ok(!S.filterPool(pack.questions, null, false, new Set(['calculation'])).some((q) => q.id === 'q2'));
+    const run = S.memorisationPool(pack.questions, new Set([S.memoriseKey('mem-test', 'osi')]));
+    assert.ok(run.every((q) => q.memoriseId === 'osi') && run.some((q) => q.id === 'q1'));
+    assert.equal(S.buildSession(run, 'everything', {}, S.seededRandom(1)).length, 4);
+});
+
+test('generated questions are stable between imports', () => {
+    assert.deepEqual(S.parsePack(text).pack.questions, pack.questions);
+});
+
+test('a pack of only memorisation items imports', () => {
+    const root = JSON.parse(text);
+    delete root.questions;
+    const r = S.parsePack(root);
+    assert.ok(r.pack, JSON.stringify(r.issues.filter((i) => i.severity === 'error')));
+    assert.ok(r.pack.questions.length > 0);
+});
+
+test('timeline repeats each item or cycles the set', () => {
+    const items = pack.memorise.slice(0, 2);
+    const s = { cueMs: 1000, revealMs: 2000, pauseMs: 500, repeats: 2, cycle: false };
+    const inRow = M.memoriseFrames(items, (x) => x, s);
+    assert.deepEqual(inRow.slice(0, 7).map((f) => f.entry.id), ['tcp', 'tcp', 'tcp', 'tcp', 'tcp', 'tcp', 'udp']);
+    assert.deepEqual(inRow.slice(0, 3).map((f) => f.phase), ['cue', 'reveal', 'pause']);
+    assert.equal(M.totalMs(inRow), 2 * 2 * 3500);
+    const cycled = M.memoriseFrames(items, (x) => x, { ...s, cycle: true });
+    assert.deepEqual(cycled.filter((f) => f.phase === 'cue').map((f) => f.entry.id), ['tcp', 'udp', 'tcp', 'udp']);
+    const osi = pack.memorise.find((m) => m.id === 'osi');
+    const one = M.showing(osi, osi, 1, { ...s, pauseMs: 0 });
+    assert.equal(one.length, 9);
+    assert.equal(one[7].step, 6);
+    assert.deepEqual(M.clampSettings({ cueMs: 1, repeats: 99 }), { ...M.DEFAULT_MEMORISE_SETTINGS, cueMs: 500, repeats: 10 });
+});
+
+test('the sample pack has memorisation items and no warnings', () => {
+    const r = S.parsePack(readFileSync(join(here, '../public/sample/demo.studypack.json'), 'utf8'));
+    const w = r.issues.filter((i) => i.severity === 'warning').map((i) => i.message);
+    assert.deepEqual(w, []);
+    assert.equal(r.pack.memorise.length, 14);
+});
+
+for (const [name, fn] of tests) {
+    try {
+        await fn();
+        passed++;
+    } catch (e) {
+        console.error(`FAIL ${name}\n${e.stack}`);
+        process.exitCode = 1;
+    }
+}
+console.log(`memorise: ${passed}/${tests.length} passed`);

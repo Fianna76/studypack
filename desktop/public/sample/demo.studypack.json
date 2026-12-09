@@ -1969,6 +1969,20 @@
       "reveal": "With negative feedback, an ideal op-amp holds its two inputs at the same voltage"
     },
     {
+      "id": "corner-term",
+      "kind": "term",
+      "topic": "rc-circuits",
+      "cue": "Corner frequency",
+      "reveal": "The frequency where a filter's output has fallen by 3 dB (to about 71 %)"
+    },
+    {
+      "id": "neg-feedback",
+      "kind": "term",
+      "topic": "op-amps",
+      "cue": "Negative feedback",
+      "reveal": "Feeding part of the output back to subtract from the input, trading gain for accuracy and bandwidth"
+    },
+    {
       "id": "ohm",
       "kind": "formula",
       "topic": "ohms-law",

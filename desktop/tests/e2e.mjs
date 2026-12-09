@@ -66,9 +66,9 @@ try {
     await page.keyboard.press('q');
     await page.getByText('New quiz').waitFor();
     await shot(page, '04-setup');
-    // The length slider: 12 of the sample's 19 questions.
+    // The length slider: 12 of the sample's 35 questions (19 written, 16 from its memorisation items).
     await page.locator('.count-slider').fill('12');
-    ok(await page.getByText('12 of 19').isVisible(), 'the slider sets the number of questions');
+    ok(await page.getByText('12 of 35').isVisible(), 'the slider sets the number of questions');
     await page.locator('.screen-heading').click();
     await page.keyboard.press('Enter');
     await page.getByText(/^Question 1 \/ 12$/).waitFor();
