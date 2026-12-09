@@ -442,6 +442,30 @@ object MemorisePlan {
     }
 
     fun totalMs(frames: List<MemoriseFrame>): Long = frames.sumOf { it.durationMs }
+
+    /** A run's items after its choices changed part-way, and the position (from 0) to carry on from. */
+    data class Rearranged<T>(val order: List<T>, val position: Int)
+
+    /**
+     * Applies new choices to a run in progress without starting again. [run] is the run's order and [position] the item
+     * on screen; [chosen] is what the new choices pick. Items no longer chosen drop out, newly chosen ones join the end,
+     * and [rest] reorders everything after the item carried on from (to shuffle it, or put it back in pack order). The
+     * run carries on from the same item, or from the next one still chosen if it was dropped. `null` if nothing is chosen.
+     */
+    fun <T> rearrange(run: List<T>, position: Int, chosen: List<T>, rest: (List<T>) -> List<T> = { it }): Rearranged<T>? {
+        if (chosen.isEmpty()) return null
+        val keep = chosen.toSet()
+        val kept = run.filter { it in keep }
+        val inRun = run.toSet()
+        val added = chosen.filter { it !in inRun }
+        val at = position.coerceIn(0, (run.size - 1).coerceAtLeast(0))
+        val here = run.drop(at).firstOrNull { it in keep }
+        val before = if (here == null) kept else kept.subList(0, kept.indexOf(here) + 1)
+        val after = rest(kept.drop(before.size) + added)
+        val order = before + after
+        val carryOn = if (here != null) before.size - 1 else before.size.coerceAtMost(order.size - 1)
+        return Rearranged(order, carryOn)
+    }
 }
 
 /** Kinds of question that quiz setup can leave out. */

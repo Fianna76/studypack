@@ -1,6 +1,6 @@
 # StudyPack (alarms): sideload-only
 
-This is the **sideload-alarms** branch: Android 1.11.3, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
+This is the **sideload-alarms** branch: Android 1.11.4, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
 It's a separate app with a red icon, installed beside the everyday StudyPack (on the
 [main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads)) rather than over it. The two keep
 their own packs, history and settings: import your packs into this one too, or set up **⋮ → Drive sync** in it.
@@ -11,6 +11,10 @@ their own packs, history and settings: import your packs into this one too, or s
 - Choose how many right answers turn it off, and optionally how many wrong ones also do. Questions can come from
   all your packs, whole modules or single packs.
 - Each alarm can use one of the phone's alarm sounds or any audio file.
+
+**New in 1.11.4**: **change Memorise settings mid-run**. The settings button at the top of a run opens its setup
+without ending it: change what to memorise, the timings, cycling or shuffle, then **Carry on** from the same item (or
+**Start over**). Back also returns to the run, paused, with the changes made.
 
 **New in 1.11.1 to 1.11.3**: a ringing alarm now opens its questions over the lock screen by itself, so you can
 turn it off without unlocking the phone (1.11.0 only showed a notification there). When a guarded Clock alarm goes
