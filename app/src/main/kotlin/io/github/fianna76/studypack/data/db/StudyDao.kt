@@ -96,7 +96,8 @@ interface LibraryDao {
     @Query(
         """
         SELECT p.id, p.moduleCode, p.title, p.version, p.description,
-            (SELECT COUNT(*) FROM questions q WHERE q.packId = p.id) AS questionCount
+            (SELECT COUNT(*) FROM questions q WHERE q.packId = p.id) AS questionCount,
+            (SELECT COUNT(*) FROM memorise_items m WHERE m.packId = p.id) AS memoriseCount
         FROM packs p ORDER BY p.moduleCode COLLATE NOCASE, p.title COLLATE NOCASE
         """,
     )
