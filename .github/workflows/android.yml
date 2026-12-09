@@ -78,10 +78,3 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
-
-      # TEMPORARY: print the APK so it can be copied into downloads/ (artifact downloads are blocked). Remove before merge.
-      - name: Print APK (temporary)
-        run: |
-          f=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          echo "APK $f"; sha256sum "$f"
-          echo "B64-BEGIN"; base64 -w 76 "$f"; echo "B64-END"
