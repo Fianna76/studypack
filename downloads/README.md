@@ -1,15 +1,17 @@
 # StudyPack downloads
 
-Desktop 1.5.0 (Windows, Mac, Linux). New in this version:
-- **Diagrams in quizzes**: packs with diagrams show them under the question, with parts highlighted, faded or hidden
-  ("what goes in the masked block?"). Click a diagram to open it larger and zoom.
-- **Diagram answers**: some questions ask you to pick the right plot or circuit out of four.
-- The sample pack has three diagram questions to try.
+Android 1.11.0 and desktop 1.6.0 (Windows, Mac, Linux). New in this version:
+- **Memorise**: a flash-card helper for what must be learned word-perfect (acronyms, definitions, formulas, parts of
+  formulas, diagrams and their labelled parts, and lists whose order matters). Each item shows its cue, then the
+  answer, then pauses, and repeats as many times as you set. You choose the timings, and whether each item repeats
+  before the next (A A A, B B B) or the whole set cycles (A B C, A B C). Open it with **Memorise** on a module.
+- **A quiz after Memorise**, testing only what you just memorised, with wrong answers drawn from the other items.
+- **Kinds of question** in quiz setup: switch memorisation, calculation or diagram questions off (or back on).
+- The sample pack has 14 items to memorise.
 
-Also in 1.4.0: clickable contents pages and Ctrl+F in the notes, joining a game inside the app, lobbies that last
-between quizzes, topic filters that are kept, and a slider for quiz length.
-
-The Android download is still 1.8.2 for now: Android 1.10.0, with diagrams too, follows here once it is signed with the release key.
+Also new since 1.8.2 on Android: **diagrams in quizzes** (with the question, as answers, highlighted or masked),
+clickable contents pages in the notes, joining a game inside the app, lobbies that last between quizzes, topic
+filters that are kept, and a slider for quiz length.
 
 Still there: **Play together** with online rooms (players on eduroam, other Wi-Fi or mobile data join by a 5-letter
 room code), a player hosting the game from their phone, questions moving on by themselves after 30 s, and a
