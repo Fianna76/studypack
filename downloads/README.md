@@ -4,6 +4,9 @@ Android 1.11.1 and desktop 1.6.1 (Windows, Mac, Linux). New in this version:
 - **Change Memorise settings mid-run**: the settings button at the top of a run opens its setup without ending it.
   Change what to memorise, the timings, cycling or shuffle, then **Carry on** from the same item (or **Start over**).
   Back also returns to the run, paused, with the changes made. Your choices are kept when you leave and come back.
+- **Hold a group quiz for discussion** (desktop host, and the host's phone): after a question is answered, **Hold for
+  discussion** (or **H**) keeps the answer up until you move on, instead of it moving on by itself after 30 s.
+  **Let it run on** starts the countdown again.
 
 New in 1.11.0 and 1.6.0:
 - **Memorise**: a flash-card helper for what must be learned word-perfect (acronyms, definitions, formulas, parts of

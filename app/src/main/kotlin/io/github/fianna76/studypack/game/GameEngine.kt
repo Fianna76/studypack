@@ -69,6 +69,11 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
         private set
     private var startedAt = 0L
     private var phaseAt = 0L
+
+    /** The host is holding the reveal or leaderboard (for discussion), and how long it had left to run. */
+    var held: Boolean = false
+        private set
+    private var heldLeft = 0L
     private val players = LinkedHashMap<String, Player>()
     private val results = HashMap<Int, Result>()
 
@@ -91,6 +96,7 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
         this.title = title
         this.questions = questions
         phase = GamePhase.LOBBY
+        held = false
         q = -1
         results.clear()
         for (p in players.values) {
@@ -110,7 +116,8 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
 
     /**
      * A control from a player's phone. Any player can leave (the app's in-app player does when its Leave is tapped);
-     * the rest count from the host only. Actions: start, reveal, next, end, transfer ([arg]: the new host's ID),
+     * the rest count from the host only. Actions: start, reveal, next, end, hold and resume (the reveal or leaderboard),
+     * transfer ([arg]: the new host's ID),
      * duration ([arg]: milliseconds). Returns whether anything changed.
      */
     fun control(id: String, action: String, arg: String?, now: Long): Boolean {
@@ -120,17 +127,19 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
             return true
         }
         if (id != hostId) return false
-        val before = listOf(phase, q, hostId, durationMs)
+        val before = listOf(phase, q, hostId, durationMs, held)
         when (action) {
             "start" -> start(now)
             "reveal" -> reveal(now)
             "next" -> next(now)
             "end" -> finish(now)
+            "hold" -> hold(true, now)
+            "resume" -> hold(false, now)
             "transfer" -> transferHost(arg.orEmpty())
             "duration" -> setDuration(arg?.toDoubleOrNull()?.toLong() ?: -1)
             else -> return false
         }
-        return before != listOf(phase, q, hostId, durationMs)
+        return before != listOf(phase, q, hostId, durationMs, held)
     }
 
     /** Adds a player, or renames one who rejoins. Returns the name used, or `null` when the game is full. */
@@ -168,6 +177,7 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
     private fun open(index: Int, now: Long) {
         q = index
         phase = GamePhase.QUESTION
+        held = false
         startedAt = now
     }
 
@@ -224,6 +234,7 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
 
     /** Reveal → leaderboard (or the end after the last question); leaderboard → next question. */
     fun next(now: Long) {
+        held = false
         when (phase) {
             GamePhase.REVEAL -> {
                 phase = if (q + 1 >= questions.size) GamePhase.END else GamePhase.LEADERBOARD
@@ -237,14 +248,30 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
     fun finish(now: Long) {
         if (phase == GamePhase.QUESTION) reveal(now)
         phase = GamePhase.END
+        held = false
     }
 
     /** Time until the reveal or the leaderboard moves on by itself (0 in other phases). */
     fun nextInMs(now: Long): Long =
-        if (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) maxOf(0, AUTO_ADVANCE_MS - (now - phaseAt)) else 0
+        if (held) 0 else if (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) maxOf(0, AUTO_ADVANCE_MS - (now - phaseAt)) else 0
 
     /** The reveal or the leaderboard has been shown for [AUTO_ADVANCE_MS]: time to move on. */
-    fun shouldAdvance(now: Long): Boolean = (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) && nextInMs(now) <= 0
+    fun shouldAdvance(now: Long): Boolean = (phase == GamePhase.REVEAL || phase == GamePhase.LEADERBOARD) && !held && nextInMs(now) <= 0
+
+    /**
+     * Holds the reveal or leaderboard so it doesn't move on by itself (time to talk the question through), or lets it
+     * run again with the time it had left. Moving on (next or end) also ends the hold.
+     */
+    fun hold(on: Boolean, now: Long) {
+        if (phase != GamePhase.REVEAL && phase != GamePhase.LEADERBOARD) return
+        if (on && !held) {
+            heldLeft = nextInMs(now)
+            held = true
+        } else if (!on && held) {
+            held = false
+            phaseAt = now - (AUTO_ADVANCE_MS - heldLeft)
+        }
+    }
 
     /** By score; ties share a rank and are ordered by name (case-insensitively, then exactly), as on the desktop. */
     fun leaderboard(): List<RankedPlayer> {
@@ -270,6 +297,7 @@ class GameEngine(title: String, questions: List<GameQuestion>, durationMs: Long 
             put("durationMs", durationMs)
             put("remainingMs", remainingMs(now))
             put("nextInMs", nextInMs(now))
+            put("held", held)
             put("hostId", hostId?.let(::JsonPrimitive) ?: JsonNull)
             putJsonArray("players") {
                 players.values.forEach { p ->

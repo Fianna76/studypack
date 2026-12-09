@@ -192,6 +192,13 @@ export class HostSession {
         this.changed();
     }
 
+    /** Holds the reveal or leaderboard for discussion (it won't move on by itself), or lets it run on. */
+    hold(on: boolean) {
+        this.engine.hold(on, Date.now());
+        this.broadcast();
+        this.changed();
+    }
+
     finish() {
         this.engine.finish(Date.now());
         this.broadcast();

@@ -66,7 +66,8 @@ export function GameHost({ setup, transport = tauriTransport() }: { setup: GameS
             else if (e.phase === 'question') session.revealNow();
             else if (e.phase === 'reveal' || e.phase === 'leaderboard') session.next();
             else return;
-        } else return;
+        } else if ((ev.key === 'h' || ev.key === 'H') && (e.phase === 'reveal' || e.phase === 'leaderboard')) session.hold(!e.held);
+        else return;
         ev.preventDefault();
     }, [session, picking]);
 
@@ -375,12 +376,24 @@ function RevealView({ session }: { session: HostSession }) {
                 ) : null}
             </div>
             <div class="row game-foot">
-                <span class="grow dim">{st.nextInMs > 0 ? `${last ? 'Final results' : 'Leaderboard'} in ${Math.ceil(st.nextInMs / 1000)} s` : ''}</span>
+                <span class="grow dim">
+                    {st.held ? 'Held for discussion' : st.nextInMs > 0 ? `${last ? 'Final results' : 'Leaderboard'} in ${Math.ceil(st.nextInMs / 1000)} s` : ''}
+                </span>
+                <HoldButton session={session} held={st.held} />
                 <button class="filled-btn big" onClick={() => session.next()} title="Next (Enter)">
                     {last ? 'Final results' : 'Leaderboard'}
                 </button>
             </div>
         </div>
+    );
+}
+
+/** Keeps the reveal or leaderboard up while the group talks it through, or lets it move on by itself again. */
+function HoldButton({ session, held }: { session: HostSession; held: boolean }) {
+    return (
+        <button class="tonal-btn" onClick={() => session.hold(!held)} title={held ? 'Let it run on (H)' : 'Hold for discussion (H)'}>
+            <Icon name={held ? 'play' : 'pause'} /> {held ? 'Let it run on' : 'Hold for discussion'}
+        </button>
     );
 }
 
@@ -399,9 +412,8 @@ function Leaderboard({ session }: { session: HostSession }) {
                 ))}
             </ol>
             <div class="row game-foot">
-                <span class="grow dim">
-                    Question {st.q + 2} of {st.total} in {Math.ceil(st.nextInMs / 1000)} s
-                </span>
+                <span class="grow dim">{st.held ? 'Held for discussion' : `Question ${st.q + 2} of ${st.total} in ${Math.ceil(st.nextInMs / 1000)} s`}</span>
+                <HoldButton session={session} held={st.held} />
                 <button class="filled-btn big" onClick={() => session.next()} title="Next question (Enter)">
                     Next question
                 </button>

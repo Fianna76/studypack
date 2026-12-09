@@ -18,6 +18,8 @@ data class PublicState(
     val durationMs: Long,
     val remainingMs: Long,
     val nextInMs: Long = 0,
+    /** The host is holding the reveal or leaderboard for discussion. */
+    val held: Boolean = false,
     val hostId: String? = null,
     val players: List<Player>,
     val question: Question? = null,

@@ -11,7 +11,8 @@
  *   running the app can do all of this too.
  * - Each question runs for `durationMs`. A player's first answer counts. The question ends when time is up or everyone
  *   has answered, and the host can end it early. The reveal and the leaderboard move on by themselves after
- *   AUTO_ADVANCE_MS (30 s), or sooner when the host says so.
+ *   AUTO_ADVANCE_MS (30 s), or sooner when the host says so. The host can hold the reveal or leaderboard (to talk
+ *   the question through): it then stays until the host moves on, or lets it run again with the time it had left.
  * - The reveal shows the right answer, how many voted for each option, and the group's choice (the most-voted option;
  *   null on a tie). The group is right when its choice is the right answer.
  * - Points for a right answer: 1000 for an instant answer, down to 500 at the last moment, plus 100 for each answer in
@@ -59,8 +60,10 @@ export type PublicState = {
     durationMs: number;
     /** Time left on the open question; 0 otherwise. */
     remainingMs: number;
-    /** Time until the reveal or leaderboard moves on by itself; 0 in other phases. */
+    /** Time until the reveal or leaderboard moves on by itself; 0 in other phases and while held. */
     nextInMs: number;
+    /** The host is holding the reveal or leaderboard (for discussion): it won't move on by itself. */
+    held: boolean;
     /** The player who controls the game from their phone (the first to join), or null with no players. */
     hostId: string | null;
     players: PublicPlayer[];
@@ -129,6 +132,9 @@ export class GameEngine {
     private startedAt = 0;
     /** When the reveal or the leaderboard started (for moving on by itself). */
     private phaseAt = 0;
+    /** The reveal or leaderboard is held, and how long it had left to run when it was. */
+    held = false;
+    private heldLeft = 0;
     private players = new Map<string, Player>();
     private results: QuestionResult[] = [];
 
@@ -177,6 +183,7 @@ export class GameEngine {
         this.title = title;
         this.questions = questions;
         this.phase = 'lobby';
+        this.held = false;
         this.q = -1;
         this.results = [];
         for (const p of this.players.values()) {
@@ -202,8 +209,9 @@ export class GameEngine {
 
     /**
      * A control from a player's phone. Any player can leave (the app's in-app player does when its Leave is tapped);
-     * the rest count from the host only. Actions: start, reveal (end the question now), next, end, transfer (`arg`: the
-     * new host's ID), duration (`arg`: milliseconds). Returns whether anything changed.
+     * the rest count from the host only. Actions: start, reveal (end the question now), next, end, hold and resume (the
+     * reveal or leaderboard), transfer (`arg`: the new host's ID), duration (`arg`: milliseconds). Returns whether
+     * anything changed.
      */
     control(id: string, action: string, arg: string | number | null, now: number): boolean {
         if (action === 'leave') {
@@ -212,15 +220,17 @@ export class GameEngine {
             return true;
         }
         if (id !== this.hostId) return false;
-        const before = `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}`;
+        const before = `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}/${this.held}`;
         if (action === 'start') this.start(now);
         else if (action === 'reveal') this.reveal(now);
         else if (action === 'next') this.next(now);
         else if (action === 'end') this.finish(now);
+        else if (action === 'hold') this.hold(true, now);
+        else if (action === 'resume') this.hold(false, now);
         else if (action === 'transfer') this.transferHost(String(arg));
         else if (action === 'duration') this.setDuration(Number(arg));
         else return false;
-        return before !== `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}`;
+        return before !== `${this.phase}/${this.q}/${this.hostId}/${this.durationMs}/${this.held}`;
     }
 
     has(id: string) {
@@ -236,6 +246,7 @@ export class GameEngine {
     private open(q: number, now: number) {
         this.q = q;
         this.phase = 'question';
+        this.held = false;
         this.startedAt = now;
     }
 
@@ -302,6 +313,7 @@ export class GameEngine {
 
     /** Reveal → leaderboard (or the end after the last question); leaderboard → next question. */
     next(now: number) {
+        this.held = false;
         if (this.phase === 'reveal') {
             this.phase = this.q + 1 >= this.questions.length ? 'end' : 'leaderboard';
             this.phaseAt = now;
@@ -310,18 +322,35 @@ export class GameEngine {
 
     /** Time until the reveal or the leaderboard moves on by itself (0 in other phases). */
     nextInMs(now: number): number {
+        if (this.held) return 0;
         return this.phase === 'reveal' || this.phase === 'leaderboard' ? Math.max(0, AUTO_ADVANCE_MS - (now - this.phaseAt)) : 0;
     }
 
     /** The reveal or the leaderboard has been shown for AUTO_ADVANCE_MS: time to move on. */
     shouldAdvance(now: number): boolean {
-        return (this.phase === 'reveal' || this.phase === 'leaderboard') && this.nextInMs(now) <= 0;
+        return (this.phase === 'reveal' || this.phase === 'leaderboard') && !this.held && this.nextInMs(now) <= 0;
+    }
+
+    /**
+     * Holds the reveal or leaderboard so it doesn't move on by itself (time to talk the question through), or lets it
+     * run again with the time it had left. Moving on (next or end) also ends the hold.
+     */
+    hold(on: boolean, now: number) {
+        if (this.phase !== 'reveal' && this.phase !== 'leaderboard') return;
+        if (on && !this.held) {
+            this.heldLeft = this.nextInMs(now);
+            this.held = true;
+        } else if (!on && this.held) {
+            this.held = false;
+            this.phaseAt = now - (AUTO_ADVANCE_MS - this.heldLeft);
+        }
     }
 
     /** Ends the game early (after the current reveal, or straight away). */
     finish(now: number) {
         if (this.phase === 'question') this.reveal(now);
         this.phase = 'end';
+        this.held = false;
     }
 
     leaderboard(): RankedPlayer[] {
@@ -361,6 +390,7 @@ export class GameEngine {
             durationMs: this.durationMs,
             remainingMs: this.remainingMs(now),
             nextInMs: this.nextInMs(now),
+            held: this.held,
             hostId: this.hostId,
             players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, score: p.score, answered: this.phase === 'question' && p.answers.has(this.q) })),
             question: showQuestion && question ? { prompt: question.prompt, options: question.options, topic: question.topic } : null,

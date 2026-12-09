@@ -222,6 +222,26 @@ test('questions last 30 s by default; the reveal and leaderboard move on after 3
     assert.equal(g.shouldAdvance(200000), false);
 });
 
+test('the host can hold the reveal for discussion, then let it run on', () => {
+    const g = new G.GameEngine('T', questions, 10000);
+    g.join('a', 'A');
+    g.join('b', 'B');
+    g.start(0);
+    assert.equal(g.control('a', 'hold', null, 100), false, 'no hold while the question is open');
+    g.reveal(1000);
+    assert.equal(g.control('b', 'hold', null, 2000), false, 'only the host holds');
+    assert.equal(g.control('a', 'hold', null, 11000), true);
+    assert.equal(g.publicState(11000).held, true);
+    assert.equal(g.nextInMs(500000), 0);
+    assert.equal(g.shouldAdvance(500000), false, 'a held reveal stays');
+    assert.equal(g.control('a', 'resume', null, 600000), true);
+    assert.equal(g.nextInMs(600000), G.AUTO_ADVANCE_MS - 10000, 'it runs on with the time it had left');
+    g.control('a', 'hold', null, 600001);
+    g.control('a', 'next', null, 600002);
+    assert.equal(g.phase, 'leaderboard');
+    assert.equal(g.held, false, 'moving on ends the hold');
+});
+
 test('scripted game for the Android port (writes game/fixtures/scenario.json)', () => {
     const steps = [
         ['join', 'p1', 'Aoife'],
@@ -236,9 +256,13 @@ test('scripted game for the Android port (writes game/fixtures/scenario.json)', 
         ['state', 6000],
         ['answer', 'p3', 0, 1, 9000],
         ['reveal', 9500],
+        ['control', 'p2', 'hold', null, 12000],
+        ['control', 'p1', 'hold', null, 15000],
         ['state', 20000],
+        ['control', 'p1', 'resume', null, 20500],
         ['control', 'p1', 'transfer', 'p2', 21000],
         ['control', 'p2', 'next', null, 22000],
+        ['control', 'p2', 'hold', null, 22100],
         ['join', 'p4', '  Late   Comer '],
         ['next', 22500],
         ['answer', 'p1', 1, 2, 23000],

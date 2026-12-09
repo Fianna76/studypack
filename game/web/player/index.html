@@ -224,9 +224,9 @@ function hostBar() {
   } else if (s.phase === 'question') {
     main = `<div class="row"><button class="big" data-act="reveal">Reveal now</button></div>`;
   } else if (s.phase === 'reveal') {
-    main = `<div class="row"><button class="big" data-act="next">${s.q + 1 >= s.total ? 'Final results' : 'Leaderboard'}</button></div>`;
+    main = `<div class="row"><button class="big" data-act="next">${s.q + 1 >= s.total ? 'Final results' : 'Leaderboard'}</button>${holdButton(s)}</div>`;
   } else if (s.phase === 'leaderboard') {
-    main = `<div class="row"><button class="big" data-act="next">Next question</button></div>`;
+    main = `<div class="row"><button class="big" data-act="next">Next question</button>${holdButton(s)}</div>`;
   }
   const end = s.phase !== 'lobby' && s.phase !== 'end' ? '<button class="ghost" data-act="end">End game</button>' : '';
   return `<div class="hostbar"><strong>👑 You're the host</strong>${main}
@@ -246,7 +246,14 @@ function wireHostBar() {
   app.querySelectorAll('.hostbar [data-to]').forEach((b) => (b.onclick = () => { handingOver = false; control('transfer', { to: b.dataset.to }); }));
 }
 
+// Hosts from before holding existed send no `held`: no button then.
+function holdButton(s) {
+  if (typeof s.held !== 'boolean') return '';
+  return s.held ? '<button data-act="resume">Let it run on</button>' : '<button data-act="hold">Hold for discussion</button>';
+}
+
 function nextInLine(label) {
+  if (state?.held) return '<p class="next-in">Held for discussion: the host moves on when ready.</p>';
   return `<p class="next-in"><span id="nextin" data-label="${esc(label)}"></span></p>`;
 }
 
