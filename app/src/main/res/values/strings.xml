@@ -489,6 +489,11 @@
     <string name="memorise_previous">Previous item</string>
     <string name="memorise_next">Next item</string>
     <string name="memorise_stop">Stop</string>
+    <string name="memorise_shuffle_rest">Shuffle the items still to come</string>
+    <string name="memorise_go_to">Go to item</string>
+    <string name="memorise_go_to_label">Item number, 1 to %1$d</string>
+    <string name="memorise_go">Go</string>
+    <string name="memorise_cancel">Cancel</string>
     <string name="memorise_done">Done</string>
     <string name="memorise_done_quiz">Test yourself now, or play the set again.</string>
     <string name="memorise_done_no_quiz">These items have no quiz questions.</string>

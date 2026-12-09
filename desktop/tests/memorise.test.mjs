@@ -90,6 +90,25 @@ test('a pack of only memorisation items imports', () => {
     assert.ok(r.pack.questions.length > 0);
 });
 
+test('skipping moves by item, not by showing, and jumps keep the round', () => {
+    const items = pack.memorise.filter((m) => m.kind !== 'sequence').slice(0, 3);
+    const s = { cueMs: 1000, revealMs: 1000, pauseMs: 500, repeats: 3, cycle: false };
+    const inRow = M.memoriseFrames(items, (x) => x, s);
+    assert.deepEqual(inRow.slice(0, 10).map((f) => f.position), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    assert.equal(M.nextItem(inRow, 0), 9);
+    assert.equal(M.nextItem(inRow, 4), 9);
+    assert.equal(M.nextItem(inRow, 20), -1);
+    assert.equal(M.previousItem(inRow, 13), 9);
+    assert.equal(M.previousItem(inRow, 9), 0);
+    assert.equal(M.frameOfItem(inRow, 2), 18);
+    assert.equal(M.frameOfItem(inRow, 2, 2), 21);
+    const cycled = M.memoriseFrames(items, (x) => x, { ...s, cycle: true });
+    assert.equal(M.nextItem(cycled, 1), 3);
+    assert.equal(M.frameOfItem(cycled, 1, 2), 12);
+    assert.equal(M.previousItem(cycled, 12), 9);
+    assert.equal(M.previousItem(cycled, 0), 0);
+});
+
 test('timeline repeats each item or cycles the set', () => {
     const items = pack.memorise.slice(0, 2);
     const s = { cueMs: 1000, revealMs: 2000, pauseMs: 500, repeats: 2, cycle: false };

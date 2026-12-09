@@ -6,10 +6,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.fianna76.studypack.quiz.MemoriseSettings
 import io.github.fianna76.speedread.rsvp.WordsPerMinute
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -46,6 +48,16 @@ class ReadingPreferences(private val dataStore: DataStore<Preferences>) {
             it[MEM_REPEATS] = settings.repeats.coerceIn(MemoriseSettings.REPEAT_RANGE)
             it[MEM_CYCLE] = settings.cycle
         }
+    }
+
+    /** Where a memorisation run in [scope] was left (an encoded position), or `null`. */
+    suspend fun memoriseResume(scope: String): String? =
+        dataStore.data.catch { if (it is IOException) emit(androidx.datastore.preferences.core.emptyPreferences()) else throw it }
+            .first()[stringPreferencesKey("memorise_resume:$scope")]
+
+    suspend fun setMemoriseResume(scope: String, value: String?) {
+        val key = stringPreferencesKey("memorise_resume:$scope")
+        dataStore.edit { if (value == null) it.remove(key) else it[key] = value }
     }
 
     suspend fun setWordsPerMinute(wpm: Int) {

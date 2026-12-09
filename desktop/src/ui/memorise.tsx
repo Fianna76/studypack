@@ -6,7 +6,10 @@ import {
     MEMORISE_KIND_NAMES,
     MEMORISE_KINDS,
     MEMORISE_LIMITS,
+    frameOfItem,
     memoriseFrames,
+    nextItem,
+    previousItem,
     totalMs,
     type MemoriseFrame,
     type MemoriseItem,
@@ -20,20 +23,25 @@ import { DiagramSvg } from './diagram.tsx';
 const SETTINGS_KEY = 'memoriseSettings';
 
 type Entry = { packId: string; item: MemoriseItem };
-type Data = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; settings: MemoriseSettings };
+/** Where a run was left: its items in order, and the item and showing on screen. */
+type Resume = { keys: string[]; position: number; repeat: number };
+type Data = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; settings: MemoriseSettings; resume: Resume | null };
+const resumeKey = (code: string, packId?: string) => `memoriseResume:${code}/${packId ?? '*'}`;
 
 async function readData(db: Db, code: string, packId?: string): Promise<Data> {
-    const [packs, history, modules, settings] = await Promise.all([
+    const [packs, history, modules, settings, resume] = await Promise.all([
         db.packs(),
         db.history(),
         db.modules(),
         db.getSetting<Partial<MemoriseSettings> | null>(SETTINGS_KEY),
+        db.getSetting<Resume | null>(resumeKey(code, packId)),
     ]);
     return {
         packs: packs.filter((p) => p.info.moduleCode === code && (!packId || p.info.id === packId)).sort((a, b) => a.info.title.localeCompare(b.info.title)),
         history,
         moduleName: modules.find((m) => m.code === code)?.name ?? null,
         settings: clampSettings(settings ?? {}),
+        resume: resume ?? null,
     };
 }
 
@@ -55,7 +63,12 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     const [frames, setFrames] = useState<MemoriseFrame<Entry>[]>([]);
     const [index, setIndex] = useState(0);
     const [paused, setPaused] = useState(false);
+    /** The items being played, in play order (fixed when the run starts; the rest can be reshuffled). */
+    const [run, setRun] = useState<Entry[]>([]);
+    const [goTo, setGoTo] = useState<string | null>(null);
     const timer = useRef<number | undefined>(undefined);
+    const savedAt = useRef<string | null>(null);
+    const resumed = useRef(false);
 
     useEffect(() => {
         if (data && !settings) setSettingsState(data.settings);
@@ -74,7 +87,45 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     }, [all, kindsOff, topicsOff, shuffle]);
     const questions = useMemo(() => (data ? data.packs.flatMap((p) => p.questions) : []), [data]);
     const quizKeys = useMemo(() => new Set(questions.filter((q) => q.memoriseId).map((q) => memoriseKey(q.packId, q.memoriseId!))), [questions]);
-    const quizCount = selected.filter((e) => quizKeys.has(memoriseKey(e.packId, e.item.id))).length;
+    const playing = stage === 'setup' ? selected : run;
+    const quizCount = playing.filter((e) => quizKeys.has(memoriseKey(e.packId, e.item.id))).length;
+
+    // Coming back to a run left part-way: the same items, paused on the same item and showing.
+    useEffect(() => {
+        if (!data || resumed.current) return;
+        resumed.current = true;
+        const r = data.resume;
+        if (!r) return;
+        const byKey = new Map(all.map((e) => [memoriseKey(e.packId, e.item.id), e]));
+        const items = r.keys.map((k) => byKey.get(k)).filter((e): e is Entry => !!e);
+        if (!items.length || items.length !== r.keys.length) return void s.db.setSetting(resumeKey(code, packId), null, false);
+        const f = memoriseFrames(items, (e) => e.item, data.settings);
+        const at = frameOfItem(f, Math.min(r.position, items.length - 1), r.repeat);
+        setRun(items);
+        setFrames(f);
+        setIndex(Math.max(0, at));
+        setPaused(true);
+        setStage('playing');
+    }, [data, all]);
+
+    // Remembers the item and showing on screen, so leaving and coming back carries on from there.
+    useEffect(() => {
+        const frame = frames[index];
+        if (stage !== 'playing' || !frame) return;
+        const value: Resume = { keys: run.map((e) => memoriseKey(e.packId, e.item.id)), position: frame.position, repeat: frame.repeat };
+        const json = JSON.stringify(value);
+        if (json === savedAt.current) return;
+        savedAt.current = json;
+        void s.db.setSetting(resumeKey(code, packId), value, false);
+    }, [stage, index, frames, run]);
+    const clearProgress = () => {
+        savedAt.current = null;
+        void s.db.setSetting(resumeKey(code, packId), null, false);
+    };
+    const finish = () => {
+        clearProgress();
+        setStage('done');
+    };
 
     // Playback: one timer per card.
     useEffect(() => {
@@ -83,7 +134,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
         const frame = frames[index];
         if (!frame) return;
         timer.current = window.setTimeout(() => {
-            if (index + 1 >= frames.length) setStage('done');
+            if (index + 1 >= frames.length) finish();
             else setIndex(index + 1);
         }, frame.durationMs);
         return () => window.clearTimeout(timer.current);
@@ -96,28 +147,45 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
         void s.db.setSetting(SETTINGS_KEY, next, false);
     };
     const start = () => {
-        if (!settings || !selected.length) return;
-        setFrames(memoriseFrames(selected, (e) => e.item, settings));
+        const items = stage === 'done' && run.length ? run : selected;
+        if (!settings || !items.length) return;
+        setRun(items);
+        setFrames(memoriseFrames(items, (e) => e.item, settings));
         setIndex(0);
         setPaused(false);
         setStage('playing');
     };
-    const jumpNext = () => {
-        const to = frames.findIndex((f, i) => i > index && f.phase === 'cue');
-        if (to < 0) setStage('done');
+    const jumpTo = (to: number) => {
+        if (to < 0) finish();
         else setIndex(to);
     };
-    const jumpPrevious = () => {
-        let startAt = index;
-        while (startAt > 0 && frames[startAt].phase !== 'cue') startAt--;
-        if (startAt < index) return setIndex(startAt);
-        let prev = startAt - 1;
-        while (prev > 0 && frames[prev].phase !== 'cue') prev--;
-        setIndex(Math.max(0, prev));
+    /** On to the next item, skipping this one's remaining showings. */
+    const jumpNext = () => jumpTo(nextItem(frames, index));
+    const jumpPrevious = () => setIndex(previousItem(frames, index));
+    /** Straight to item `n` (from 1): its first showing, or this round's when the set cycles. */
+    const goToItem = (n: number) => {
+        const at = frameOfItem(frames, Math.max(0, Math.min(n - 1, run.length - 1)), settings?.cycle ? frames[index].repeat : 1);
+        if (at >= 0) setIndex(at);
+        setGoTo(null);
+    };
+    /** Shuffles the items still to come, keeping where you are. */
+    const shuffleRest = () => {
+        const frame = frames[index];
+        if (!frame || !settings) return;
+        const rest = run.slice(frame.position + 1);
+        for (let i = rest.length - 1; i > 0; i--) {
+            const k = Math.floor(Math.random() * (i + 1));
+            [rest[i], rest[k]] = [rest[k], rest[i]];
+        }
+        const order = [...run.slice(0, frame.position + 1), ...rest];
+        const f = memoriseFrames(order, (e) => e.item, settings);
+        setRun(order);
+        setFrames(f);
+        setIndex(Math.max(0, frameOfItem(f, frame.position, frame.repeat)));
     };
     const quiz = () => {
         if (!data) return;
-        const keys = new Set(selected.map((e) => memoriseKey(e.packId, e.item.id)).filter((k) => quizKeys.has(k)));
+        const keys = new Set(playing.map((e) => memoriseKey(e.packId, e.item.id)).filter((k) => quizKeys.has(k)));
         const pool = memorisationPool(questions, keys);
         if (!pool.length) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
@@ -129,7 +197,8 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
             session: { moduleCode: code, title: `${title}: memorisation`, packIds: data.packs.map((p) => p.info.id), asked, examMode: false, mode: 'memorise', seed, topicNames },
         });
     };
-    const back = () => (stage === 'playing' ? setStage('done') : s.back());
+    // Leaving mid-run keeps the place (the back arrow); Stop ends the run.
+    const back = () => s.back();
 
     useKeys((e) => {
         if (e.key === 'Escape') back();
@@ -140,7 +209,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
         else if (stage === 'done' && e.key === 'Enter') (quizCount ? quiz : start)();
         else return;
         e.preventDefault();
-    }, [stage, paused, index, frames, selected, settings, quizCount]);
+    }, [stage, paused, index, frames, selected, run, settings, quizCount]);
 
     if (!data || !settings) return <div class="screen" />;
     const title = packId && data.packs[0] ? data.packs[0].info.title : data.moduleName ? `${code} · ${data.moduleName}` : code;
@@ -156,20 +225,63 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
 
     if (stage === 'playing') {
         const frame = frames[index];
-        const cues = frames.filter((f) => f.phase === 'cue').length;
-        const position = frames.slice(0, index + 1).filter((f) => f.phase === 'cue').length;
+        const count = run.length;
+        const position = frame.position + 1;
         return (
             <div class="screen">
                 <TopBar title="Memorise" onBack={back} />
                 <div class="memorise-progress" style={{ width: `${((index + 1) / frames.length) * 100}%` }} />
                 <main class="content narrow memorise-stage" onClick={() => setPaused(!paused)} title={paused ? 'Play (Space)' : 'Pause (Space)'}>
                     <p class="dim small">
-                        Item {position} of {cues} · showing {frame.repeat} of {settings.repeats}
+                        {goTo === null ? (
+                            <button
+                                class="text-btn small"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    setGoTo(String(position));
+                                }}
+                                title="Go to an item"
+                            >
+                                Item {position} of {count}
+                            </button>
+                        ) : (
+                            <form
+                                class="memorise-goto"
+                                onClick={(e) => e.stopPropagation()}
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const n = parseInt(goTo, 10);
+                                    if (n >= 1 && n <= count) goToItem(n);
+                                }}
+                            >
+                                <label>
+                                    Go to item{' '}
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={count}
+                                        value={goTo}
+                                        autoFocus
+                                        aria-label={`Item number, 1 to ${count}`}
+                                        onInput={(e) => setGoTo((e.target as HTMLInputElement).value)}
+                                        onKeyDown={(e) => e.key === 'Escape' && setGoTo(null)}
+                                    />{' '}
+                                    of {count}
+                                </label>{' '}
+                                <button class="text-btn small" type="submit">
+                                    Go
+                                </button>
+                            </form>
+                        )}
+                        {' '}· showing {frame.repeat} of {settings.repeats}
                         {paused ? ' · paused' : ''}
                     </p>
                     <Card frame={frame} />
                 </main>
                 <footer class="memorise-controls">
+                    <button class="icon-btn" onClick={shuffleRest} disabled={frame.position >= run.length - 2} aria-label="Shuffle the items still to come" title="Shuffle the items still to come">
+                        <Icon name="shuffle" />
+                    </button>
                     <button class="icon-btn" onClick={jumpPrevious} aria-label="Previous item" title="Previous item (←)">
                         <Icon name="prev" />
                     </button>
@@ -179,7 +291,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                     <button class="icon-btn" onClick={jumpNext} aria-label="Next item" title="Next item (→)">
                         <Icon name="next" />
                     </button>
-                    <button class="icon-btn" onClick={() => setStage('done')} aria-label="Stop" title="Stop (Esc)">
+                    <button class="icon-btn" onClick={finish} aria-label="Stop" title="Stop">
                         <Icon name="close" />
                     </button>
                 </footer>
@@ -203,7 +315,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                         <button class="tonal-btn" onClick={start}>
                             Play again
                         </button>
-                        <button class="text-btn" onClick={() => setStage('setup')}>
+                        <button class="text-btn" onClick={() => { clearProgress(); setStage('setup'); }}>
                             Change what to memorise
                         </button>
                     </div>

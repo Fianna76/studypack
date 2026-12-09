@@ -132,4 +132,25 @@ class MemoriseTest {
         assertEquals(1 + 7 + 1, osi.size)
         assertEquals(6, osi[7].step)
     }
+
+    @Test
+    fun `skipping moves by item, not by showing, and jumps keep the round`() {
+        val items = pack.memorise.filter { it.kind != MemoriseKind.SEQUENCE }.take(3)
+        val settings = MemoriseSettings(cueMs = 1000, revealMs = 1000, pauseMs = 500, repeats = 3)
+        val inRow = MemorisePlan.frames(items, settings) // A A A B B B C C C, 3 frames a showing
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 1), inRow.take(10).map { it.position })
+        assertEquals(9, MemorisePlan.nextItem(inRow, 0))
+        assertEquals(9, MemorisePlan.nextItem(inRow, 4))
+        assertEquals(null, MemorisePlan.nextItem(inRow, 20))
+        assertEquals(9, MemorisePlan.previousItem(inRow, 13)) // back to B's first showing
+        assertEquals(0, MemorisePlan.previousItem(inRow, 9)) // already there: back to A
+        assertEquals(18, MemorisePlan.frameOfItem(inRow, 2))
+        assertEquals(21, MemorisePlan.frameOfItem(inRow, 2, repeat = 2)) // resuming C's second showing
+
+        val cycled = MemorisePlan.frames(items, settings.copy(cycle = true)) // A B C A B C A B C
+        assertEquals(3, MemorisePlan.nextItem(cycled, 1))
+        assertEquals(12, MemorisePlan.frameOfItem(cycled, 1, repeat = 2))
+        assertEquals(9, MemorisePlan.previousItem(cycled, 12))
+        assertEquals(0, MemorisePlan.previousItem(cycled, 0))
+    }
 }
