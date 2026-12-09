@@ -141,6 +141,7 @@ class AlarmService : Service() {
     private suspend fun start(candidate: ActiveAlarm) {
         val alreadyRinging = current.value != null
         val ringing = container.alarmStore.startRinging(candidate)
+        if (!alreadyRinging) GuardLog.add(this, "StudyPack ringing (${candidate.source::class.simpleName})")
         current.value = ringing
         notify(ringing)
         if (!alreadyRinging) {

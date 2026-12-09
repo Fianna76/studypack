@@ -24,7 +24,8 @@ class AlarmReceiver : BroadcastReceiver() {
             ACTION_FIRE -> AlarmService.fire(context, intent.getIntExtra(EXTRA_ALARM_ID, 0))
             ACTION_RING_NOW -> {
                 val source = decode(intent.getStringExtra(EXTRA_SOURCE)) ?: return
-                AlarmService.ring(context, source, intent.getStringExtra(EXTRA_LABEL).orEmpty())
+                val started = AlarmService.ring(context, source, intent.getStringExtra(EXTRA_LABEL).orEmpty())
+                GuardLog.add(context, "Ring-now alarm went off: ${if (started) "ringing" else "Android did NOT let StudyPack start ringing"}")
             }
             ACTION_GUARD -> guard(context, intent.getStringExtra(EXTRA_PACKAGE), intent.getStringExtra(EXTRA_LABEL))
             // Another app's alarm was set, changed, snoozed or turned off: move the guard to match.
@@ -48,7 +49,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (guard.enabled) {
                     val source = AlarmSource.System(packageName.orEmpty(), appName.orEmpty(), notificationKey = "")
                     // Carries on the same alarm if the notification route already started it.
-                    AlarmService.ring(context, source, appName ?: context.getString(R.string.alarm_ringing_title))
+                    val started = AlarmService.ring(context, source, appName ?: context.getString(R.string.alarm_ringing_title))
+                    GuardLog.add(context, "Time guard went off for $packageName: ${if (started) "ringing" else "Android did NOT let StudyPack start ringing"}")
                 }
                 container.alarmScheduler.scheduleGuard(guard)
             } finally {

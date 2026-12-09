@@ -49,6 +49,9 @@ class ClockAlarmListener : NotificationListenerService() {
     /** Keys of other apps' ringing alarms that StudyPack has taken over. */
     private val guarded = LinkedHashSet<String>()
 
+    /** The last [GuardLog] line for each notification, so repeated updates aren't logged again. */
+    private val logged = HashMap<String, String>()
+
     /** Keeps the time-based guard ([GuardTiming]) in step with the other app's alarms while this listener runs. */
     private val nextAlarmChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -79,17 +82,24 @@ class ClockAlarmListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        GuardLog.add(this, "Notification access connected")
         // An alarm may already be ringing (the listener was just switched on, or restarted).
         runCatching { activeNotifications }.getOrNull()?.forEach { onNotificationPosted(it) }
     }
 
     override fun onListenerDisconnected() {
+        GuardLog.add(this, "Notification access disconnected (Android stopped the listener)")
         GuardedAlarms.unknown()
         super.onListenerDisconnected()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val ringing = ClockAlarmDetector.isRingingAlarm(sbn, packageName)
+        if (ringing || ClockAlarmDetector.looksAlarmRelated(sbn, packageName)) {
+            val line = "Seen ${ClockAlarmDetector.describe(sbn)} -> ${if (ringing) "ringing alarm" else "not a ringing alarm"}"
+            // Alarm apps update their notification often (a countdown, say): log only what changed.
+            if (logged.put(sbn.key, line) != line) GuardLog.add(this, line)
+        }
         if (sbn.key in guarded) {
             // A guarded alarm's notification changed: snoozed ("Snoozed until 7:10") or ringing again.
             if (ringing) GuardedAlarms.ringing(sbn.key) else GuardedAlarms.stopped(sbn.key)
@@ -98,7 +108,11 @@ class ClockAlarmListener : NotificationListenerService() {
         if (!ringing) return
         scope.launch {
             val guard = container.alarmStore.currentGuard()
-            if (!guard.enabled || !guarded.add(sbn.key)) return@launch
+            if (!guard.enabled) {
+                GuardLog.add(this@ClockAlarmListener, "Guarding is off: not ringing")
+                return@launch
+            }
+            if (!guarded.add(sbn.key)) return@launch
             // Marked before StudyPack starts, so it doesn't play its own sound over the other alarm's even briefly.
             if (guard.keepOtherAppSound) GuardedAlarms.ringing(sbn.key)
             val appName = appLabel(sbn.packageName)
@@ -113,6 +127,8 @@ class ClockAlarmListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (sbn.key in guarded) GuardLog.add(this, "Guarded alarm's notification removed (${sbn.packageName})")
+        logged.remove(sbn.key)
         // Turned off in its own app, or timed out: StudyPack carries on with its own sound.
         guarded.remove(sbn.key)
         GuardedAlarms.stopped(sbn.key)
@@ -164,6 +180,7 @@ object ClockAlarmDetector {
             ownPackage = ownPackage,
             category = n.category,
             hasFullScreenIntent = n.fullScreenIntent != null,
+            ongoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0,
             // Not the channel: Google's Clock app rings alarms and timers on one channel ("Firing alarms & timers").
             texts = listOfNotNull(
                 n.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
@@ -172,15 +189,39 @@ object ClockAlarmDetector {
         )
     }
 
+    /** Worth a line in [GuardLog]: an alarm-category or full-screen notification, or one from a clock app. */
+    fun looksAlarmRelated(sbn: StatusBarNotification, ownPackage: String): Boolean {
+        if (sbn.packageName == ownPackage || sbn.packageName.startsWith("$ownPackage.")) return false
+        val n = sbn.notification ?: return false
+        val pkg = sbn.packageName.lowercase(Locale.ROOT)
+        return n.category == Notification.CATEGORY_ALARM || n.fullScreenIntent != null || "clock" in pkg || "alarm" in pkg
+    }
+
+    fun describe(sbn: StatusBarNotification): String {
+        val n = sbn.notification
+        val title = n?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().take(40)
+        val ongoing = n != null && (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        return "${sbn.packageName} category=${n?.category} fullScreen=${n?.fullScreenIntent != null} ongoing=$ongoing " +
+            "channel=${n?.channelId} title=\"$title\""
+    }
+
     /**
-     * A ringing alarm is an "alarm" notification with a full-screen intent (the screen that takes over the phone);
-     * "upcoming alarm" and "missed alarm" notifications have none. Timers ring the same way, so anything whose title
+     * A ringing alarm is an "alarm" notification with a full-screen intent (the screen that takes over the phone), or
+     * an ongoing one: Samsung's Clock opens its alarm screen itself when the screen is off, and its notification then
+     * may carry no full-screen intent. "Upcoming alarm" and "missed alarm" notifications are neither. Timers ring the same way, so anything whose title
      * or text calls itself a timer or stopwatch is left alone ([texts] must not include the channel, which apps often
      * share between alarms and timers).
      */
-    fun isRingingAlarm(packageName: String, ownPackage: String, category: String?, hasFullScreenIntent: Boolean, texts: List<String>): Boolean {
+    fun isRingingAlarm(
+        packageName: String,
+        ownPackage: String,
+        category: String?,
+        hasFullScreenIntent: Boolean,
+        texts: List<String>,
+        ongoing: Boolean = false,
+    ): Boolean {
         if (packageName == ownPackage || packageName.startsWith("$ownPackage.")) return false
-        if (category != Notification.CATEGORY_ALARM || !hasFullScreenIntent) return false
+        if (category != Notification.CATEGORY_ALARM || !(hasFullScreenIntent || ongoing)) return false
         val lower = texts.joinToString(" ").lowercase(Locale.ROOT)
         return NOT_ALARMS.none { it in lower }
     }
@@ -199,7 +240,7 @@ object ClockAlarmDetector {
         return null
     }
 
-    private val NOT_ALARMS = listOf("timer", "stopwatch", "countdown")
+    private val NOT_ALARMS = listOf("timer", "stopwatch", "countdown", "upcoming", "missed", "snoozed")
     private val SNOOZE = listOf("snooze", "schlummer", "répéter", "posponer", "rinvia", "sluimer")
     private val DISMISS = listOf(
         "dismiss", "stop", "turn off", "cancel", "off", "done",

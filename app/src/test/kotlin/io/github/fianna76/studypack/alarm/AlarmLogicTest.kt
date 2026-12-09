@@ -102,13 +102,22 @@ class AlarmLogicTest {
 
     @Test
     fun recognisesARingingClockAlarm() {
-        fun ringing(category: String? = "alarm", fullScreen: Boolean = true, pkg: String = "com.google.android.deskclock", vararg texts: String = arrayOf("Alarm", "07:00")) =
-            ClockAlarmDetector.isRingingAlarm(pkg, OWN, category, fullScreen, texts.toList())
+        fun ringing(
+            category: String? = "alarm",
+            fullScreen: Boolean = true,
+            pkg: String = "com.google.android.deskclock",
+            ongoing: Boolean = false,
+            vararg texts: String = arrayOf("Alarm", "07:00"),
+        ) = ClockAlarmDetector.isRingingAlarm(pkg, OWN, category, fullScreen, texts.toList(), ongoing)
 
         assertTrue(ringing())
         assertTrue(ringing(pkg = "com.sec.android.app.clockpackage"))
         assertFalse("upcoming-alarm notifications have no full-screen intent", ringing(fullScreen = false))
+        assertTrue("Samsung's Clock with the screen off: ongoing, no full-screen intent", ringing(pkg = "com.sec.android.app.clockpackage", fullScreen = false, ongoing = true))
+        assertFalse("an ongoing upcoming-alarm notification", ringing(fullScreen = false, ongoing = true, texts = arrayOf("Upcoming alarm", "07:00")))
+        assertFalse("snoozed", ringing(fullScreen = false, ongoing = true, texts = arrayOf("Alarm", "Snoozed until 07:10")))
         assertFalse("other categories", ringing(category = "reminder"))
+        assertFalse("ongoing but not an alarm", ringing(category = "service", fullScreen = false, ongoing = true))
         assertFalse("timers ring the same way", ringing(texts = arrayOf("Timer", "Time's up")))
         assertFalse("StudyPack's own alarm", ringing(pkg = OWN))
         assertFalse("StudyPack's debug build", ringing(pkg = "$OWN.debug"))
