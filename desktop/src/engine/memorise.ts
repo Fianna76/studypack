@@ -411,13 +411,14 @@ export function clampSettings(s: Partial<MemoriseSettings>): MemoriseSettings {
 export type MemorisePhase = 'cue' | 'step' | 'reveal' | 'pause';
 
 /** One card. `T` is the item as the caller holds it (it carries its pack). */
-export type MemoriseFrame<T> = { entry: T; phase: MemorisePhase; repeat: number; step: number; durationMs: number };
+/** One card. `position` is the item's place in the run, from 0. */
+export type MemoriseFrame<T> = { entry: T; phase: MemorisePhase; repeat: number; step: number; durationMs: number; position: number };
 
-export function showing<T>(entry: T, item: MemoriseItem, repeat: number, s: MemoriseSettings): MemoriseFrame<T>[] {
-    const frames: MemoriseFrame<T>[] = [{ entry, phase: 'cue', repeat, step: -1, durationMs: s.cueMs }];
-    if (item.kind === 'sequence') item.steps.forEach((_, i) => frames.push({ entry, phase: 'step', repeat, step: i, durationMs: s.cueMs }));
-    frames.push({ entry, phase: 'reveal', repeat, step: -1, durationMs: s.revealMs });
-    if (s.pauseMs > 0) frames.push({ entry, phase: 'pause', repeat, step: -1, durationMs: s.pauseMs });
+export function showing<T>(entry: T, item: MemoriseItem, repeat: number, s: MemoriseSettings, position = 0): MemoriseFrame<T>[] {
+    const frames: MemoriseFrame<T>[] = [{ entry, phase: 'cue', repeat, step: -1, durationMs: s.cueMs, position }];
+    if (item.kind === 'sequence') item.steps.forEach((_, i) => frames.push({ entry, phase: 'step', repeat, step: i, durationMs: s.cueMs, position }));
+    frames.push({ entry, phase: 'reveal', repeat, step: -1, durationMs: s.revealMs, position });
+    if (s.pauseMs > 0) frames.push({ entry, phase: 'pause', repeat, step: -1, durationMs: s.pauseMs, position });
     return frames;
 }
 
@@ -426,13 +427,50 @@ export function memoriseFrames<T>(entries: T[], itemOf: (e: T) => MemoriseItem, 
     const s = clampSettings(settings);
     const out: MemoriseFrame<T>[] = [];
     if (s.cycle) {
-        for (let r = 1; r <= s.repeats; r++) for (const e of entries) out.push(...showing(e, itemOf(e), r, s));
+        for (let r = 1; r <= s.repeats; r++) entries.forEach((e, i) => out.push(...showing(e, itemOf(e), r, s, i)));
     } else {
-        for (const e of entries) for (let r = 1; r <= s.repeats; r++) out.push(...showing(e, itemOf(e), r, s));
+        entries.forEach((e, i) => {
+            for (let r = 1; r <= s.repeats; r++) out.push(...showing(e, itemOf(e), r, s, i));
+        });
     }
     return out;
 }
 
 export function totalMs(frames: { durationMs: number }[]): number {
     return frames.reduce((a, f) => a + f.durationMs, 0);
+}
+
+type Framed = { phase: MemorisePhase; position: number; repeat: number };
+
+/** The first frame of the next item (not the next showing of the same one), or -1 at the end. */
+export function nextItem(frames: Framed[], index: number): number {
+    const here = frames[index]?.position;
+    if (here === undefined) return -1;
+    for (let i = index + 1; i < frames.length; i++) if (frames[i].phase === 'cue' && frames[i].position !== here) return i;
+    return -1;
+}
+
+function blockStart(frames: Framed[], index: number): number {
+    let i = Math.max(0, Math.min(index, frames.length - 1));
+    const here = frames[i].position;
+    while (i > 0 && frames[i - 1].position === here) i--;
+    return i;
+}
+
+/** Back to where this item's showings began, or to the item before if already there. */
+export function previousItem(frames: Framed[], index: number): number {
+    if (!frames.length) return 0;
+    const start = blockStart(frames, index);
+    return start < index ? start : start === 0 ? 0 : blockStart(frames, start - 1);
+}
+
+/** Where item `position` (from 0) starts: its showing in round `repeat` if there is one, else its first. -1 if absent. */
+export function frameOfItem(frames: Framed[], position: number, repeat = 1): number {
+    let first = -1;
+    for (let i = 0; i < frames.length; i++) {
+        if (frames[i].phase !== 'cue' || frames[i].position !== position) continue;
+        if (frames[i].repeat === repeat) return i;
+        if (first < 0) first = i;
+    }
+    return first;
 }

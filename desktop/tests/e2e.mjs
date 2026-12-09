@@ -297,6 +297,19 @@ try {
     await mem.getByRole('button', { name: 'Start' }).click();
     await mem.locator('.memorise-card .memorise-cue').first().waitFor();
     await shot(mem, '21-memorise-card');
+    // Skip by item, jump to an item, and leave and come back to the same place.
+    await mem.getByRole('button', { name: 'Pause' }).click();
+    await mem.getByRole('button', { name: 'Next item' }).click();
+    await mem.getByRole('button', { name: 'Item 2 of 4' }).waitFor();
+    await mem.getByRole('button', { name: 'Item 2 of 4' }).click();
+    await mem.getByLabel('Item number, 1 to 4').fill('4');
+    await mem.getByRole('button', { name: 'Go', exact: true }).click();
+    await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
+    await mem.getByRole('button', { name: 'Back' }).first().click();
+    await mem.getByRole('button', { name: 'Memorise' }).click();
+    await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
+    ok(await mem.getByText(/paused/).isVisible(), 'memorise skips by item, jumps to an item and resumes where it was left');
+    await mem.getByRole('button', { name: 'Play' }).click();
     await mem.getByText('Done', { exact: true }).waitFor({ timeout: 15000 });
     await mem.getByRole('button', { name: /Quiz me on these/ }).click();
     await mem.getByText(/^Question 1 \/ 4$/).waitFor();

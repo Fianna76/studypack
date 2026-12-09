@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlin.random.Random
 
 /** An item to memorise, with the pack it came from. */
@@ -62,12 +64,12 @@ data class MemoriseUiState(
 
     /** Position of the current item in the run, from 1, and the run's item count. */
     val itemPosition: Pair<Int, Int>
-        get() {
-            val frame = frame ?: return 0 to selected.size
-            val showing = frames.take(frameIndex + 1).count { it.phase == MemoriseFrame.Phase.CUE }
-            return showing to frames.count { it.phase == MemoriseFrame.Phase.CUE }
-        }
+        get() = (frame?.position?.plus(1) ?: 0) to selected.size
 }
+
+/** Where a run was left, so coming back carries on from the same item and showing. */
+@Serializable
+private data class MemoriseResume(val keys: List<String>, val position: Int, val repeat: Int)
 
 /**
  * The memorisation helper: plays a pack's `memorise` items as rapid cards (cue, then cue with answer, then a pause), each
@@ -108,7 +110,43 @@ class MemoriseViewModel(
                 )
             }
             reselect()
+            resume()
         }
+    }
+
+    private val resumeScope = "$moduleCode/${packId ?: "*"}"
+    private var savedAt: Pair<Int, Int>? = null
+
+    /** Picks up a run left part-way, paused on the item and showing it was on. */
+    private suspend fun resume() {
+        val saved = preferences.memoriseResume(resumeScope)
+            ?.let { runCatching { Json.decodeFromString(MemoriseResume.serializer(), it) }.getOrNull() } ?: return
+        val byKey = all.associateBy { it.key }
+        val items = saved.keys.mapNotNull(byKey::get)
+        if (items.size != saved.keys.size || items.isEmpty()) return preferences.setMemoriseResume(resumeScope, null)
+        val frames = MemorisePlan.frames(items.map { it.item }, _uiState.value.settings)
+        val index = MemorisePlan.frameOfItem(frames, saved.position.coerceIn(items.indices), saved.repeat) ?: 0
+        savedAt = frames[index].position to frames[index].repeat
+        _uiState.update {
+            it.copy(stage = MemoriseStage.PLAYING, selected = items, frames = frames, frameIndex = index, paused = true,
+                quizCount = items.count { p -> p.key in quizKeys })
+        }
+    }
+
+    /** Remembers the item and showing on screen (only when they change). */
+    private fun saveProgress() {
+        val state = _uiState.value
+        val frame = state.frame ?: return
+        val at = frame.position to frame.repeat
+        if (state.stage != MemoriseStage.PLAYING || at == savedAt) return
+        savedAt = at
+        val value = Json.encodeToString(MemoriseResume.serializer(), MemoriseResume(state.selected.map { it.key }, at.first, at.second))
+        viewModelScope.launch { preferences.setMemoriseResume(resumeScope, value) }
+    }
+
+    private fun clearProgress() {
+        savedAt = null
+        viewModelScope.launch { preferences.setMemoriseResume(resumeScope, null) }
     }
 
     /** A diagram view ready to draw, or `null`. */
@@ -159,6 +197,7 @@ class MemoriseViewModel(
         val byItem = state.selected.associateBy { it.item }
         val frames = MemorisePlan.frames(byItem.keys.toList(), state.settings)
         _uiState.update { it.copy(stage = MemoriseStage.PLAYING, frames = frames, frameIndex = 0, paused = false) }
+        saveProgress()
         play()
     }
 
@@ -173,10 +212,11 @@ class MemoriseViewModel(
                 val frame = state.frame ?: break
                 delay(frame.durationMs)
                 if (state.frameIndex + 1 >= state.frames.size) {
-                    _uiState.update { it.copy(stage = MemoriseStage.DONE) }
+                    finish()
                     break
                 }
                 _uiState.update { it.copy(frameIndex = it.frameIndex + 1) }
+                saveProgress()
             }
         }
     }
@@ -187,13 +227,31 @@ class MemoriseViewModel(
         if (paused) playJob?.cancel() else play()
     }
 
-    /** Jumps to the next showing (the next cue card). */
-    fun next() = jump { frames, index -> (index + 1 until frames.size).firstOrNull { frames[it].phase == MemoriseFrame.Phase.CUE } }
+    /** On to the next item (skipping this one's remaining showings). */
+    fun next() = jump { frames, index -> MemorisePlan.nextItem(frames, index) }
 
-    /** Back to the start of this showing, or the one before if already there. */
-    fun previous() = jump { frames, index ->
-        val start = (index downTo 0).first { frames[it].phase == MemoriseFrame.Phase.CUE }
-        if (start < index) start else (start - 1 downTo 0).firstOrNull { frames[it].phase == MemoriseFrame.Phase.CUE } ?: 0
+    /** Back to where this item's showings began, or to the item before if already there. */
+    fun previous() = jump { frames, index -> MemorisePlan.previousItem(frames, index) }
+
+    /** Straight to item [number] (from 1): its first showing, or this round's when the set cycles. */
+    fun goToItem(number: Int) = jump { frames, index ->
+        val repeat = if (_uiState.value.settings.cycle) frames[index].repeat else 1
+        MemorisePlan.frameOfItem(frames, (number - 1).coerceIn(0, _uiState.value.selected.size - 1), repeat)
+    }
+
+    /** Shuffles the items after the one on screen, keeping where you are. */
+    fun shuffleRest() {
+        val state = _uiState.value
+        val frame = state.frame ?: return
+        if (state.stage != MemoriseStage.PLAYING) return
+        val here = frame.position
+        val order = state.selected.take(here + 1) + state.selected.drop(here + 1).shuffled(Random(System.nanoTime()))
+        val frames = MemorisePlan.frames(order.map { it.item }, state.settings)
+        val index = MemorisePlan.frameOfItem(frames, here, frame.repeat) ?: 0
+        savedAt = null
+        _uiState.update { it.copy(selected = order, frames = frames, frameIndex = index) }
+        saveProgress()
+        if (!state.paused) play()
     }
 
     private fun jump(target: (List<MemoriseFrame>, Int) -> Int?) {
@@ -202,21 +260,29 @@ class MemoriseViewModel(
         val to = target(state.frames, state.frameIndex)
         if (to == null) {
             playJob?.cancel()
-            _uiState.update { it.copy(stage = MemoriseStage.DONE) }
+            finish()
             return
         }
         _uiState.update { it.copy(frameIndex = to) }
+        saveProgress()
         if (!state.paused) play()
+    }
+
+    private fun finish() {
+        clearProgress()
+        _uiState.update { it.copy(stage = MemoriseStage.DONE) }
     }
 
     fun stop() {
         playJob?.cancel()
-        _uiState.update { it.copy(stage = MemoriseStage.DONE) }
+        finish()
     }
 
     fun backToSetup() {
         playJob?.cancel()
+        clearProgress()
         _uiState.update { it.copy(stage = MemoriseStage.SETUP, frames = emptyList(), frameIndex = 0, paused = false) }
+        reselect()
     }
 
     /** The quiz on the items just played (or chosen), or `null` if none of them has questions. */

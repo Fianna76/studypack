@@ -383,6 +383,8 @@ data class MemoriseFrame(
     /** For [Phase.STEP]: the step shown, from 0. */
     val step: Int = -1,
     val durationMs: Long,
+    /** The item's place in the run, from 0. */
+    val position: Int = 0,
 ) {
     enum class Phase { CUE, STEP, REVEAL, PAUSE }
 }
@@ -402,11 +404,41 @@ object MemorisePlan {
 
     fun frames(items: List<MemoriseItem>, settings: MemoriseSettings): List<MemoriseFrame> {
         val repeats = settings.repeats.coerceIn(MemoriseSettings.REPEAT_RANGE)
+        fun one(i: Int, r: Int) = showing(items[i], r, settings).map { it.copy(position = i) }
         return if (settings.cycle) {
-            (1..repeats).flatMap { r -> items.flatMap { showing(it, r, settings) } }
+            (1..repeats).flatMap { r -> items.indices.flatMap { one(it, r) } }
         } else {
-            items.flatMap { item -> (1..repeats).flatMap { r -> showing(item, r, settings) } }
+            items.indices.flatMap { i -> (1..repeats).flatMap { r -> one(i, r) } }
         }
+    }
+
+    /** The first frame of the next item (not the next showing of the same one), or `null` at the end. */
+    fun nextItem(frames: List<MemoriseFrame>, index: Int): Int? {
+        val here = frames.getOrNull(index)?.position ?: return null
+        return (index + 1 until frames.size).firstOrNull { frames[it].phase == MemoriseFrame.Phase.CUE && frames[it].position != here }
+    }
+
+    /** Back to where this item's showings began, or to the item before if already there. */
+    fun previousItem(frames: List<MemoriseFrame>, index: Int): Int {
+        if (frames.isEmpty()) return 0
+        val start = blockStart(frames, index)
+        return if (start < index) start else if (start == 0) 0 else blockStart(frames, start - 1)
+    }
+
+    /** The first frame of the run of frames (one or more showings in a row) that [index] is part of. */
+    private fun blockStart(frames: List<MemoriseFrame>, index: Int): Int {
+        var i = index.coerceIn(frames.indices)
+        while (i > 0 && frames[i - 1].position == frames[index].position) i--
+        return i
+    }
+
+    /**
+     * Where item [position] (from 0) starts: its first showing, or when the set cycles, its showing in the round that
+     * [repeat] names (the current one), so jumping doesn't throw away the rounds already played.
+     */
+    fun frameOfItem(frames: List<MemoriseFrame>, position: Int, repeat: Int = 1): Int? {
+        val cues = frames.indices.filter { frames[it].phase == MemoriseFrame.Phase.CUE && frames[it].position == position }
+        return cues.firstOrNull { frames[it].repeat == repeat } ?: cues.firstOrNull()
     }
 
     fun totalMs(frames: List<MemoriseFrame>): Long = frames.sumOf { it.durationMs }
