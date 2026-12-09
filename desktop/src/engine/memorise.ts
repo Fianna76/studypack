@@ -474,3 +474,22 @@ export function frameOfItem(frames: Framed[], position: number, repeat = 1): num
     }
     return first;
 }
+
+/**
+ * Applies new choices to a run in progress without starting again (MemorisePlan.rearrange in Kotlin). `run` is the
+ * run's order and `position` the item on screen; `chosen` is what the new choices pick. Items no longer chosen drop
+ * out, newly chosen ones join the end, and `rest` reorders everything after the item carried on from. The run carries
+ * on from the same item, or the next one still chosen if it was dropped. `null` if nothing is chosen.
+ */
+export function rearrange<T>(run: T[], position: number, chosen: T[], rest: (items: T[]) => T[] = (x) => x): { order: T[]; position: number } | null {
+    if (!chosen.length) return null;
+    const keep = new Set(chosen);
+    const kept = run.filter((e) => keep.has(e));
+    const inRun = new Set(run);
+    const added = chosen.filter((e) => !inRun.has(e));
+    const at = Math.max(0, Math.min(position, run.length - 1));
+    const here = run.slice(at).find((e) => keep.has(e));
+    const before = here === undefined ? kept : kept.slice(0, kept.indexOf(here) + 1);
+    const order = [...before, ...rest([...kept.slice(before.length), ...added])];
+    return { order, position: here !== undefined ? before.length - 1 : Math.min(before.length, order.length - 1) };
+}

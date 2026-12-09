@@ -309,6 +309,13 @@ try {
     await mem.getByRole('button', { name: 'Memorise' }).click();
     await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
     ok(await mem.getByText(/paused/).isVisible(), 'memorise skips by item, jumps to an item and resumes where it was left');
+    // Settings open over the run and back keeps the place; timing changes apply to the same run.
+    await mem.getByRole('button', { name: 'Change settings' }).click();
+    await mem.getByText(/carries on from item 4 of 4/).waitFor();
+    await press('More: Answer shown for', 1);
+    await mem.getByRole('button', { name: 'Back' }).first().click();
+    await mem.getByRole('button', { name: 'Item 4 of 4' }).waitFor();
+    ok(await mem.getByText(/paused/).isVisible(), 'memorise settings change mid-run without losing the place');
     await mem.getByRole('button', { name: 'Play' }).click();
     await mem.getByText('Done', { exact: true }).waitFor({ timeout: 15000 });
     await mem.getByRole('button', { name: /Quiz me on these/ }).click();

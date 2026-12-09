@@ -132,6 +132,16 @@ test('the sample pack has memorisation items and no warnings', () => {
     assert.equal(r.pack.memorise.length, 14);
 });
 
+test('changing the choices mid-run keeps the place', () => {
+    const run = ['A', 'B', 'C', 'D', 'E'];
+    assert.deepEqual(M.rearrange(run, 2, ['A', 'B', 'C', 'E', 'F']), { order: ['A', 'B', 'C', 'E', 'F'], position: 2 });
+    assert.deepEqual(M.rearrange(run, 2, ['A', 'B', 'D', 'E']), { order: ['A', 'B', 'D', 'E'], position: 2 });
+    assert.deepEqual(M.rearrange(run, 4, ['A', 'B', 'X']), { order: ['A', 'B', 'X'], position: 2 });
+    assert.deepEqual(M.rearrange(run, 4, ['A', 'B']), { order: ['A', 'B'], position: 1 });
+    assert.deepEqual(M.rearrange(run, 1, run, (r) => [...r].reverse()), { order: ['A', 'B', 'E', 'D', 'C'], position: 1 });
+    assert.equal(M.rearrange(run, 1, []), null);
+});
+
 for (const [name, fn] of tests) {
     try {
         await fn();

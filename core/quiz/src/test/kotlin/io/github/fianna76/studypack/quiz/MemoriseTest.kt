@@ -153,4 +153,19 @@ class MemoriseTest {
         assertEquals(9, MemorisePlan.previousItem(cycled, 12))
         assertEquals(0, MemorisePlan.previousItem(cycled, 0))
     }
+
+    @Test
+    fun `changing the choices mid-run keeps the place`() {
+        val run = listOf("A", "B", "C", "D", "E")
+        // Drop D, add F: carry on from C, D gone, F at the end.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "C", "E", "F"), 2), MemorisePlan.rearrange(run, 2, listOf("A", "B", "C", "E", "F")))
+        // The item on screen dropped: carry on from the next one still chosen.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "D", "E"), 2), MemorisePlan.rearrange(run, 2, listOf("A", "B", "D", "E")))
+        // Nothing left after it: stop on the new items, or on the last one.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "X"), 2), MemorisePlan.rearrange(run, 4, listOf("A", "B", "X")))
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B"), 1), MemorisePlan.rearrange(run, 4, listOf("A", "B")))
+        // Only what comes after is reordered.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "E", "D", "C"), 1), MemorisePlan.rearrange(run, 1, run) { it.reversed() })
+        assertNull(MemorisePlan.rearrange(run, 1, emptyList()))
+    }
 }
