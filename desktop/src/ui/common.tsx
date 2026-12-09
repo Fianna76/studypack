@@ -14,6 +14,7 @@ export type Route =
     | { name: 'library' }
     | { name: 'module'; code: string }
     | { name: 'setup'; code: string; packId?: string }
+    | { name: 'memorise'; code: string; packId?: string }
     | { name: 'quiz'; session: QuizSession }
     | { name: 'notes'; noteId: number; page?: number }
     | { name: 'reader'; noteId: number; page?: number }
