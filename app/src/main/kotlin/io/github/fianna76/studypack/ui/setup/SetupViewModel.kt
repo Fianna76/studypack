@@ -137,12 +137,14 @@ class SetupViewModel(
         val pool = SessionBuilder.filterPool(questions, selected, demoOnly, excluded)
         val weakAvailable = SessionBuilder.hasWeakSpots(pool, history)
         val markedAvailable = SessionBuilder.hasMarkedForRevision(pool, history)
+        val newAvailable = SessionBuilder.hasNotYetAnswered(pool, history)
         val maxCount = SessionBuilder.slotCount(pool)
         val count = (choices.count ?: DEFAULT_COUNT).coerceIn(minOf(1, maxCount), maxCount)
         // A mode whose questions the filters no longer include falls back to the slider.
         val length = when {
             choices.length == QuizLength.WEAK_SPOTS && !weakAvailable -> QuizLength.MIXED
             choices.length == QuizLength.MARKED_FOR_REVISION && !markedAvailable -> QuizLength.MIXED
+            choices.length == QuizLength.NOT_YET_ANSWERED && !newAvailable -> QuizLength.MIXED
             choices.length in SLIDER_LENGTHS -> QuizLength.MIXED
             else -> choices.length
         }
@@ -152,6 +154,7 @@ class SetupViewModel(
             QuizLength.EVERYTHING -> topicsInPool
             QuizLength.WEAK_SPOTS -> pool.filter { (history[it.key]?.wrong ?: 0) > 0 }.map { it.topicId }.toSet().size
             QuizLength.MARKED_FOR_REVISION -> pool.filter { history[it.key]?.isMarkedForRevision == true }.map { it.topicId }.toSet().size
+            QuizLength.NOT_YET_ANSWERED -> pool.filter { history[it.key] == null }.map { it.topicId }.toSet().size
             else -> minOf(topicsInPool, size)
         }
         val chipPool = SessionBuilder.filterPool(questions, null, demoOnly, excluded)
@@ -166,6 +169,11 @@ class SetupViewModel(
                     QuizLength.MARKED_FOR_REVISION,
                     markedAvailable,
                     SessionBuilder.sessionSize(pool, QuizLength.MARKED_FOR_REVISION, history).takeIf { markedAvailable },
+                ),
+                LengthOption(
+                    QuizLength.NOT_YET_ANSWERED,
+                    newAvailable,
+                    SessionBuilder.sessionSize(pool, QuizLength.NOT_YET_ANSWERED, history).takeIf { newAvailable },
                 ),
             ),
             length = length,

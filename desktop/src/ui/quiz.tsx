@@ -12,6 +12,7 @@ import {
     QUIZ_CATEGORY_NAMES,
     type QuizCategory,
     hasMarkedForRevision,
+    hasNotYetAnswered,
     hasWeakSpots,
     isDemoAsked,
     mathToPlain,
@@ -41,6 +42,7 @@ const LENGTH_LABEL: Record<StudyLength, string> = {
     everything: 'Everything',
     weak: 'My weak spots',
     revise: 'Marked for revision',
+    unanswered: 'Not answered yet',
 };
 const LETTERS = 'ABCD';
 
@@ -153,7 +155,9 @@ export function Setup({
     const off = new Set(categories.filter((c) => categoriesOff.has(c)));
     const pool = filterPool(questions, topics, demoOnly, off);
     const topicPool = filterPool(questions, topics, demoOnly);
-    const lengths = SETUP_LENGTHS.filter((l) => (l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : true));
+    const lengths = SETUP_LENGTHS.filter((l) =>
+        l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : l === 'unanswered' ? hasNotYetAnswered(pool, data.history) : true,
+    );
     const chosen = lengths.includes(length) ? length : 'mixed';
     // The slider: 1 to every question the filters leave (variant groups count once).
     const maxCount = slotsOf(pool).length;

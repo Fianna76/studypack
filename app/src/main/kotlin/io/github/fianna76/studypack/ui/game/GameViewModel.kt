@@ -145,7 +145,7 @@ class GameViewModel(
         val excluded = route.excludedCategories.mapNotNull(QuizCategory::of).toSet()
         val pool = SessionBuilder.filterPool(content.questions.filter { it.diagrams == null }, route.topicIds?.toSet(), route.demoAskedOnly, excluded)
         val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.WARM_UP)
-        val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
+        val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION || length == QuizLength.NOT_YET_ANSWERED
         val history = if (needsHistory) repository.history(route.packIds) else emptyMap()
         return SessionBuilder.build(pool, length, history, Random(route.seed), route.count).map { sq ->
             GameQuestion(

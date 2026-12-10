@@ -57,6 +57,10 @@ data class MemoriseUiState(
     val paused: Boolean = false,
     /** Items of the run (or selection) that have quiz questions. */
     val quizCount: Int = 0,
+    /** Setup is open over a run that is still going: its choices change that run, and it carries on from the same item. */
+    val runOnHold: Boolean = false,
+    /** The item (from 1) and item count of the run on hold. */
+    val heldAt: Pair<Int, Int> = 0 to 0,
 ) {
     val frame: MemoriseFrame? get() = frames.getOrNull(frameIndex)
     val canStart: Boolean get() = !isLoading && selected.isNotEmpty()
@@ -69,7 +73,14 @@ data class MemoriseUiState(
 
 /** Where a run was left, so coming back carries on from the same item and showing. */
 @Serializable
-private data class MemoriseResume(val keys: List<String>, val position: Int, val repeat: Int)
+private data class MemoriseResume(
+    val keys: List<String>,
+    val position: Int,
+    val repeat: Int,
+    val excludedKinds: List<String> = emptyList(),
+    val excludedTopics: List<String> = emptyList(),
+    val shuffle: Boolean = false,
+)
 
 /**
  * The memorisation helper: plays a pack's `memorise` items as rapid cards (cue, then cue with answer, then a pause), each
@@ -90,6 +101,12 @@ class MemoriseViewModel(
     private var diagrams: Map<String, Map<String, Diagram>> = emptyMap()
     private var quizKeys: Set<String> = emptySet()
     private var playJob: Job? = null
+
+    /** Whether the run playing was shuffled. */
+    private var runShuffle = false
+
+    /** The run put on hold while its setup is open: its items in order, and the item and showing it was on. */
+    private var held: Pair<List<PackItem>, Pair<Int, Int>>? = null
 
     init {
         viewModelScope.launch {
@@ -121,15 +138,21 @@ class MemoriseViewModel(
     private suspend fun resume() {
         val saved = preferences.memoriseResume(resumeScope)
             ?.let { runCatching { Json.decodeFromString(MemoriseResume.serializer(), it) }.getOrNull() } ?: return
+        // A run started (or put on hold) while the saved one was being read wins over it.
+        if (_uiState.value.frames.isNotEmpty()) return
         val byKey = all.associateBy { it.key }
         val items = saved.keys.mapNotNull(byKey::get)
         if (items.size != saved.keys.size || items.isEmpty()) return preferences.setMemoriseResume(resumeScope, null)
         val frames = MemorisePlan.frames(items.map { it.item }, _uiState.value.settings)
         val index = MemorisePlan.frameOfItem(frames, saved.position.coerceIn(items.indices), saved.repeat) ?: 0
         savedAt = frames[index].position to frames[index].repeat
+        runShuffle = saved.shuffle
         _uiState.update {
             it.copy(stage = MemoriseStage.PLAYING, selected = items, frames = frames, frameIndex = index, paused = true,
-                quizCount = items.count { p -> p.key in quizKeys })
+                quizCount = items.count { p -> p.key in quizKeys },
+                excludedKinds = saved.excludedKinds.mapNotNullTo(HashSet()) { k -> MemoriseKind.of(k) },
+                excludedTopics = saved.excludedTopics.toSet(),
+                shuffle = saved.shuffle)
         }
     }
 
@@ -140,7 +163,17 @@ class MemoriseViewModel(
         val at = frame.position to frame.repeat
         if (state.stage != MemoriseStage.PLAYING || at == savedAt) return
         savedAt = at
-        val value = Json.encodeToString(MemoriseResume.serializer(), MemoriseResume(state.selected.map { it.key }, at.first, at.second))
+        val value = Json.encodeToString(
+            MemoriseResume.serializer(),
+            MemoriseResume(
+                keys = state.selected.map { it.key },
+                position = at.first,
+                repeat = at.second,
+                excludedKinds = state.excludedKinds.map { it.wire },
+                excludedTopics = state.excludedTopics.toList(),
+                shuffle = runShuffle,
+            ),
+        )
         viewModelScope.launch { preferences.setMemoriseResume(resumeScope, value) }
     }
 
@@ -196,9 +229,56 @@ class MemoriseViewModel(
         if (!state.canStart) return
         val byItem = state.selected.associateBy { it.item }
         val frames = MemorisePlan.frames(byItem.keys.toList(), state.settings)
-        _uiState.update { it.copy(stage = MemoriseStage.PLAYING, frames = frames, frameIndex = 0, paused = false) }
+        held = null
+        runShuffle = state.shuffle
+        savedAt = null
+        _uiState.update { it.copy(stage = MemoriseStage.PLAYING, frames = frames, frameIndex = 0, paused = false, runOnHold = false) }
         saveProgress()
         play()
+    }
+
+    /** Pauses the run and opens its setup, so the choices and timing can change without losing the place. */
+    fun openSettings() {
+        val state = _uiState.value
+        val frame = state.frame ?: return
+        if (state.stage != MemoriseStage.PLAYING) return
+        playJob?.cancel()
+        held = state.selected to (frame.position to frame.repeat)
+        _uiState.update {
+            it.copy(stage = MemoriseStage.SETUP, paused = true, runOnHold = true, heldAt = frame.position + 1 to state.selected.size)
+        }
+        reselect()
+    }
+
+    /**
+     * Back to the run on hold with the choices now in setup: dropped items leave it, newly chosen ones join the end,
+     * new timing applies, and it carries on from the same item (or the next one still chosen).
+     */
+    fun resumeRun(playNow: Boolean = true) {
+        val (run, at) = held ?: return start()
+        val state = _uiState.value
+        val pack = all.withIndex().associate { (i, p) -> p.key to i }
+        val rest: (List<PackItem>) -> List<PackItem> = when {
+            state.shuffle == runShuffle -> { items -> items }
+            state.shuffle -> { items -> items.shuffled(Random(System.nanoTime())) }
+            else -> { items -> items.sortedBy { pack[it.key] ?: Int.MAX_VALUE } }
+        }
+        val next = MemorisePlan.rearrange(run, at.first, state.selected, rest) ?: return
+        val frames = MemorisePlan.frames(next.order.map { it.item }, state.settings)
+        val sameItem = next.order[next.position] == run.getOrNull(at.first)
+        val repeat = if (sameItem || state.settings.cycle) at.second.coerceIn(1, state.settings.repeats) else 1
+        val index = MemorisePlan.frameOfItem(frames, next.position, repeat) ?: 0
+        held = null
+        runShuffle = state.shuffle
+        savedAt = null
+        _uiState.update {
+            it.copy(
+                stage = MemoriseStage.PLAYING, selected = next.order, frames = frames, frameIndex = index, paused = !playNow,
+                runOnHold = false, quizCount = next.order.count { p -> p.key in quizKeys },
+            )
+        }
+        saveProgress()
+        if (playNow) play()
     }
 
     /** The pack of the item on screen. */
@@ -275,13 +355,16 @@ class MemoriseViewModel(
 
     fun stop() {
         playJob?.cancel()
+        held = null
+        _uiState.update { it.copy(runOnHold = false) }
         finish()
     }
 
     fun backToSetup() {
         playJob?.cancel()
         clearProgress()
-        _uiState.update { it.copy(stage = MemoriseStage.SETUP, frames = emptyList(), frameIndex = 0, paused = false) }
+        held = null
+        _uiState.update { it.copy(stage = MemoriseStage.SETUP, frames = emptyList(), frameIndex = 0, paused = false, runOnHold = false) }
         reselect()
     }
 
