@@ -31,6 +31,20 @@ class MemoriseTest {
     }
 
     @Test
+    fun `an item may carry a longer explanation for when the run is paused`() {
+        val text = javaClass.getResource("/fixtures/memorise.studypack.json")!!.readText()
+            .replace("{ \"id\": \"tcp\",", "{ \"id\": \"tcp\", \"explain\": \"Reliable, ordered bytes.\\n\\nUsed by HTTP.\",")
+            .replace("{ \"id\": \"udp\",", "{ \"id\": \"udp\", \"explain\": \"${"x".repeat(1300)}\",")
+        val r = PackParser.parse(text)
+        val items = r.pack!!.memorise
+        assertEquals("Reliable, ordered bytes.\n\nUsed by HTTP.", items.first { it.id == "tcp" }.explain)
+        assertNotNull("a long explanation warns but keeps the item", items.firstOrNull { it.id == "udp" })
+        assertNull(items.first { it.id == "ip" }.explain)
+        assertTrue(r.warnings.any { "\"udp\"" in it.message && "explanation" in it.message })
+        items.forEach { assertEquals(it, Memorise.decode(Memorise.encode(it))) }
+    }
+
+    @Test
     fun `acronyms are asked one way, with wrong answers that keep the initials`() {
         val qs = pack.questions.filter { it.memoriseId == "tcp" }
         assertEquals(listOf("mem-tcp-fwd"), qs.map { it.id })
