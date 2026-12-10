@@ -32,17 +32,15 @@ class MemoriseTest {
 
     @Test
     fun `an item may carry a longer explanation for when the run is paused`() {
-        val json = """{"format":"studypack-mcq","schemaVersion":1,
-            "pack":{"id":"x","title":"X","moduleCode":"X101","moduleName":"X","version":"1.0.0","created":"2026-12-10"},
-            "topics":[{"id":"t","name":"T"}],"questions":[],
-            "memorise":[
-              {"id":"a","kind":"term","topic":"t","cue":"Pole","reveal":"Where H(z) is infinite","explain":"Peaks near poles.\n\nKeep them inside the circle."},
-              {"id":"b","kind":"term","topic":"t","cue":"Zero","reveal":"Where H(z) is zero","explain":"${"x".repeat(1300)}"}]}"""
-        val r = PackParser.parse(json)
+        val text = javaClass.getResource("/fixtures/memorise.studypack.json")!!.readText()
+            .replace("{ \"id\": \"tcp\",", "{ \"id\": \"tcp\", \"explain\": \"Reliable, ordered bytes.\\n\\nUsed by HTTP.\",")
+            .replace("{ \"id\": \"udp\",", "{ \"id\": \"udp\", \"explain\": \"${"x".repeat(1300)}\",")
+        val r = PackParser.parse(text)
         val items = r.pack!!.memorise
-        assertEquals("Peaks near poles.\n\nKeep them inside the circle.", items.first { it.id == "a" }.explain)
-        assertEquals(2, items.size)
-        assertTrue(r.warnings.any { "\"b\"" in it.message && "explanation" in it.message })
+        assertEquals("Reliable, ordered bytes.\n\nUsed by HTTP.", items.first { it.id == "tcp" }.explain)
+        assertNotNull("a long explanation warns but keeps the item", items.firstOrNull { it.id == "udp" })
+        assertNull(items.first { it.id == "ip" }.explain)
+        assertTrue(r.warnings.any { "\"udp\"" in it.message && "explanation" in it.message })
         items.forEach { assertEquals(it, Memorise.decode(Memorise.encode(it))) }
     }
 
