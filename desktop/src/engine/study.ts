@@ -701,9 +701,9 @@ export type HistoryMap = Record<string, StudyHistory | undefined>;
  * What a session asks. Setup offers 'mixed' (a number of questions chosen with a slider, spread across topics), 'weak'
  * and 'revise'; the fixed lengths remain for sessions saved before the slider.
  */
-export type StudyLength = 'mixed' | 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise';
+export type StudyLength = 'mixed' | 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise' | 'unanswered';
 /** The choices on the setup screen. */
-export const SETUP_LENGTHS: StudyLength[] = ['mixed', 'weak', 'revise'];
+export const SETUP_LENGTHS: StudyLength[] = ['mixed', 'weak', 'revise', 'unanswered'];
 /** Where the slider starts: 20 questions, or all of them if there are fewer. */
 export const DEFAULT_COUNT = 20;
 export const STUDY_LENGTHS: StudyLength[] = [
@@ -714,6 +714,7 @@ export const STUDY_LENGTHS: StudyLength[] = [
     'everything',
     'weak',
     'revise',
+    'unanswered',
 ];
 export const LENGTH_COUNT: Record<StudyLength, number | null> = {
     mixed: null,
@@ -723,6 +724,7 @@ export const LENGTH_COUNT: Record<StudyLength, number | null> = {
     everything: null,
     weak: 25,
     revise: 45,
+    unanswered: null,
 };
 
 /** "Don't know": the question was skipped, not answered. */
@@ -808,6 +810,19 @@ export function hasWeakSpots(pool: StudyQuestion[], history: HistoryMap): boolea
     return pool.some((q) => wrongOf(history, q) > 0);
 }
 
+/** No question of the slot has been answered or skipped (answered "Don't know") yet. */
+function untouched(slot: StudyQuestion[], history: HistoryMap): boolean {
+    return slot.every((q) => {
+        const h = history[studyKey(q)];
+        return !h || (h.seen === 0 && h.dontKnow === 0);
+    });
+}
+
+/** True if any question in the pool has never been answered or skipped. */
+export function hasNotYetAnswered(pool: StudyQuestion[], history: HistoryMap): boolean {
+    return slotsOf(pool).some((s) => untouched(s, history));
+}
+
 export function hasMarkedForRevision(pool: StudyQuestion[], history: HistoryMap): boolean {
     return pool.some((q) => isMarkedForRevision(history[studyKey(q)]));
 }
@@ -829,6 +844,7 @@ export function sessionSize(
             limit,
             slots.filter((s) => s.some((q) => isMarkedForRevision(history[studyKey(q)]))).length,
         );
+    if (length === 'unanswered') return slots.filter((s) => untouched(s, history)).length;
     return Math.min(limit, slots.length);
 }
 
@@ -838,7 +854,8 @@ export function sessionSize(
  *   turn until the length, then shuffle, so a short session still covers every topic;
  * - everything: the whole pool, shuffled;
  * - weak: missed slots ranked by `wrong / seen` (ties by `wrong`), top 25;
- * - revise: slots marked "Don't know", most-marked first (ties: longest ago first), up to 45, asking the variant that was skipped.
+ * - revise: slots marked "Don't know", most-marked first (ties: longest ago first), up to 45, asking the variant that was skipped;
+ * - unanswered: every slot not yet answered or skipped, spread across topics.
  * Each variant group fills one slot with one instance. Answers are shuffled (Fisher–Yates) per question.
  */
 export function buildSession(
@@ -882,6 +899,9 @@ export function buildSession(
             .slice(0, LENGTH_COUNT.revise!)
             .map((x) => x.q);
         chosen = shuffled(chosen, rand);
+    } else if (length === 'unanswered') {
+        const fresh = slots.filter((s) => untouched(s, history)).map((s) => pick(s, rand));
+        chosen = stratified(fresh, fresh.length, rand);
     } else {
         chosen = stratified(
             slots.map((s) => pick(s, rand)),

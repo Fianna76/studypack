@@ -31,18 +31,26 @@ class MemoriseTest {
     }
 
     @Test
-    fun `acronyms make forward and reverse questions in one variant group`() {
+    fun `acronyms are asked one way, with wrong answers that keep the initials`() {
         val qs = pack.questions.filter { it.memoriseId == "tcp" }
-        assertEquals(setOf("mem-tcp-fwd", "mem-tcp-rev"), qs.map { it.id }.toSet())
-        val fwd = qs.first { it.id == "mem-tcp-fwd" }
+        assertEquals(listOf("mem-tcp-fwd"), qs.map { it.id })
+        val fwd = qs.single()
         assertEquals("What does TCP stand for?", fwd.prompt)
         assertEquals("Transmission Control Protocol", fwd.correct)
-        assertEquals(3, fwd.distractors.size)
-        assertTrue(fwd.distractors.all { it in setOf("User Datagram Protocol", "Internet Protocol", "Domain Name System") })
-        assertEquals(qs.map { it.variantGroup }.toSet().single(), "mem-tcp")
+        assertEquals(3, fwd.distractors.toSet().size)
+        assertTrue(fwd.distractors.none { it.equals(fwd.correct, ignoreCase = true) })
+        assertTrue(fwd.distractors.all { d -> d.split(' ').map { it[0] } == listOf('T', 'C', 'P') })
+        assertNull(fwd.variantGroup)
         assertTrue(fwd.isMemorisation)
         assertFalse(fwd.isCalculation)
         assertTrue(Question.MEMORISATION_TAG in fwd.tags && "acronym" in fwd.tags)
+    }
+
+    @Test
+    fun `lookalikes keep small words and need something to swap`() {
+        val got = Memorise.lookalikes("Department of Defense", pack.memorise, Random(1))!!
+        assertTrue(got.all { d -> d.split(' ').let { it.size == 3 && it[0][0] == 'D' && it[1] == "of" && it[2][0] == 'D' } })
+        assertNull(Memorise.lookalikes("of the", pack.memorise, Random(1)))
     }
 
     @Test
@@ -152,5 +160,20 @@ class MemoriseTest {
         assertEquals(12, MemorisePlan.frameOfItem(cycled, 1, repeat = 2))
         assertEquals(9, MemorisePlan.previousItem(cycled, 12))
         assertEquals(0, MemorisePlan.previousItem(cycled, 0))
+    }
+
+    @Test
+    fun `changing the choices mid-run keeps the place`() {
+        val run = listOf("A", "B", "C", "D", "E")
+        // Drop D, add F: carry on from C, D gone, F at the end.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "C", "E", "F"), 2), MemorisePlan.rearrange(run, 2, listOf("A", "B", "C", "E", "F")))
+        // The item on screen dropped: carry on from the next one still chosen.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "D", "E"), 2), MemorisePlan.rearrange(run, 2, listOf("A", "B", "D", "E")))
+        // Nothing left after it: stop on the new items, or on the last one.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "X"), 2), MemorisePlan.rearrange(run, 4, listOf("A", "B", "X")))
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B"), 1), MemorisePlan.rearrange(run, 4, listOf("A", "B")))
+        // Only what comes after is reordered.
+        assertEquals(MemorisePlan.Rearranged(listOf("A", "B", "E", "D", "C"), 1), MemorisePlan.rearrange(run, 1, run) { it.reversed() })
+        assertNull(MemorisePlan.rearrange(run, 1, emptyList()))
     }
 }

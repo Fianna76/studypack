@@ -81,4 +81,46 @@ class MemoriseViewModelTest {
         again.backToSetup()
         runBlocking { withTimeout(10_000) { while (preferences.memoriseResume("DEMO101/*") != null) delay(20) } }
     }
+
+    @Test
+    fun changesSettingsMidRunWithoutLosingThePlace() {
+        val vm = viewModel()
+        vm.await { !it.isLoading && it.selected.isNotEmpty() }
+        vm.updateSettings { it.copy(repeats = 3, cycle = false) }
+        vm.start()
+        vm.togglePause()
+        vm.goToItem(3)
+        val here = vm.uiState.value.frame!!.item
+        val other = vm.uiState.value.kinds.map { it.kind }.first { it != here.kind }
+
+        vm.openSettings()
+        val setup = vm.uiState.value
+        assertEquals(MemoriseStage.SETUP, setup.stage)
+        assertTrue(setup.runOnHold)
+        assertEquals(3, setup.heldAt.first)
+        vm.toggleKind(other)
+        vm.updateSettings { it.copy(repeats = 2, cycle = true) }
+        vm.resumeRun(playNow = false)
+
+        val after = vm.uiState.value
+        assertEquals(MemoriseStage.PLAYING, after.stage)
+        assertTrue(after.paused)
+        assertEquals(here, after.frame!!.item)
+        assertTrue(after.selected.none { it.item.kind == other })
+        assertEquals(2, after.settings.repeats)
+        assertTrue(after.frames.all { it.repeat <= 2 })
+        assertTrue(other in after.excludedKinds)
+
+        // The changed choices are kept with the run when coming back.
+        runBlocking {
+            withTimeout(10_000) {
+                while (preferences.memoriseResume("DEMO101/*")?.contains("\"excludedKinds\":[\"${other.wire}\"]") != true) delay(20)
+            }
+        }
+        val again = viewModel()
+        val resumed = again.await { it.stage == MemoriseStage.PLAYING }
+        assertEquals(here, resumed.frame!!.item)
+        assertTrue(other in resumed.excludedKinds)
+        again.stop()
+    }
 }

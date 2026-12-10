@@ -288,6 +288,19 @@ test('revise sessions ask the marked questions, and the skipped variant', () => 
     assert.equal(S.sessionSize(p, 'weak', history), 1);
 });
 
+test('not-answered-yet sessions leave out answered and skipped questions', () => {
+    const p = [q('v1', 't', { variantGroup: 'g' }), q('v2', 't', { variantGroup: 'g' }), q('a', 't'), q('b', 'u'), q('c', 'u')];
+    const history = {
+        [S.studyKey(p[1])]: S.recordDontKnow(undefined, 1),
+        [S.studyKey(p[3])]: S.recordAnswer(undefined, true, true, 1),
+    };
+    assert.ok(S.hasNotYetAnswered(p, history));
+    assert.equal(S.sessionSize(p, 'unanswered', history), 2);
+    const ids = S.buildSession(p, 'unanswered', history, S.seededRandom(3)).map((a) => a.question.id).sort();
+    assert.deepEqual(ids, ['a', 'c']);
+    assert.ok(!S.hasNotYetAnswered([p[1], p[3]], history));
+});
+
 test("scores count Don't know apart from wrong, topics worst first", () => {
     const asked = [q('1', 'a'), q('2', 'a'), q('3', 'b'), q('4', 'b'), q('5', 'c')].map((x) => ({
         question: x,

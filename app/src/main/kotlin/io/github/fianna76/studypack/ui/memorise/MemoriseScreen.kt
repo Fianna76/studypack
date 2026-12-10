@@ -1,5 +1,6 @@
 package io.github.fianna76.studypack.ui.memorise
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -98,10 +99,20 @@ fun MemoriseScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MemoriseContent(state: MemoriseUiState, viewModel: MemoriseViewModel, onBack: () -> Unit, onQuiz: () -> Unit) {
+    // Back from the settings of a run on hold returns to the run (paused), with the changes made.
+    val backToRun = state.stage == MemoriseStage.SETUP && state.runOnHold && state.canStart
+    BackHandler(enabled = backToRun) { viewModel.resumeRun(playNow = false) }
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { BackButton(onBack) },
+                navigationIcon = { BackButton(if (backToRun) ({ viewModel.resumeRun(playNow = false) }) else onBack) },
+                actions = {
+                    if (state.stage == MemoriseStage.PLAYING) {
+                        IconButton(onClick = viewModel::openSettings) {
+                            Icon(painterResource(R.drawable.ic_tune), contentDescription = stringResource(R.string.memorise_settings))
+                        }
+                    }
+                },
                 title = {
                     Column {
                         Text(stringResource(R.string.memorise_title))
@@ -120,13 +131,27 @@ private fun MemoriseContent(state: MemoriseUiState, viewModel: MemoriseViewModel
             when (state.stage) {
                 MemoriseStage.SETUP -> Surface(tonalElevation = 3.dp) {
                     Column(Modifier.navigationBarsPadding().padding(16.dp)) {
-                        Button(
-                            onClick = viewModel::start,
-                            enabled = state.canStart,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
-                            Text(stringResource(R.string.memorise_start), modifier = Modifier.padding(start = 8.dp))
+                        if (state.runOnHold) {
+                            Button(
+                                onClick = { viewModel.resumeRun() },
+                                enabled = state.canStart,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                                Text(stringResource(R.string.memorise_carry_on), modifier = Modifier.padding(start = 8.dp))
+                            }
+                            OutlinedButton(onClick = viewModel::start, enabled = state.canStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                Text(stringResource(R.string.memorise_start_over))
+                            }
+                        } else {
+                            Button(
+                                onClick = viewModel::start,
+                                enabled = state.canStart,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null)
+                                Text(stringResource(R.string.memorise_start), modifier = Modifier.padding(start = 8.dp))
+                            }
                         }
                         if (state.quizCount > 0) {
                             TextButton(onClick = onQuiz, modifier = Modifier.fillMaxWidth()) {
@@ -193,6 +218,14 @@ private fun SetupPanel(state: MemoriseUiState, viewModel: MemoriseViewModel) {
                 modifier = Modifier.padding(16.dp),
             )
             return@Column
+        }
+        if (state.runOnHold) {
+            Text(
+                stringResource(R.string.memorise_on_hold, state.heldAt.first, state.heldAt.second),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            )
         }
         SectionHeader(stringResource(R.string.memorise_kinds))
         FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -166,7 +166,7 @@ class QuizViewModel(
             val pool = SessionBuilder.filterPool(content.questions, route.topicIds?.toSet(), route.demoAskedOnly, excluded)
             val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.BENCH_DEMO)
             // Weak spots and revision quizzes are chosen from the answer history.
-            val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION
+            val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION || length == QuizLength.NOT_YET_ANSWERED
             val history = if (needsHistory) repository.history(route.packIds) else emptyMap()
             SessionBuilder.build(pool, length, history, random, route.count)
         }

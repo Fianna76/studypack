@@ -10,6 +10,7 @@ import {
     memoriseFrames,
     nextItem,
     previousItem,
+    rearrange,
     totalMs,
     type MemoriseFrame,
     type MemoriseItem,
@@ -24,7 +25,9 @@ const SETTINGS_KEY = 'memoriseSettings';
 
 type Entry = { packId: string; item: MemoriseItem };
 /** Where a run was left: its items in order, and the item and showing on screen. */
-type Resume = { keys: string[]; position: number; repeat: number };
+type Resume = { keys: string[]; position: number; repeat: number; kindsOff?: MemoriseKind[]; topicsOff?: string[]; shuffle?: boolean };
+/** A run put on hold while its setup is open: its items in order, and the item and showing it was on. */
+type Held = { run: Entry[]; position: number; repeat: number };
 type Data = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; settings: MemoriseSettings; resume: Resume | null };
 const resumeKey = (code: string, packId?: string) => `memoriseResume:${code}/${packId ?? '*'}`;
 
@@ -66,6 +69,10 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     /** The items being played, in play order (fixed when the run starts; the rest can be reshuffled). */
     const [run, setRun] = useState<Entry[]>([]);
     const [goTo, setGoTo] = useState<string | null>(null);
+    /** Set while setup is open over a run that is still going: its choices change that run. */
+    const [held, setHeld] = useState<Held | null>(null);
+    /** Whether the run playing was shuffled. */
+    const runShuffle = useRef(false);
     const timer = useRef<number | undefined>(undefined);
     const savedAt = useRef<string | null>(null);
     const resumed = useRef(false);
@@ -105,6 +112,10 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
         setFrames(f);
         setIndex(Math.max(0, at));
         setPaused(true);
+        setKindsOff(new Set(r.kindsOff ?? []));
+        setTopicsOff(new Set(r.topicsOff ?? []));
+        setShuffle(!!r.shuffle);
+        runShuffle.current = !!r.shuffle;
         setStage('playing');
     }, [data, all]);
 
@@ -112,7 +123,14 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     useEffect(() => {
         const frame = frames[index];
         if (stage !== 'playing' || !frame) return;
-        const value: Resume = { keys: run.map((e) => memoriseKey(e.packId, e.item.id)), position: frame.position, repeat: frame.repeat };
+        const value: Resume = {
+            keys: run.map((e) => memoriseKey(e.packId, e.item.id)),
+            position: frame.position,
+            repeat: frame.repeat,
+            kindsOff: [...kindsOff],
+            topicsOff: [...topicsOff],
+            shuffle: runShuffle.current,
+        };
         const json = JSON.stringify(value);
         if (json === savedAt.current) return;
         savedAt.current = json;
@@ -149,10 +167,55 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     const start = () => {
         const items = stage === 'done' && run.length ? run : selected;
         if (!settings || !items.length) return;
+        setHeld(null);
+        runShuffle.current = shuffle;
         setRun(items);
         setFrames(memoriseFrames(items, (e) => e.item, settings));
         setIndex(0);
         setPaused(false);
+        setStage('playing');
+    };
+    /** Pauses the run and opens its setup, so the choices and timing can change without losing the place. */
+    const openSettings = () => {
+        const frame = frames[index];
+        if (stage !== 'playing' || !frame) return;
+        setHeld({ run, position: frame.position, repeat: frame.repeat });
+        setPaused(true);
+        setGoTo(null);
+        setStage('setup');
+    };
+    /**
+     * Back to the run on hold with the choices now in setup: dropped items leave it, newly chosen ones join the end,
+     * new timing applies, and it carries on from the same item (or the next one still chosen).
+     */
+    const resumeRun = (playNow = true) => {
+        if (!held) return start();
+        if (!settings) return;
+        const packOrder = new Map(all.map((e, i) => [e, i]));
+        const rest =
+            shuffle === runShuffle.current
+                ? (r: Entry[]) => r
+                : shuffle
+                  ? (r: Entry[]) => {
+                        const a = [...r];
+                        for (let i = a.length - 1; i > 0; i--) {
+                            const k = Math.floor(Math.random() * (i + 1));
+                            [a[i], a[k]] = [a[k], a[i]];
+                        }
+                        return a;
+                    }
+                  : (r: Entry[]) => [...r].sort((a, b) => (packOrder.get(a) ?? 0) - (packOrder.get(b) ?? 0));
+        const next = rearrange(held.run, held.position, selected, rest);
+        if (!next) return;
+        const f = memoriseFrames(next.order, (e) => e.item, settings);
+        const sameItem = next.order[next.position] === held.run[held.position];
+        const repeat = sameItem || settings.cycle ? Math.max(1, Math.min(held.repeat, settings.repeats)) : 1;
+        runShuffle.current = shuffle;
+        setHeld(null);
+        setRun(next.order);
+        setFrames(f);
+        setIndex(Math.max(0, frameOfItem(f, next.position, repeat)));
+        setPaused(!playNow);
         setStage('playing');
     };
     const jumpTo = (to: number) => {
@@ -197,19 +260,20 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
             session: { moduleCode: code, title: `${title}: memorisation`, packIds: data.packs.map((p) => p.info.id), asked, examMode: false, mode: 'memorise', seed, topicNames },
         });
     };
-    // Leaving mid-run keeps the place (the back arrow); Stop ends the run.
-    const back = () => s.back();
+    // Leaving mid-run keeps the place (the back arrow); Stop ends the run. Back from the settings of a run on hold
+    // returns to the run (paused), with the changes made.
+    const back = () => (stage === 'setup' && held && selected.length ? resumeRun(false) : s.back());
 
     useKeys((e) => {
         if (e.key === 'Escape') back();
-        else if (stage === 'setup' && e.key === 'Enter') start();
+        else if (stage === 'setup' && e.key === 'Enter') (held ? resumeRun : start)();
         else if (stage === 'playing' && e.key === ' ') setPaused(!paused);
         else if (stage === 'playing' && e.key === 'ArrowRight') jumpNext();
         else if (stage === 'playing' && e.key === 'ArrowLeft') jumpPrevious();
         else if (stage === 'done' && e.key === 'Enter') (quizCount ? quiz : start)();
         else return;
         e.preventDefault();
-    }, [stage, paused, index, frames, selected, run, settings, quizCount]);
+    }, [stage, paused, index, frames, selected, run, settings, quizCount, held, shuffle, kindsOff, topicsOff]);
 
     if (!data || !settings) return <div class="screen" />;
     const title = packId && data.packs[0] ? data.packs[0].info.title : data.moduleName ? `${code} · ${data.moduleName}` : code;
@@ -229,7 +293,11 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
         const position = frame.position + 1;
         return (
             <div class="screen">
-                <TopBar title="Memorise" onBack={back} />
+                <TopBar title="Memorise" onBack={back}>
+                    <button class="icon-btn" onClick={openSettings} aria-label="Change settings" title="Change settings">
+                        <Icon name="tune" />
+                    </button>
+                </TopBar>
                 <div class="memorise-progress" style={{ width: `${((index + 1) / frames.length) * 100}%` }} />
                 <main class="content narrow memorise-stage" onClick={() => setPaused(!paused)} title={paused ? 'Play (Space)' : 'Pause (Space)'}>
                     <p class="dim small">
@@ -291,7 +359,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                     <button class="icon-btn" onClick={jumpNext} aria-label="Next item" title="Next item (→)">
                         <Icon name="next" />
                     </button>
-                    <button class="icon-btn" onClick={finish} aria-label="Stop" title="Stop">
+                    <button class="icon-btn" onClick={() => { setHeld(null); finish(); }} aria-label="Stop" title="Stop">
                         <Icon name="close" />
                     </button>
                 </footer>
@@ -315,7 +383,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                         <button class="tonal-btn" onClick={start}>
                             Play again
                         </button>
-                        <button class="text-btn" onClick={() => { clearProgress(); setStage('setup'); }}>
+                        <button class="text-btn" onClick={() => { clearProgress(); setHeld(null); setStage('setup'); }}>
                             Change what to memorise
                         </button>
                     </div>
@@ -339,11 +407,16 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     const minutes = (totalMs(memoriseFrames(selected, (e) => e.item, settings)) / 60000).toFixed(1);
     return (
         <div class="screen">
-            <TopBar title="Memorise" onBack={s.back} />
+            <TopBar title="Memorise" onBack={back} />
             <main class="content narrow">
                 <h2 class="screen-heading">
                     <MathText text={title} />
                 </h2>
+                {held ? (
+                    <p class="dim memorise-on-hold">
+                        Changes apply to the run you were on. It carries on from item {held.position + 1} of {held.run.length}, or the next one still chosen.
+                    </p>
+                ) : null}
                 {!all.length ? (
                     <p class="dim">This pack has nothing to memorise yet.</p>
                 ) : (
@@ -400,9 +473,20 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                             {plural(selected.length, 'item', 'items')}, about {minutes} min
                         </p>
                         <div class="row">
-                            <button class="filled-btn" disabled={!selected.length} onClick={start} title="Start (Enter)">
-                                <Icon name="play" /> Start
-                            </button>
+                            {held ? (
+                                <>
+                                    <button class="filled-btn" disabled={!selected.length} onClick={() => resumeRun()} title="Carry on (Enter)">
+                                        <Icon name="play" /> Carry on
+                                    </button>
+                                    <button class="tonal-btn" disabled={!selected.length} onClick={start}>
+                                        Start over with these settings
+                                    </button>
+                                </>
+                            ) : (
+                                <button class="filled-btn" disabled={!selected.length} onClick={start} title="Start (Enter)">
+                                    <Icon name="play" /> Start
+                                </button>
+                            )}
                             {quizCount ? (
                                 <button class="text-btn" onClick={quiz}>
                                     Skip to the quiz
