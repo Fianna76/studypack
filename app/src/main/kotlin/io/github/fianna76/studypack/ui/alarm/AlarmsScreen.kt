@@ -2,11 +2,18 @@ package io.github.fianna76.studypack.ui.alarm
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,11 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +61,7 @@ import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.alarm.AlarmActivity
 import io.github.fianna76.studypack.alarm.AlarmReadiness
 import io.github.fianna76.studypack.alarm.AlarmSettingsIntents
+import io.github.fianna76.studypack.alarm.GuardLog
 import io.github.fianna76.studypack.alarm.GuardSettings
 import io.github.fianna76.studypack.alarm.NextPhoneAlarm
 import io.github.fianna76.studypack.alarm.QuizAlarm
@@ -87,6 +97,17 @@ fun AlarmsScreen(
         readiness = AlarmReadiness.check(context)
     }
     val defaultLabel = stringResource(R.string.alarm_try_label)
+    var guardLog by remember { mutableStateOf<String?>(null) }
+    guardLog?.let { log ->
+        GuardLogDialog(
+            log = log,
+            onClear = {
+                GuardLog.clear(context)
+                guardLog = ""
+            },
+            onDismiss = { guardLog = null },
+        )
+    }
     AlarmsContent(
         state = state,
         readiness = readiness,
@@ -117,6 +138,7 @@ fun AlarmsScreen(
             onAllowOverlay = { context.open(AlarmSettingsIntents.overlay(context)) },
             onOpenAppInfo = { context.open(AlarmSettingsIntents.appInfo(context)) },
             onBattery = { context.open(AlarmSettingsIntents.battery()) },
+            onGuardLog = { guardLog = GuardLog.read(context) },
         ),
     )
 }
@@ -146,7 +168,43 @@ class AlarmsActions(
     val onAllowOverlay: () -> Unit = {},
     val onOpenAppInfo: () -> Unit = {},
     val onBattery: () -> Unit = {},
+    val onGuardLog: () -> Unit = {},
 )
+
+/** What guarding saw and did ([GuardLog]), to copy into a message when it doesn't work on a phone. */
+@Composable
+private fun GuardLogDialog(log: String, onClear: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.alarms_guard_log_title)) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.alarms_guard_log_intro), style = MaterialTheme.typography.bodySmall)
+                SelectionContainer {
+                    Text(
+                        log.ifBlank { stringResource(R.string.alarms_guard_log_empty) },
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                context.getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText("StudyPack guard log", log))
+            }, enabled = log.isNotBlank()) {
+                Text(stringResource(R.string.alarms_guard_log_copy))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onClear) { Text(stringResource(R.string.alarms_guard_log_clear)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.alarms_guard_log_close)) }
+            }
+        },
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -301,6 +359,9 @@ private fun GuardCard(state: AlarmsUiState, readiness: AlarmReadiness, nextPhone
             if (guard.enabled && !readiness.overlay) {
                 Text(stringResource(R.string.alarms_guard_needs_overlay), style = MaterialTheme.typography.bodyMedium)
                 FilledTonalButton(onClick = actions.onAllowOverlay) { Text(stringResource(R.string.alarms_guard_allow_overlay)) }
+            }
+            if (guard.enabled) {
+                TextButton(onClick = actions.onGuardLog) { Text(stringResource(R.string.alarms_guard_log_open)) }
             }
             SwitchRow(
                 label = stringResource(R.string.alarms_guard_keep_sound),

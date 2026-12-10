@@ -372,6 +372,13 @@
     <string name="alarms_app_info">App info</string>
     <string name="alarms_guard_needs_overlay">Allow \"Display over other apps\" so the questions open by themselves while the Clock alarm\'s screen is showing. Without it, tap StudyPack\'s alarm notification to open them.</string>
     <string name="alarms_guard_allow_overlay">Allow display over other apps</string>
+    <string name="alarms_guard_log_open">Guard log (if it doesn\'t ring)</string>
+    <string name="alarms_guard_log_title">Guard log</string>
+    <string name="alarms_guard_log_intro">What StudyPack saw when other apps\' alarms went off, and what it did. It stays on this phone. If the guard doesn\'t ring, copy this and send it to whoever is helping you.</string>
+    <string name="alarms_guard_log_empty">Nothing yet. Let a Clock alarm go off, then look again.</string>
+    <string name="alarms_guard_log_copy">Copy</string>
+    <string name="alarms_guard_log_clear">Clear</string>
+    <string name="alarms_guard_log_close">Close</string>
     <string name="alarms_guard_restricted_hint">If the switch is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again. Android does this for apps installed from an APK.</string>
     <string name="alarms_guard_keep_sound">Keep the other app\'s alarm sound</string>
     <string name="alarms_guard_keep_sound_on">Your Clock alarm plays its own sound (a Spotify song too) and StudyPack stays quiet while it rings. If you turn it off, snooze it or it times out before the questions are done, StudyPack takes over with its own sound.</string>

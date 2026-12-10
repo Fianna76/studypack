@@ -53,9 +53,17 @@ class AlarmScheduler(
         val at = GuardTiming.fireAt(guard, next, context.packageName, clock())
         if (at == null || next == null || !canScheduleExact()) {
             manager.cancel(guardPendingIntent(null))
+            if (guard.enabled) {
+                GuardLog.add(
+                    context,
+                    "Time guard not set: next phone alarm ${next?.let { "${java.time.Instant.ofEpochMilli(it.triggerAt)} by ${it.packageName}" } ?: "none"}" +
+                        ", exact alarms ${if (canScheduleExact()) "allowed" else "NOT allowed"}",
+                )
+            }
             return null
         }
         manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, guardPendingIntent(next))
+        GuardLog.add(context, "Time guard set for ${java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalTime()} (after ${next.packageName}'s alarm)")
         return at
     }
 
@@ -83,7 +91,11 @@ class AlarmScheduler(
      * notification listener noticing the Clock app's alarm. Android holds such an alarm back about 5 seconds.
      */
     fun ringNow(source: AlarmSource, label: String) {
-        if (ringDirectly(source, label)) return
+        if (ringDirectly(source, label)) {
+            GuardLog.add(context, "Ring now: started directly")
+            return
+        }
+        GuardLog.add(context, "Ring now: Android held back a direct start, ringing through an exact alarm in a few seconds")
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(AlarmReceiver.ACTION_RING_NOW)
             .putExtra(AlarmReceiver.EXTRA_SOURCE, AlarmReceiver.encode(source))
