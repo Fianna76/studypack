@@ -91,6 +91,9 @@ try {
             mathSeen = true;
         }
         await page.keyboard.press(String(1 + (i % 4)));
+        // The 12 questions are drawn at random, so also look in the feedback (worked explanations hold most formulas).
+        await page.locator('.feedback').waitFor();
+        if (!mathSeen && (await page.locator('math').count())) mathSeen = true;
         await page.keyboard.press('Enter');
     }
     ok(mathSeen, 'LaTeX drawn as MathML');
