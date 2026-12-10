@@ -69,7 +69,9 @@ class MemoriseViewModelTest {
 
         runBlocking {
             withTimeout(10_000) {
-                while (preferences.memoriseResume("DEMO101/*")?.contains("\"position\":3") != true) delay(20)
+                // Both the move back and the shuffle save the place; wait for the shuffled order, not just the position.
+                val saved = "\"keys\":[" + order.joinToString(",") { "\"$it\"" } + "],\"position\":3"
+                while (preferences.memoriseResume("DEMO101/*")?.contains(saved) != true) delay(20)
             }
         }
         val again = viewModel()
