@@ -85,6 +85,14 @@ try {
     await aoife.screenshot({ path: join(shots, 'game-03-reveal-host.png') });
     await cara.screenshot({ path: join(shots, 'game-04-reveal-wrong.png') });
 
+    // The host holds the reveal for discussion, then lets it run on.
+    await aoife.locator('.hostbar').getByRole('button', { name: 'Hold for discussion' }).click();
+    await cara.getByText('Held for discussion').waitFor();
+    ok(host.engine.held && host.engine.nextInMs(Date.now()) === 0, 'the host holds the reveal and everyone sees it');
+    await aoife.locator('.hostbar').getByRole('button', { name: 'Let it run on' }).click();
+    await cara.locator('#nextin').filter({ hasText: /Leaderboard in \d+ s/ }).waitFor();
+    ok(!host.engine.held, 'the reveal runs on again');
+
     // Aoife hands the host role to Ben.
     await aoife.getByRole('button', { name: 'Hand over host' }).click();
     await aoife.screenshot({ path: join(shots, 'game-05-hand-over.png') });

@@ -60,6 +60,7 @@
         "durationMs": 10000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -99,6 +100,7 @@
         "durationMs": 10000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -150,6 +152,7 @@
         "durationMs": 10000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -215,6 +218,7 @@
         "durationMs": 10000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -280,6 +284,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -342,6 +347,7 @@
         "durationMs": 20000,
         "remainingMs": 20000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -416,6 +422,7 @@
         "durationMs": 20000,
         "remainingMs": 18000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -490,6 +497,7 @@
         "durationMs": 20000,
         "remainingMs": 17000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -564,6 +572,7 @@
         "durationMs": 20000,
         "remainingMs": 16500,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -635,6 +644,7 @@
         "durationMs": 20000,
         "remainingMs": 15000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -709,6 +719,7 @@
         "durationMs": 20000,
         "remainingMs": 12000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -780,6 +791,215 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 30000,
+        "held": false,
+        "hostId": "p1",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 950,
+            "p2": 0,
+            "p3": 800
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p2",
+        "hold",
+        null,
+        12000
+      ],
+      "result": false,
+      "now": 12000,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 27500,
+        "held": false,
+        "hostId": "p1",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 950,
+            "p2": 0,
+            "p3": 800
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p1",
+        "hold",
+        null,
+        15000
+      ],
+      "result": true,
+      "now": 15000,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 0,
+        "held": true,
         "hostId": "p1",
         "players": [
           {
@@ -879,7 +1099,112 @@
         "total": 3,
         "durationMs": 20000,
         "remainingMs": 0,
-        "nextInMs": 19500,
+        "nextInMs": 0,
+        "held": true,
+        "hostId": "p1",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": {
+          "prompt": "Doubling $V$ across $R$ changes $P$ by?",
+          "options": [
+            "×2",
+            "×4",
+            "×½",
+            "No change"
+          ],
+          "topic": "Ohm's law"
+        },
+        "reveal": {
+          "correct": 1,
+          "counts": [
+            1,
+            2,
+            0,
+            0
+          ],
+          "groupChoice": 1,
+          "groupRight": true,
+          "rightCount": 2,
+          "answeredCount": 3,
+          "explanation": "$P = V^2/R$.",
+          "sayIt": "Power goes with V squared.",
+          "answers": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          },
+          "points": {
+            "p1": 950,
+            "p2": 0,
+            "p3": 800
+          },
+          "streaks": {
+            "p1": 1,
+            "p2": 0,
+            "p3": 1
+          }
+        },
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p1",
+        "resume",
+        null,
+        20500
+      ],
+      "result": true,
+      "now": 20500,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "reveal",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 24500,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -982,7 +1307,8 @@
         "total": 3,
         "durationMs": 20000,
         "remainingMs": 0,
-        "nextInMs": 18500,
+        "nextInMs": 24000,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1086,6 +1412,73 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 30000,
+        "held": false,
+        "hostId": "p2",
+        "players": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "answered": false
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "answered": false
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "answered": false
+          }
+        ],
+        "question": null,
+        "reveal": null,
+        "leaderboard": [
+          {
+            "id": "p1",
+            "name": "Aoife",
+            "score": 950,
+            "rank": 1
+          },
+          {
+            "id": "p3",
+            "name": "aoife 2",
+            "score": 800,
+            "rank": 2
+          },
+          {
+            "id": "p2",
+            "name": "Ben",
+            "score": 0,
+            "rank": 3
+          }
+        ],
+        "summary": null
+      }
+    },
+    {
+      "step": [
+        "control",
+        "p2",
+        "hold",
+        null,
+        22100
+      ],
+      "result": true,
+      "now": 22100,
+      "state": {
+        "v": 2,
+        "title": "Circuit basics",
+        "phase": "leaderboard",
+        "q": 0,
+        "total": 3,
+        "durationMs": 20000,
+        "remainingMs": 0,
+        "nextInMs": 0,
+        "held": true,
         "hostId": "p2",
         "players": [
           {
@@ -1139,7 +1532,7 @@
         "  Late   Comer "
       ],
       "result": "Late Comer",
-      "now": 22000,
+      "now": 22100,
       "state": {
         "v": 2,
         "title": "Circuit basics",
@@ -1148,7 +1541,8 @@
         "total": 3,
         "durationMs": 20000,
         "remainingMs": 0,
-        "nextInMs": 30000,
+        "nextInMs": 0,
+        "held": true,
         "hostId": "p2",
         "players": [
           {
@@ -1223,6 +1617,7 @@
         "durationMs": 20000,
         "remainingMs": 20000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1309,6 +1704,7 @@
         "durationMs": 20000,
         "remainingMs": 19500,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1395,6 +1791,7 @@
         "durationMs": 20000,
         "remainingMs": 18500,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1481,6 +1878,7 @@
         "durationMs": 20000,
         "remainingMs": 17500,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1564,6 +1962,7 @@
         "durationMs": 20000,
         "remainingMs": 11500,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1647,6 +2046,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 30000,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1761,6 +2161,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 30000,
+        "held": false,
         "hostId": "p2",
         "players": [
           {
@@ -1835,6 +2236,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 30000,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -1897,6 +2299,7 @@
         "durationMs": 20000,
         "remainingMs": 20000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -1971,6 +2374,7 @@
         "durationMs": 20000,
         "remainingMs": 19000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -2045,6 +2449,7 @@
         "durationMs": 20000,
         "remainingMs": 18000,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -2119,6 +2524,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {
@@ -2269,6 +2675,7 @@
         "durationMs": 20000,
         "remainingMs": 0,
         "nextInMs": 0,
+        "held": false,
         "hostId": "p1",
         "players": [
           {

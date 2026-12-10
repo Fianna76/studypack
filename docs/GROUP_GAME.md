@@ -100,7 +100,7 @@ Setting the relay:
 | `GET /katex.js` | KaTeX, for formulas on the player page |
 | `POST /api/join` | `{"id": "<16 hex digits>" or null, "name": "…"}` → `{"id": "…"}`. The server makes an ID if none was given. |
 | `POST /api/answer` | `{"id", "q": <question index>, "choice": 0–3}` → 204. Only the first answer to the open question counts. |
-| `POST /api/control` | `{"id", "action": "start"\|"reveal"\|"next"\|"end"\|"transfer"\|"duration", "to"?: <player id>, "durationMs"?: …}` → 204. Only the host player's controls count. |
+| `POST /api/control` | `{"id", "action": "start"\|"reveal"\|"next"\|"end"\|"hold"\|"resume"\|"transfer"\|"duration", "to"?: <player id>, "durationMs"?: …}` → 204. Only the host player's controls count. |
 | `GET /api/events?id=…` | Server-Sent Events. The latest state at once, then every change, as `data: <public state JSON>`. A `: ping` comment every 15 s. |
 
 Bodies are JSON sent as `text/plain` (at most 4 KB). The server passes joins and answers to the host's game logic,
@@ -108,7 +108,7 @@ and broadcasts what it returns. Public state (`v: 2`):
 
 ```json
 {"v":1, "title":"…", "phase":"lobby|question|reveal|leaderboard|end", "q":0, "total":12,
- "durationMs":30000, "remainingMs":13450, "nextInMs":0, "hostId":"<player id>",
+ "durationMs":30000, "remainingMs":13450, "nextInMs":0, "held":false, "hostId":"<player id>",
  "players":[{"id","name","score","answered"}],
  "question":{"prompt","options":["…","…","…","…"],"topic"} | null,
  "reveal":{"correct","counts":[2,5,0,1],"groupChoice":1|null,"groupRight","rightCount","answeredCount",
@@ -117,6 +117,10 @@ and broadcasts what it returns. Public state (`v: 2`):
  "summary":{"groupRightCount","questions":[{"prompt","topic","options","correctIndex","correct","counts","groupChoice",
             "groupRight","rightCount","answeredCount","explanation","sayIt","answers":{"<id>":1}}]} | null}
 ```
+
+`hold` keeps the reveal or leaderboard up for discussion: `held` is true and `nextInMs` 0 until the host moves on
+(`next`, which ends the hold) or sends `resume`, which runs on with the time that was left. Hosts from before this
+send no `held`, and the player page then shows no hold button.
 
 ## Code
 
