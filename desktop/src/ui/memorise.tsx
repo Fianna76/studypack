@@ -344,7 +344,7 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
                         {' '}· showing {frame.repeat} of {settings.repeats}
                         {paused ? ' · paused' : ''}
                     </p>
-                    <Card frame={frame} />
+                    <Card key={index} frame={frame} paused={paused} />
                 </main>
                 <footer class="memorise-controls">
                     <button class="icon-btn" onClick={shuffleRest} disabled={frame.position >= run.length - 2} aria-label="Shuffle the items still to come" title="Shuffle the items still to come">
@@ -505,19 +505,27 @@ export function Memorise({ code, packId }: { code: string; packId?: string }) {
     );
 }
 
-/** One card: the cue; a sequence's steps one at a time; then the cue with its answer; then a blank pause. */
-function Card({ frame }: { frame: MemoriseFrame<Entry> }) {
+/**
+ * One card: the cue; a sequence's steps one at a time; then the cue with its answer; then a blank pause.
+ * While paused, the card also explains the item: on the answer or the blank pause it shows the answer with the item's
+ * explanation; on the prompt (or a step) the answer stays hidden until "Show the answer" is pressed.
+ */
+function Card({ frame, paused }: { frame: MemoriseFrame<Entry>; paused: boolean }) {
     const item = frame.entry.item;
-    if (frame.phase === 'pause') return <div class="memorise-card" aria-live="polite" />;
-    const revealed = frame.phase === 'reveal';
-    const diagram = revealed ? (item.revealDiagram ?? item.cueDiagram) : frame.phase === 'cue' ? item.cueDiagram : undefined;
+    const [peek, setPeek] = useState(false);
+    const hidden = frame.phase === 'cue' || frame.phase === 'step';
+    const explaining = paused && (!hidden || peek);
+    const phase = explaining ? 'reveal' : frame.phase;
+    if (phase === 'pause') return <div class="memorise-card" aria-live="polite" />;
+    const revealed = phase === 'reveal';
+    const diagram = revealed ? (item.revealDiagram ?? item.cueDiagram) : phase === 'cue' ? item.cueDiagram : undefined;
     return (
         <div class="memorise-card" aria-live="polite">
             <p class="memorise-kind">{MEMORISE_KIND_NAMES[item.kind]}</p>
-            <div class={revealed || frame.phase === 'step' ? 'memorise-cue small' : 'memorise-cue'}>
+            <div class={revealed || phase === 'step' ? 'memorise-cue small' : 'memorise-cue'}>
                 <MathText text={item.cue} />
             </div>
-            {frame.phase === 'step' ? (
+            {phase === 'step' ? (
                 <>
                     <p class="dim small">
                         Step {frame.step + 1} of {item.steps.length}
@@ -546,6 +554,27 @@ function Card({ frame }: { frame: MemoriseFrame<Entry> }) {
                 <p class="memorise-note">
                     <MathText text={item.note} />
                 </p>
+            ) : null}
+            {explaining && item.explain ? (
+                <section class="memorise-explain" aria-label="Explanation" onClick={(e) => e.stopPropagation()}>
+                    <p class="memorise-explain-title">Explanation</p>
+                    {item.explain.split(/\n\s*\n/).map((para, i) => (
+                        <p key={i}>
+                            <MathText text={para.trim()} />
+                        </p>
+                    ))}
+                </section>
+            ) : null}
+            {paused && hidden && !peek ? (
+                <button
+                    class="text-btn small"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setPeek(true);
+                    }}
+                >
+                    {item.explain ? 'Show the answer and explanation' : 'Show the answer'}
+                </button>
             ) : null}
         </div>
     );
