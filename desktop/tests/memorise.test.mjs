@@ -136,6 +136,18 @@ test('the sample pack has memorisation items and no warnings', () => {
     assert.equal(r.pack.memorise.length, 14);
 });
 
+test('an item may carry a longer explanation for when the run is paused', () => {
+    const sample = JSON.parse(readFileSync(join(here, '../public/sample/demo.studypack.json'), 'utf8'));
+    const tau = S.parsePack(JSON.stringify(sample)).pack.memorise.find((m) => m.id === 'tau');
+    assert.match(tau.explain, /63/);
+    assert.equal(S.parsePack(JSON.stringify(sample)).pack.memorise.find((m) => m.id === 'gbw').explain, undefined);
+    sample.memorise.find((m) => m.id === 'gbw').explain = 'x'.repeat(1300);
+    const r = S.parsePack(JSON.stringify(sample));
+    const w = r.issues.filter((i) => i.severity === 'warning').map((i) => i.message);
+    assert.ok(w.some((m) => m.includes('"gbw"') && m.includes('explanation')), w.join(' / '));
+    assert.equal(r.pack.memorise.length, 14, 'a long explanation warns but keeps the item');
+});
+
 test('changing the choices mid-run keeps the place', () => {
     const run = ['A', 'B', 'C', 'D', 'E'];
     assert.deepEqual(M.rearrange(run, 2, ['A', 'B', 'C', 'E', 'F']), { order: ['A', 'B', 'C', 'E', 'F'], position: 2 });

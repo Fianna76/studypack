@@ -299,6 +299,14 @@ try {
     await shot(mem, '21-memorise-card');
     // Skip by item, jump to an item, and leave and come back to the same place.
     await mem.getByRole('button', { name: 'Pause' }).click();
+    // Paused on a prompt, the answer and the item's explanation are a tap away; on the answer they show by themselves.
+    await mem.getByRole('button', { name: /^Item \d of 4$/ }).click();
+    await mem.getByLabel('Item number, 1 to 4').fill('1');
+    await mem.getByRole('button', { name: 'Go', exact: true }).click();
+    await mem.getByRole('button', { name: 'Show the answer and explanation' }).click();
+    await mem.getByRole('region', { name: 'Explanation' }).getByText(/common mode/).waitFor();
+    ok(await mem.getByText('Common-Mode Rejection Ratio').isVisible(), 'a paused item shows its answer and explanation');
+    await shot(mem, '22-memorise-explanation');
     await mem.getByRole('button', { name: 'Next item' }).click();
     await mem.getByRole('button', { name: 'Item 2 of 4' }).waitFor();
     await mem.getByRole('button', { name: 'Item 2 of 4' }).click();

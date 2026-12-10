@@ -36,7 +36,10 @@ export type MemoriseItem = {
     revealDiagram?: Diagram;
     /** Three wrong answers for the main question; generated from other items when empty. */
     distractors: string[];
+    /** A short hook shown with the answer. */
     note?: string;
+    /** A longer explanation, shown only while the run is paused (desktop). */
+    explain?: string;
     prompt?: string;
 };
 
@@ -48,6 +51,7 @@ const MIN_STEPS = 3;
 const MAX_STEPS = 12;
 const MAX_TEXT = 300;
 const MAX_ANSWER = 160;
+const MAX_EXPLAIN = 1200;
 const ITEM_ID = /^[a-z0-9][a-z0-9_-]*$/;
 
 const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
@@ -129,8 +133,11 @@ export function readMemorise(
             }
         }
         const note = str(o.note);
+        const explain = str(o.explain);
+        if (explain && explain.length > MAX_EXPLAIN)
+            problems.push(`${name}: the explanation is ${explain.length} characters; keep it to ${MAX_EXPLAIN}.`);
         const prompt = str(o.prompt);
-        for (const t of [cue, reveal, note, prompt, ...steps, ...distractors])
+        for (const t of [cue, reveal, note, explain, prompt, ...steps, ...distractors])
             if (t) for (const m of mathProblems(t)) problems.push(`${name}: ${m}.`);
         items.push({
             id,
@@ -143,6 +150,7 @@ export function readMemorise(
             ...(revealDiagram ? { revealDiagram } : {}),
             distractors,
             ...(note ? { note } : {}),
+            ...(explain ? { explain } : {}),
             ...(prompt ? { prompt } : {}),
         });
     });
