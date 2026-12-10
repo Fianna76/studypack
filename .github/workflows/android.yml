@@ -52,12 +52,6 @@ jobs:
           STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
-      - name: TEMP print the APK as base64 (artifact downloads are blocked)
-        run: |
-          for f in app/build/outputs/apk/release/*.apk; do
-            python3 -c "import sys,base64,hashlib,os;b=open(sys.argv[1],'rb').read();n=os.path.basename(sys.argv[1]);print('==BEGIN',n,len(b),hashlib.sha256(b).hexdigest());s=base64.b64encode(b).decode();[print('B64:'+s[i:i+4000]) for i in range(0,len(s),4000)];print('==END',n)" "$f"
-          done
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
