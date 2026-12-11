@@ -1,4 +1,4 @@
 {
   "comment": "The online relay the apps use by default for group games across networks (relay/, deployed with `npm run deploy`). Empty: none built in; hosts can still enter one in the game lobby.",
-  "url": "https://studypack-relay.fianna76.workers.dev"
+  "url": "https://studypack-relay.pages.dev"
 }

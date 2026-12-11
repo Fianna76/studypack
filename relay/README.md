@@ -45,6 +45,21 @@ You need a free Cloudflare account and [Node.js](https://nodejs.org) 20 or newer
 6. Check it: open `https://studypack-relay.your-name.workers.dev/health` in a browser. It should show
    `{"ok":true,"service":"studypack-relay"}`.
 
+## If your network blocks workers.dev
+
+Some campus networks (the University of Galway's, for one) block every `*.workers.dev` address, so the relay's own
+address doesn't load there even though port 443 is open. [`pages/`](pages/) is a tiny Cloudflare Pages site that passes
+every request, WebSockets included, to the Worker through a service binding, so the relay is also reachable at a
+`*.pages.dev` address. Deploy it once, after the Worker, from the same Cloudflare account:
+
+```bash
+cd studypack/relay/pages
+npx wrangler pages project create studypack-relay --production-branch main
+npx wrangler pages deploy
+```
+
+Then use `https://studypack-relay.pages.dev` (or the name you gave the project) as the relay's address.
+
 ## Use it in the apps
 
 - **Right away, with the apps you have:** host a game (**Play together**). In the lobby, paste the relay's address
