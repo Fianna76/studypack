@@ -234,7 +234,7 @@ function Lobby({ session, onChange }: { session: HostSession; onChange: () => vo
                     <p class="dim small">Other networks: {session.info.addresses.slice(1).map((a) => `${a}:${session.info!.port}`).join(' · ')}</p>
                 ) : null}
                 {session.error ? <p class="error">{session.error}</p> : null}
-                {!online ? <RelaySetting /> : null}
+                {!online || session.onlineStatus === 'offline' ? <RelaySetting /> : null}
             </section>
             <section class="lobby-side">
                 <h2>
