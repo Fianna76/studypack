@@ -91,6 +91,8 @@ jobs:
               desktop/src-tauri/target/release/bundle/appimage/*.AppImage
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -120,3 +122,16 @@ jobs:
           name: StudyPack-desktop-${{ matrix.name }}
           path: ${{ matrix.bundles }}
           if-no-files-found: error
+      # Relay fix branch only: commit the Windows installer to downloads/ so it has a direct, no-sign-in link.
+      - name: Put the Windows installer in downloads/
+        if: runner.os == 'Windows' && github.ref == 'refs/heads/claude/relay-pages-dev'
+        shell: bash
+        run: |
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe ../downloads/StudyPack-Windows-setup.exe
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads/StudyPack-Windows-setup.exe
+          git commit -m "downloads: Windows installer from ${GITHUB_SHA::7}"
+          git pull --rebase origin claude/relay-pages-dev
+          git push origin HEAD:claude/relay-pages-dev
