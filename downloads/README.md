@@ -1,6 +1,11 @@
 # StudyPack downloads
 
-Android 1.11.2 and desktop 1.6.2 (Windows, Mac, Linux). New in this version:
+Android 1.12.0 and desktop 1.7.0 for Windows (the Mac and Linux files here are still desktop 1.6.2). New in this version:
+- **Pictures in diagrams**: a pack can embed pictures (such as card art) in its diagrams, so a quiz can ask
+  "which card is this?" or show four pictures as the answers. Pictures are stored inside the pack, never fetched
+  from the web; a masked picture shows a "?" panel.
+
+New in Android 1.11.2 and desktop 1.6.2:
 - **Explanations when Memorise is paused**: pause a run and the card shows the answer with a longer explanation of
   the item (for packs that include one, such as EE445 and EE4101 Past Papers). Paused on a prompt, **Show the answer
   and explanation** reveals it without giving the answer away while the run plays. A pack synced before you updated
