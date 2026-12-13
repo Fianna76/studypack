@@ -44,6 +44,8 @@ export type DiagramElement = {
     dash?: boolean;
     size?: string;
     weight?: number;
+    /** `image` only: the picture as a data:image/png|jpeg|webp;base64 URI. Links to the web are never fetched. */
+    src?: string;
     /** Set by a question's view, never read from a file. */
     emphasis?: Emphasis;
 };
@@ -64,7 +66,12 @@ export type DiagramView = {
 /** A question's diagrams, ready to draw: `options` are in answer order (correct first). */
 export type QuestionDiagrams = { prompt?: Diagram; options?: Diagram[]; optionCaptions: boolean };
 
-export const TYPES = new Set(['box', 'arrow', 'line', 'path', 'circle', 'point', 'text']);
+export const TYPES = new Set(['box', 'arrow', 'line', 'path', 'circle', 'point', 'text', 'image']);
+/** The largest embedded picture accepted, as written in the file (base64 included). */
+export const MAX_IMAGE_CHARS = 400_000;
+const DATA_URI = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\s]+$/;
+/** True if `src` is an embedded picture the app will draw: a base64 data URI, never a link. */
+export const imageOk = (src: unknown): src is string => typeof src === 'string' && src.length <= MAX_IMAGE_CHARS && DATA_URI.test(src);
 export const COLORS = new Set(['ink', 'blue', 'red', 'green', 'orange', 'purple', 'grey']);
 export const MAX_ELEMENTS = 400;
 export const MAX_POINTS = 2000;
@@ -80,7 +87,7 @@ const text = (x: unknown): string | undefined => (typeof x === 'string' && x.tri
 function element(raw: unknown): DiagramElement | null {
     if (!isObj(raw) || typeof raw.type !== 'string') return null;
     const e: DiagramElement = { type: raw.type };
-    const strings = ['id', 'label', 'shape', 'arrow', 'labelPos', 'marker', 'text', 'anchor', 'color', 'fill', 'size'] as const;
+    const strings = ['id', 'label', 'shape', 'arrow', 'labelPos', 'marker', 'text', 'anchor', 'color', 'fill', 'size', 'src'] as const;
     for (const k of strings) {
         if (raw[k] === undefined || raw[k] === null) continue;
         if (typeof raw[k] !== 'string') return null;
@@ -133,6 +140,10 @@ export function problem(e: DiagramElement, boxes: Set<string>): string | null {
             return xy(e.at) ? null : 'needs "at": [x, y]';
         case 'text':
             return xy(e.at) && e.text?.trim() ? null : 'needs "at" and "text"';
+        case 'image':
+            if (!xy(e.at) || !((e.w ?? 0) > 0) || !((e.h ?? 0) > 0)) return 'needs "at" and a positive "w" and "h"';
+            if ((e.src?.length ?? 0) > MAX_IMAGE_CHARS) return `has a picture over ${MAX_IMAGE_CHARS / 1000} k characters`;
+            return imageOk(e.src) ? null : 'needs "src" as a data:image/png, jpeg or webp base64 URI';
         default:
             return 'has an unknown type';
     }
@@ -345,6 +356,7 @@ export type Shape =
     | (Base & { kind: 'poly'; points: Pt[]; closed: boolean; stroke?: SceneColor; width: number; dash: boolean; fill?: SceneColor; solid: boolean })
     | (Base & { kind: 'circle'; c: Pt; r: number; stroke?: SceneColor; width: number; dash: boolean; fill?: SceneColor; solid: boolean })
     | (Base & { kind: 'box'; x: number; y: number; w: number; h: number; rx: number; stroke: SceneColor; width: number; dash: boolean; fill?: SceneColor })
+    | (Base & { kind: 'image'; x: number; y: number; w: number; h: number; src: string })
     | (Base & { kind: 'label'; at: Pt; text: string; size: number; anchor: 'start' | 'middle' | 'end'; color: SceneColor; italic: boolean; bottom: boolean });
 export type Scene = { width: number; height: number; plot?: { x: number; y: number; w: number; h: number }; shapes: Shape[] };
 
@@ -526,6 +538,19 @@ export function layout(d: Diagram): Scene {
                 if (e.label) lab(x, y, e.label, e.labelPos ?? 'ne', 7);
                 break;
             }
+            case 'image': {
+                const [x, y] = at(e.at!);
+                const iw = k * e.w!;
+                const ih = k * e.h!;
+                if (e.label === MASK) {
+                    out.push({ ...base, kind: 'box', x: x - iw / 2, y: y - ih / 2, w: iw, h: ih, rx: 6, stroke: 'grey', width: w, dash: true, fill: 'grey' });
+                    label(MASK, x, y, fontSize('l') * 3, 'middle', 'grey', { emphasis: em } as Partial<Shape>);
+                } else {
+                    out.push({ ...base, kind: 'image', x: x - iw / 2, y: y - ih / 2, w: iw, h: ih, src: e.src! });
+                    if (e.label) label(e.label, x, y + ih / 2 + 10, fontSize(e.size, 's'), 'middle', c, { emphasis: em } as Partial<Shape>);
+                }
+                break;
+            }
             case 'text': {
                 const [x, y] = at(e.at!);
                 const anchor = e.anchor === 'start' || e.anchor === 'end' ? e.anchor : 'middle';
@@ -569,6 +594,12 @@ export function toSvg(d: Diagram, label = d.alt): string {
             el = `<circle cx="${n(s.c[0])}" cy="${n(s.c[1])}" r="${n(s.r)}"${stroke(s.stroke, s.width, s.dash)}${fill(s.fill, s.solid)}/>`;
         } else if (s.kind === 'box') {
             el = `<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" rx="${s.rx}"${stroke(s.stroke, s.width, s.dash)}${fill(s.fill, false)}/>`;
+        } else if (s.kind === 'image') {
+            if (!imageOk(s.src)) continue;
+            el = `<image x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" href="${esc(s.src)}" preserveAspectRatio="xMidYMid meet"/>`;
+            if (lit) parts.push(`<rect x="${n(s.x)}" y="${n(s.y)}" width="${n(s.w)}" height="${n(s.h)}" class="dg-glow"/>`);
+            parts.push(attrs.length ? el.replace(/\/>$/, ` ${attrs.join(' ')}/>`) : el);
+            continue;
         } else {
             const base = s.bottom ? 'auto' : 'central';
             const style = `${s.italic ? ' font-style="italic"' : ''}${lit ? ' font-weight="bold"' : ''}`;

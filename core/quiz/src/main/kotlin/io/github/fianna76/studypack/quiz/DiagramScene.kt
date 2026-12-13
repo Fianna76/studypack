@@ -103,6 +103,18 @@ data class DiagramScene(
         override val clipped: Boolean = false,
     ) : Shape
 
+    /**
+     * An embedded picture filling [rect]: [src] is the element's data URI (decode it with
+     * [Diagrams.imageBytes]). A masked picture is drawn as a [Box] and a "?" [Label] instead.
+     */
+    data class Image(
+        val rect: Rect,
+        val src: String,
+        val description: String? = null,
+        override val emphasis: Emphasis = Emphasis.NORMAL,
+        override val clipped: Boolean = false,
+    ) : Shape
+
     companion object {
         const val STROKE = 1.2
         const val HEAD = 8.0
@@ -316,6 +328,19 @@ data class DiagramScene(
                     }
                     if (e.marker == "x") out += Poly(listOf(Pt(q.x - r, q.y + r), Pt(q.x + r, q.y - r)), false, c, 2.0, emphasis = em)
                     e.label?.let { label(q.x, q.y, it, e.labelPos ?: "ne", 7.0, e, c) }
+                }
+                "image" -> {
+                    val c0 = at(e.at!!)
+                    val iw = k * e.w!!
+                    val ih = k * e.h!!
+                    val rect = Rect(c0.x - iw / 2, c0.y - ih / 2, iw, ih)
+                    if (e.label == Diagrams.MASK) {
+                        out += Box(rect, 6.0, DiagramColor.GREY, w, true, DiagramColor.GREY, emphasis = em)
+                        out += Label(c0, Diagrams.MASK, fontSize("l") * 3, Anchor.MIDDLE, DiagramColor.GREY, emphasis = em)
+                    } else {
+                        out += Image(rect, e.src!!, e.text, emphasis = em, clipped = clip)
+                        e.label?.let { out += Label(Pt(c0.x, rect.top + ih + 10), it, fontSize(e.size, "s"), Anchor.MIDDLE, c, emphasis = em) }
+                    }
                 }
                 "text" -> {
                     val anchor = when (e.anchor) {

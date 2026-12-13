@@ -33,6 +33,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
@@ -62,6 +65,7 @@ import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.quiz.Diagram
 import io.github.fianna76.studypack.quiz.DiagramColor
 import io.github.fianna76.studypack.quiz.DiagramScene
+import io.github.fianna76.studypack.quiz.Diagrams
 import io.github.fianna76.studypack.quiz.Emphasis
 import io.github.fianna76.studypack.quiz.Pt
 
@@ -101,6 +105,7 @@ fun DiagramCanvas(
     description: String? = diagram.alt,
 ) {
     val scene = remember(diagram) { DiagramScene.layout(diagram) }
+    val images = remember(scene) { decodeImages(scene) }
     val ink = MaterialTheme.colorScheme.onSurface
     val palette = remember(ink, background) { DiagramPalette(ink, background, dark = background.luminance() < 0.4f) }
     val measurer = rememberTextMeasurer(cacheSize = 64)
@@ -113,11 +118,24 @@ fun DiagramCanvas(
                 role = Role.Image
             },
     ) {
-        drawScene(scene, palette, measurer)
+        drawScene(scene, palette, measurer, images)
     }
 }
 
-private fun DrawScope.drawScene(scene: DiagramScene, palette: DiagramPalette, measurer: TextMeasurer) {
+/** The scene's embedded pictures, decoded once per data URI. One that can't be decoded is left out. */
+private fun decodeImages(scene: DiagramScene): Map<String, ImageBitmap> =
+    scene.shapes.filterIsInstance<DiagramScene.Image>().map { it.src }.distinct().mapNotNull { src ->
+        val bytes = Diagrams.imageBytes(src) ?: return@mapNotNull null
+        runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
+            .getOrNull()?.let { src to it }
+    }.toMap()
+
+private fun DrawScope.drawScene(
+    scene: DiagramScene,
+    palette: DiagramPalette,
+    measurer: TextMeasurer,
+    images: Map<String, ImageBitmap> = emptyMap(),
+) {
     val k = (size.width / scene.width).toFloat()
     fun o(p: Pt) = Offset((p.x * k).toFloat(), (p.y * k).toFloat())
     val plot = scene.plot
@@ -128,9 +146,9 @@ private fun DrawScope.drawScene(scene: DiagramScene, palette: DiagramPalette, me
                 top = (plot.top * k).toFloat(),
                 right = ((plot.left + plot.width) * k).toFloat(),
                 bottom = ((plot.top + plot.height) * k).toFloat(),
-            ) { drawShape(shape, palette, measurer, k, ::o) }
+            ) { drawShape(shape, palette, measurer, k, ::o, images) }
         } else {
-            drawShape(shape, palette, measurer, k, ::o)
+            drawShape(shape, palette, measurer, k, ::o, images)
         }
     }
 }
@@ -141,6 +159,7 @@ private fun DrawScope.drawShape(
     measurer: TextMeasurer,
     k: Float,
     o: (Pt) -> Offset,
+    images: Map<String, ImageBitmap>,
 ) {
     val alpha = if (shape.emphasis == Emphasis.DIM) DIM_ALPHA else 1f
     val lit = shape.emphasis == Emphasis.HIGHLIGHT
@@ -176,6 +195,23 @@ private fun DrawScope.drawShape(
             if (lit) drawRoundRect(palette.highlight, topLeft, size, corner, style = Stroke(glow + (shape.width * k).toFloat()))
             shape.fill?.let { drawRoundRect(fillColor(it, shape.solid), topLeft, size, corner, alpha = alpha) }
             drawRoundRect(palette.of(shape.stroke), topLeft, size, corner, alpha = alpha, style = stroke(shape.width, shape.dash))
+        }
+        is DiagramScene.Image -> {
+            val topLeft = Offset((shape.rect.left * k).toFloat(), (shape.rect.top * k).toFloat())
+            val box = Size((shape.rect.width * k).toFloat(), (shape.rect.height * k).toFloat())
+            val image = images[shape.src]
+            if (lit) drawRect(palette.highlight, topLeft, box, style = Stroke(glow))
+            if (image == null) {
+                drawRect(palette.of(DiagramColor.GREY), topLeft, box, alpha = alpha, style = stroke(1.0, true))
+            } else {
+                drawImage(
+                    image,
+                    dstOffset = androidx.compose.ui.unit.IntOffset(topLeft.x.toInt(), topLeft.y.toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(box.width.toInt(), box.height.toInt()),
+                    alpha = alpha,
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
         }
         is DiagramScene.Label -> {
             val style = TextStyle(
