@@ -157,6 +157,32 @@ test('SVG: palette as CSS variables, text escaped, highlight glows, dimmed fade'
     assert.ok(D.toSvg(plot).includes('clipPath'));
 });
 
+test('embedded images: data URIs drawn, links and missing sizes refused, masked shows a "?" panel', () => {
+    const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const card = {
+        id: 'card',
+        title: 'A card',
+        alt: 'A painted card.',
+        frame: { type: 'canvas', w: 160, h: 320 },
+        elements: [
+            { type: 'image', id: 'art', at: [80, 160], w: 160, h: 320, src },
+            { type: 'image', at: [80, 160], w: 160, h: 320, src: 'https://example.com/card.jpg' },
+            { type: 'image', at: [80, 160], src },
+        ],
+    };
+    const r = S.parsePack(pack({ diagram: 'card' }, [card]));
+    const d = r.pack.diagrams[0];
+    assert.deepEqual(d.elements.map((e) => e.type), ['image']);
+    const all = warningsOf(r).join('\n');
+    assert.ok(all.includes('data:image') && all.includes('"w"'), all);
+    const svg = D.toSvg(d);
+    assert.ok(svg.includes(`<image x="0" y="0" width="160" height="320" href="${src}"`), svg);
+    const masked = S.parsePack(pack({ diagram: 'card', diagramView: { mask: ['art'] } }, [card])).pack.questions[0].diagrams.prompt;
+    const ms = D.toSvg(masked);
+    assert.ok(!ms.includes('<image') && ms.includes('>?</text>'), ms);
+    assert.equal(D.imageOk('data:image/svg+xml;base64,PHN2Zz4='), false);
+});
+
 test('the sample pack has diagram questions and reads without warnings', () => {
     const r = S.parsePack(readFileSync(join(here, '../public/sample/demo.studypack.json'), 'utf8'));
     assert.deepEqual(warningsOf(r), []);
