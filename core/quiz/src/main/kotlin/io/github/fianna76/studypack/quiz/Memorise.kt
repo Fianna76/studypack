@@ -61,6 +61,8 @@ data class MemoriseItem(
     val distractors: List<String> = emptyList(),
     /** A memory hook (mnemonic, why it is so), shown with the reveal. */
     val note: String? = null,
+    /** A longer explanation, shown while a Memorise run is paused. */
+    val explain: String? = null,
     /** Replaces the main quiz question's generated wording. */
     val prompt: String? = null,
 ) {
@@ -75,6 +77,7 @@ object Memorise {
     const val MAX_STEPS = 12
     const val MAX_CUE = 300
     const val MAX_REVEAL = 300
+    const val MAX_EXPLAIN = 1200
 
     private val ITEM_ID = Regex("^[a-z0-9][a-z0-9_-]*$")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -169,7 +172,9 @@ object Memorise {
                     distractors = emptyList()
                 }
             }
-            (listOfNotNull(cue, reveal, text("note"), text("prompt")) + steps + distractors).forEach { t ->
+            val explain = text("explain")
+            if (explain != null && explain.length > MAX_EXPLAIN) problems += "$name: the explanation is ${explain.length} characters; keep it to $MAX_EXPLAIN."
+            (listOfNotNull(cue, reveal, text("note"), explain, text("prompt")) + steps + distractors).forEach { t ->
                 MathMarkup.problems(t).forEach { problems += "$name: $it." }
             }
             MemoriseItem(
@@ -183,6 +188,7 @@ object Memorise {
                 revealDiagram = revealDiagram,
                 distractors = distractors,
                 note = text("note"),
+                explain = explain,
                 prompt = text("prompt"),
             )
         }

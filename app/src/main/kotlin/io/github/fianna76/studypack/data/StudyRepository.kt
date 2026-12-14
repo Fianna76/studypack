@@ -179,6 +179,9 @@ class StudyRepository(
 
     suspend fun hasMemorise(packId: String): Boolean = library.memoriseCount(packId) > 0
 
+    /** Whether any stored memorisation item of [packId] has an explanation (apps before 1.11.2 dropped them). */
+    suspend fun hasExplanations(packId: String): Boolean = memoriseItems(listOf(packId)).any { it.second.explain != null }
+
     suspend fun history(packIds: Collection<String>): Map<QuestionKey, QuestionHistory> =
         stats.stats(packIds).associate { it.key() to it.toHistory() }
 
