@@ -54,6 +54,39 @@ class DiagramTest {
         return pack
     }
 
+    private val card = json(
+        """
+        {"id": "card", "title": "A card", "alt": "A painted card.",
+         "frame": {"type": "canvas", "w": 160, "h": 320},
+         "elements": [
+           {"type": "image", "id": "art", "at": [80, 160], "w": 160, "h": 320, "src": "data:image/png;base64,PNG"},
+           {"type": "image", "at": [80, 160], "w": 160, "h": 320, "src": "https://example.com/card.jpg"},
+           {"type": "image", "at": [80, 160], "src": "data:image/png;base64,PNG"}
+         ]}
+        """.replace("PNG", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+    )
+
+    @Test
+    fun readsEmbeddedImagesAndRefusesLinksOrMissingSizes() {
+        val (diagram, problems) = read(card)
+        assertEquals(listOf("image"), diagram!!.elements.map { it.type })
+        assertEquals(2, problems.size)
+        assertTrue(problems.toString(), problems[0].contains("data:image"))
+        assertTrue(problems.toString(), problems[1].contains("\"w\""))
+        assertTrue(Diagrams.imageBytes(diagram.elements[0].src)!!.size > 8)
+    }
+
+    @Test
+    fun imagesBecomeImageShapesAndMaskedOnesAQuestionMark() {
+        val (diagram, _) = read(card)
+        val plain = DiagramScene.layout(diagram!!).shapes
+        val image = plain.single() as DiagramScene.Image
+        assertEquals(DiagramScene.Rect(0.0, 0.0, 160.0, 320.0), image.rect)
+        val masked = DiagramScene.layout(Diagrams.apply(diagram, DiagramView("card", mask = listOf("art")))).shapes
+        assertTrue(masked.none { it is DiagramScene.Image })
+        assertEquals(Diagrams.MASK, masked.filterIsInstance<DiagramScene.Label>().single().text)
+    }
+
     @Test
     fun readsADiagramWithItsElements() {
         val (diagram, problems) = read(blocks)

@@ -60,7 +60,9 @@ enum class Emphasis { NORMAL, HIGHLIGHT, DIM }
 
 /**
  * One primitive. Which fields apply depends on [type]: `box`, `arrow`, `line`, `path`, `circle`,
- * `point` or `text` (see the builder skill's section 6.1). [from] and [to] are a box ID or `[x, y]`.
+ * `point`, `text` or `image` (see the builder skill's section 6.1). [from] and [to] are a box ID or `[x, y]`.
+ * An `image` is a picture embedded in the pack as a `data:image/png|jpeg|webp;base64,…` URI in [src],
+ * drawn into the [w] × [h] box centred on [at]; masking it shows a "?" panel instead.
  */
 @Serializable
 data class DiagramElement(
@@ -91,6 +93,8 @@ data class DiagramElement(
     val size: String? = null,
     /** Line width in points (default 1.2). */
     val weight: Double? = null,
+    /** `image` only: the picture as a data URI. Links to the web are never fetched. */
+    val src: String? = null,
     @Transient val emphasis: Emphasis = Emphasis.NORMAL,
 ) {
     /** The end of a line or arrow: a box ID or a point. */
@@ -103,7 +107,7 @@ data class DiagramElement(
     val toEnd: End? get() = end(to)
 
     companion object {
-        val TYPES = setOf("box", "arrow", "line", "path", "circle", "point", "text")
+        val TYPES = setOf("box", "arrow", "line", "path", "circle", "point", "text", "image")
         val COLORS = setOf("ink", "blue", "red", "green", "orange", "purple", "grey")
         val SHAPES = setOf("rect", "round", "circle", "diamond")
         val MARKERS = setOf("dot", "x", "o", "square")
@@ -177,6 +181,18 @@ object Diagrams {
     const val MAX_ELEMENTS = 400
     const val MAX_POINTS = 2000
     const val MASK = "?"
+
+    /** The largest embedded picture accepted, as written in the file (base64 included). */
+    const val MAX_IMAGE_CHARS = 400_000
+
+    private val DATA_URI = Regex("^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=\\s]+$")
+
+    /** The bytes of an `image` element's [src], or `null` if it is not a usable data URI. */
+    fun imageBytes(src: String?): ByteArray? {
+        if (src == null || src.length > MAX_IMAGE_CHARS || !DATA_URI.matches(src)) return null
+        val data = src.substringAfter(',').filterNot { it.isWhitespace() }
+        return runCatching { java.util.Base64.getDecoder().decode(data) }.getOrNull()
+    }
 
     /** How diagrams are stored in the app's database. */
     val json = Json {
@@ -290,6 +306,12 @@ object Diagrams {
             "circle" -> if (!xy(e.at) || (e.r ?: 0.0) <= 0) "needs \"at\" and a positive \"r\"" else null
             "point" -> if (!xy(e.at)) "needs \"at\": [x, y]" else null
             "text" -> if (!xy(e.at) || e.text.isNullOrBlank()) "needs \"at\" and \"text\"" else null
+            "image" -> when {
+                !xy(e.at) || (e.w ?: 0.0) <= 0 || (e.h ?: 0.0) <= 0 -> "needs \"at\" and a positive \"w\" and \"h\""
+                (e.src?.length ?: 0) > MAX_IMAGE_CHARS -> "has a picture over ${MAX_IMAGE_CHARS / 1000} k characters"
+                imageBytes(e.src) == null -> "needs \"src\" as a data:image/png, jpeg or webp base64 URI"
+                else -> null
+            }
             else -> null
         }
     }
