@@ -350,6 +350,9 @@
     <string name="memorise_start">Start</string>
     <string name="memorise_quiz_only">Skip to the quiz</string>
     <string name="memorise_position">Item %1$d of %2$d · showing %3$d of %4$d</string>
+    <string name="memorise_explanation">Explanation</string>
+    <string name="memorise_show_answer">Show the answer</string>
+    <string name="memorise_show_answer_explain">Show the answer and explanation</string>
     <string name="memorise_step">Step %1$d of %2$d</string>
     <string name="memorise_previous">Previous item</string>
     <string name="memorise_next">Next item</string>

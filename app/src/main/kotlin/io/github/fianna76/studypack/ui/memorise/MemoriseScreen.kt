@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -361,7 +363,7 @@ private fun Player(state: MemoriseUiState, viewModel: MemoriseViewModel) {
                 targetState = frame,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "memorise-card",
-            ) { shown -> MemoriseCard(shown, viewModel) }
+            ) { shown -> MemoriseCard(shown, state.paused, viewModel) }
         }
     }
 }
@@ -388,10 +390,19 @@ private fun GoToItemDialog(count: Int, onGo: (Int) -> Unit, onDismiss: () -> Uni
     )
 }
 
+/**
+ * One card: the cue; a sequence's steps one at a time; then the cue with its answer; then a blank pause. While paused, the
+ * card also explains the item (its `explain`): on the answer or the blank pause it shows the answer with the explanation;
+ * on the prompt or a step the answer stays hidden until "Show the answer" is tapped. Keep in step with desktop memorise.tsx.
+ */
 @Composable
-private fun MemoriseCard(frame: MemoriseFrame, viewModel: MemoriseViewModel) {
-    val item = frame.item
+private fun MemoriseCard(shownFrame: MemoriseFrame, paused: Boolean, viewModel: MemoriseViewModel) {
+    val item = shownFrame.item
     val packId = viewModel.packOf(item)
+    var peek by remember(shownFrame) { mutableStateOf(false) }
+    val hidden = shownFrame.phase == MemoriseFrame.Phase.CUE || shownFrame.phase == MemoriseFrame.Phase.STEP
+    val explaining = paused && (!hidden || peek)
+    val frame = if (explaining) shownFrame.copy(phase = MemoriseFrame.Phase.REVEAL) else shownFrame
     Column(
         Modifier
             .fillMaxSize()
@@ -464,6 +475,35 @@ private fun MemoriseCard(frame: MemoriseFrame, viewModel: MemoriseViewModel) {
                 }
             }
             MemoriseFrame.Phase.PAUSE -> Unit
+        }
+        val explain = item.explain
+        if (explaining && explain != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    // Taps on the explanation don't resume the run.
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.memorise_explanation),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    explain.split(Regex("\\n\\s*\\n")).forEach { para ->
+                        MathText(para.trim(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (paused && hidden && !peek) {
+            TextButton(onClick = { peek = true }, modifier = Modifier.padding(top = 16.dp)) {
+                Text(stringResource(if (explain != null) R.string.memorise_show_answer_explain else R.string.memorise_show_answer))
+            }
         }
     }
 }

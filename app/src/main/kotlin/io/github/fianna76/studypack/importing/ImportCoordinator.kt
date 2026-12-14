@@ -264,7 +264,9 @@ class ImportCoordinator(
             val addsDiagrams = newVersion == oldVersion && pack.diagrams.isNotEmpty() && !repository.hasDiagrams(info.id)
             // Likewise for memorisation items.
             val addsMemorise = newVersion == oldVersion && pack.memorise.isNotEmpty() && !repository.hasMemorise(info.id)
-            if (newVersion != null && oldVersion != null && newVersion <= oldVersion && !addsDiagrams && !addsMemorise) {
+            // And for memorisation explanations (`explain`), which apps before 1.11.2 dropped.
+            val addsExplanations = newVersion == oldVersion && pack.memorise.any { it.explain != null } && !repository.hasExplanations(info.id)
+            if (newVersion != null && oldVersion != null && newVersion <= oldVersion && !addsDiagrams && !addsMemorise && !addsExplanations) {
                 // Sync never replaces an equal or newer version: re-importing the same file changes nothing.
                 if (unattended) return ImportOutcome.KeptExisting(existing.version)
                 val decision = ImportDecision.ReplacePack(staged.fileName, existing.title, existing.version, info.version, isOlder = newVersion < oldVersion)

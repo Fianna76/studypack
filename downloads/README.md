@@ -1,9 +1,10 @@
 # StudyPack downloads
 
-Android 1.11.1 and desktop 1.6.2 (Windows, Mac, Linux). New in desktop 1.6.2:
+Android 1.11.2 and desktop 1.6.2 (Windows, Mac, Linux). New in this version:
 - **Explanations when Memorise is paused**: pause a run and the card shows the answer with a longer explanation of
-  the item (for packs that include one, such as EE445 Past Papers 1.4.0). Paused on a prompt, **Show the answer and
-  explanation** reveals it without giving the answer away while the run plays.
+  the item (for packs that include one, such as EE445 and EE4101 Past Papers). Paused on a prompt, **Show the answer
+  and explanation** reveals it without giving the answer away while the run plays. A pack synced before you updated
+  gets its explanations on the next sync.
 
 New in Android 1.11.1 and desktop 1.6.1:
 - **Change Memorise settings mid-run**: the settings button at the top of a run opens its setup without ending it.
