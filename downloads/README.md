@@ -1,6 +1,6 @@
 # StudyPack (alarms): sideload-only
 
-This is the **sideload-alarms** branch: Android 1.12.0, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
+This is the **sideload-alarms** branch: Android 1.13.0, **StudyPack (alarms)**, which is StudyPack plus **quiz alarms**.
 It's a separate app with a red icon, installed beside the everyday StudyPack (on the
 [main downloads page](https://github.com/Fianna76/studypack/tree/main/downloads)) rather than over it. The two keep
 their own packs, history and settings: import your packs into this one too, or set up **⋮ → Drive sync** in it.
@@ -11,6 +11,11 @@ their own packs, history and settings: import your packs into this one too, or s
 - Choose how many right answers turn it off, and optionally how many wrong ones also do. Questions can come from
   all your packs, whole modules or single packs.
 - Each alarm can use one of the phone's alarm sounds or any audio file.
+
+**New in 1.13.0**: **Instagram Reels lock**. After a free daily allowance of Reels (you choose how many minutes),
+Reels lock behind questions from your packs; answering them unlocks another stretch of Reels (also your choice). Only
+the Reels section is locked: the feed, stories and messages stay open. Set it up at the bottom of the alarms screen
+and switch on **StudyPack Reels lock** under Settings → Accessibility.
 
 **New in 1.12.0**: **pictures in diagrams**. A pack can embed pictures (such as card art) in its diagrams, so a quiz
 can ask "which card is this?" or show four pictures as the answers. Pictures are stored inside the pack, never fetched.

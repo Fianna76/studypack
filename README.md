@@ -258,6 +258,20 @@ take over the screen without it (they wait behind StudyPack's alarm notification
 
 **Try it now** rings at once with the guard's rules, to see what it's like (it turns off the same way).
 
+**Instagram Reels lock** (alarms app, from 1.13.0). At the bottom of the alarms screen, switch on **Lock Reels after a
+time limit** and set:
+
+- **Free Reels each day**: minutes of Reels before they first lock (starts again at midnight; 0 asks straight away);
+- **Each unlock gives**: minutes of Reels each round of questions unlocks;
+- the questions: how many right answers unlock Reels (optionally also after a number of wrong ones) and which packs.
+
+Only time actually spent in Reels counts: the Reels tab, or a reel opened full screen from the feed, Explore, a
+profile or a message. The feed, stories and messages are never locked. Once the time is used up, the questions cover
+Reels each time they're opened; **Leave Reels** (or Back) backs out to the rest of Instagram instead. It needs
+**StudyPack Reels lock** switched on under Settings → Accessibility (for an APK install, App info → ⋮ → **Allow
+restricted settings** first). It tells Reels apart by Instagram's own view names, which an Instagram update could
+change; **Guard log** on the card shows when it saw Reels open and close.
+
 Android must allow a few things for alarms to ring; the alarms screen says if one is missing and opens the right
 setting: notifications, full-screen notifications (Android 14+), Alarms & reminders (Android 12), and preferably no
 battery optimisation (some phones otherwise delay apps in the background).

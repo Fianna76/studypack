@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.alarm.ActiveAlarm
-import io.github.fianna76.studypack.alarm.AlarmStore
+import io.github.fianna76.studypack.alarm.ChallengeSource
 import io.github.fianna76.studypack.alarm.ChallengeProgress
 import io.github.fianna76.studypack.alarm.ChallengeRules
 import io.github.fianna76.studypack.data.QuizContent
@@ -56,7 +56,7 @@ data class ChallengeUiState(
  * counts towards the question's history like a tutor-mode quiz answer.
  */
 class ChallengeViewModel(
-    private val store: AlarmStore,
+    private val store: ChallengeSource,
     private val repository: StudyRepository,
     /**
      * How long to show the spinner for an alarm that is only starting ("Try it now" opens this screen straight away)
@@ -172,6 +172,14 @@ class ChallengeViewModel(
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
                 ChallengeViewModel(container.alarmStore, container.repository)
+            }
+        }
+
+        /** The questions that unlock Instagram Reels ([io.github.fianna76.studypack.reels.ReelsStore]). */
+        val ReelsFactory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as StudyPackApplication).container
+                ChallengeViewModel(container.reelsStore, container.repository)
             }
         }
     }

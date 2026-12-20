@@ -103,9 +103,12 @@ data object SyncRoute : NavKey
 @Serializable
 data object AlarmsRoute : NavKey
 
-/** Editing a quiz alarm ([alarmId], or a new one when `null`), or the guard's rules when [guard] is set. */
+/**
+ * Editing a quiz alarm ([alarmId], or a new one when `null`), the guard's rules when [guard] is set, or the Instagram
+ * Reels lock's time limits and questions when [reels] is set.
+ */
 @Serializable
-data class AlarmEditRoute(val alarmId: Int? = null, val guard: Boolean = false) : NavKey
+data class AlarmEditRoute(val alarmId: Int? = null, val guard: Boolean = false, val reels: Boolean = false) : NavKey
 
 /** The notes viewer. */
 @Serializable

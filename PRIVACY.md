@@ -66,6 +66,15 @@ in Android's settings.
 If you pick an audio file as an alarm sound, StudyPack keeps permission to read that one file so it can play it when
 the alarm rings; it is only played, never copied or sent.
 
+## Instagram Reels lock
+
+The Reels lock (optional, off by default) is an **accessibility service** that you switch on yourself under Settings >
+Accessibility ("StudyPack Reels lock"). Android only sends it Instagram's screens. From them it reads which of
+Instagram's views are on screen, by their names (such as the Reels tab and the Reels viewer), to tell whether Reels are
+open; it never reads text, pictures, videos, messages or anything you type. It uses the Back button for you only when
+you choose **Leave Reels**. All it keeps is today's Reels time and the questions in progress, in the app's settings;
+nothing is sent anywhere. You can turn it off at any time, in the app or in Android's settings.
+
 Alarms, their settings and the alarm ringing at the moment are kept in the app's settings, which Android's cloud
 backup includes.
 

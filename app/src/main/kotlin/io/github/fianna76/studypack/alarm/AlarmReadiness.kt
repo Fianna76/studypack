@@ -26,6 +26,8 @@ data class AlarmReadiness(
     val batteryUnrestricted: Boolean = true,
     /** "Display over other apps": a ringing alarm can open its questions while another screen is showing. */
     val overlay: Boolean = true,
+    /** The Instagram Reels lock's accessibility service is switched on in Settings > Accessibility. */
+    val reelsWatcher: Boolean = false,
 ) {
     /** Everything a quiz alarm needs to ring. */
     val canRing: Boolean get() = notifications && fullScreen && exactAlarms
@@ -42,6 +44,7 @@ data class AlarmReadiness(
                 notificationAccess = ClockAlarmListener.isEnabled(context),
                 batteryUnrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) != false,
                 overlay = Settings.canDrawOverlays(context),
+                reelsWatcher = io.github.fianna76.studypack.reels.ReelsWatcher.isEnabled(context),
             )
         }
 
@@ -81,6 +84,9 @@ object AlarmSettingsIntents {
         } else {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }
+
+    /** Settings > Accessibility, where the Reels lock is switched on. */
+    fun accessibility(): Intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
 
     fun overlay(context: Context): Intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri(context))
 

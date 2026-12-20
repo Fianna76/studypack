@@ -146,6 +146,31 @@
             </intent-filter>
         </service>
 
+        <!--
+            The Instagram Reels lock: counts time spent in Reels and covers them with questions once today's allowance
+            is used up. Switched on by the user under Settings > Accessibility; it only gets Instagram's events.
+        -->
+        <service
+            android:name=".reels.ReelsWatcher"
+            android:exported="true"
+            android:label="@string/reels_watcher_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/reels_watcher" />
+        </service>
+
+        <!-- The questions that unlock Reels, over Instagram. -->
+        <activity
+            android:name=".reels.ReelsChallengeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.reels" />
+
         <!-- Hands notes PDFs to another viewer ("Open in another app"), read-only. -->
         <provider
             android:name="androidx.core.content.FileProvider"

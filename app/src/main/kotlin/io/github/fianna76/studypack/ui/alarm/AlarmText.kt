@@ -70,6 +70,13 @@ fun rulesText(rules: ChallengeRules, packs: List<PackChoice>): String {
     return right + stringResource(R.string.module_summary_separator) + pluralStringResource(R.plurals.alarm_rules_wrong, rules.maxWrong, rules.maxWrong)
 }
 
+/** "10 min free each day, then 3 right answers from all packs for every 10 min more". */
+@Composable
+fun reelsText(reels: io.github.fianna76.studypack.reels.ReelsSettings, packs: List<PackChoice>): String =
+    pluralStringResource(R.plurals.reels_rules_grace, reels.graceMinutes, reels.graceMinutes) +
+        stringResource(R.string.module_summary_separator) +
+        pluralStringResource(R.plurals.reels_rules_interval, reels.intervalMinutes, reels.intervalMinutes, rulesText(reels.rules, packs))
+
 /** "in 7 h 12 min" until [triggerAt]. */
 @Composable
 fun untilText(triggerAt: Long, now: Long): String {

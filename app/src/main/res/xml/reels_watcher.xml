@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Instagram Reels lock (ReelsWatcher). Only Instagram's events arrive, and only the IDs of its views are read
+    (to tell whether Reels are on screen), never their text.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeViewSelected"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/reels_watcher_description"
+    android:notificationTimeout="300"
+    android:packageNames="com.instagram.android"
+    android:summary="@string/reels_watcher_summary" />

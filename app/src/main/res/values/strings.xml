@@ -526,4 +526,63 @@
     <string name="memorise_kind_diagram">Diagram</string>
     <string name="memorise_kind_diagram_part">Part of a diagram</string>
     <string name="memorise_kind_sequence">Sequence</string>
+    <!-- Instagram Reels lock -->
+    <string name="reels_section">Instagram Reels</string>
+    <string name="reels_intro">Lock Instagram Reels once you\'ve watched enough of them today. Questions from your packs unlock them for a while longer. The feed, stories and messages are never locked.</string>
+    <string name="reels_switch">Lock Reels after a time limit</string>
+    <string name="reels_needs_access">Turn on \"StudyPack Reels lock\" under Accessibility so StudyPack can tell when Reels are on screen. It only looks at which part of Instagram is open, never at what\'s in it, and nothing leaves the phone.</string>
+    <string name="reels_allow_access">Open Accessibility</string>
+    <string name="reels_restricted_hint">If it is greyed out (\"Restricted setting\"), open App info, tap ⋮ and choose \"Allow restricted settings\", then try again. Android does this for apps installed from an APK.</string>
+    <plurals name="reels_today_watched">
+        <item quantity="one">%d min of Reels today</item>
+        <item quantity="other">%d min of Reels today</item>
+    </plurals>
+    <plurals name="reels_today_left">
+        <item quantity="one">%d min left before they lock</item>
+        <item quantity="other">%d min left before they lock</item>
+    </plurals>
+    <string name="reels_today_locked">locked until you answer the questions</string>
+    <string name="reels_rules">Reels time limits and questions</string>
+    <plurals name="reels_rules_grace">
+        <item quantity="one">%d min free each day</item>
+        <item quantity="other">%d min free each day</item>
+    </plurals>
+    <plurals name="reels_rules_interval">
+        <item quantity="one">then %2$s for every %1$d min more</item>
+        <item quantity="other">then %2$s for every %1$d min more</item>
+    </plurals>
+    <string name="reels_rules_intro">Only time spent in Reels counts. The free time starts again each day at midnight.</string>
+    <string name="reels_time_section">Time limits</string>
+    <plurals name="reels_grace_label">
+        <item quantity="one">Free Reels each day: %d min</item>
+        <item quantity="other">Free Reels each day: %d min</item>
+    </plurals>
+    <plurals name="reels_interval_label">
+        <item quantity="one">Each unlock gives: %d min</item>
+        <item quantity="other">Each unlock gives: %d min</item>
+    </plurals>
+    <string name="reels_time_hint">Set the free time to 0 to ask the questions as soon as Reels open.</string>
+    <string name="reels_unlock_section">To unlock Reels</string>
+    <string name="reels_wrong_switch">Also unlock after a number of wrong answers</string>
+    <string name="reels_rules_hint">Reels stay locked until enough answers are right. Wrong answers show the right one and move on to another question.</string>
+    <string name="reels_rules_hint_wrong">Reels unlock at whichever comes first: enough right answers, or enough wrong ones.</string>
+    <string name="reels_lock_label">Instagram Reels</string>
+    <plurals name="reels_lock_explain">
+        <item quantity="one">Time\'s up for Reels. Answer to unlock %d more minute, or leave Reels.</item>
+        <item quantity="other">Time\'s up for Reels. Answer to unlock %d more minutes, or leave Reels.</item>
+    </plurals>
+    <string name="reels_leave">Leave Reels</string>
+    <string name="reels_unlock">Unlock Reels</string>
+    <string name="reels_back_to_reels">Back to Reels</string>
+    <string name="reels_unlocked_title">Reels unlocked</string>
+    <plurals name="reels_unlocked_body">
+        <item quantity="one">You have %d more minute of Reels before the next questions.</item>
+        <item quantity="other">You have %d more minutes of Reels before the next questions.</item>
+    </plurals>
+    <string name="reels_not_locked_title">Reels aren\'t locked</string>
+    <string name="reels_not_locked_body">When Reels lock, their questions appear here.</string>
+    <string name="reels_no_questions_body">The chosen packs have no questions (they may have been deleted), so Reels can be unlocked as they are.</string>
+    <string name="reels_watcher_label">StudyPack Reels lock</string>
+    <string name="reels_watcher_summary">Locks Instagram Reels behind study questions after a time limit.</string>
+    <string name="reels_watcher_description">Counts the time you spend in Instagram Reels and covers them with questions from your study packs once your time limit is used up. It only receives Instagram\'s screens, and only reads the names of Instagram\'s on-screen parts (to tell whether Reels are open), never text, pictures or messages. Nothing is stored except today\'s Reels time, and nothing is sent anywhere.</string>
 </resources>

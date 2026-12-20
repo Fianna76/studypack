@@ -94,6 +94,11 @@ class AppContainer(context: Context) {
 
     val alarmScheduler by lazy { AlarmScheduler(appContext, alarmStore) }
 
+    /** The Instagram Reels lock: its settings, today's Reels time and its questions (their own DataStore file). */
+    val reelsStore by lazy {
+        io.github.fianna76.studypack.reels.ReelsStore(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("reels") })
+    }
+
     /**
      * The next quiz for the group game being hosted, set up on a setup screen opened from the game ("Play another
      * quiz"). The game's screen collects it and opens it in the same lobby.

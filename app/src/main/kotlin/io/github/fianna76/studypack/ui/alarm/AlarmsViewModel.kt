@@ -14,10 +14,14 @@ import io.github.fianna76.studypack.alarm.AlarmStore
 import io.github.fianna76.studypack.alarm.GuardSettings
 import io.github.fianna76.studypack.alarm.QuizAlarm
 import io.github.fianna76.studypack.data.PackChoice
+import io.github.fianna76.studypack.reels.ReelsSettings
+import io.github.fianna76.studypack.reels.ReelsStore
+import io.github.fianna76.studypack.reels.ReelsUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,17 +32,30 @@ data class AlarmsUiState(
     /** The alarm ringing now, if any (the screen offers to go back to its questions). */
     val active: ActiveAlarm? = null,
     val packs: List<PackChoice> = emptyList(),
+    /** The Instagram Reels lock. */
+    val reels: ReelsSettings = ReelsSettings(),
+    /** Reels watched so far (on the day it says; an older day counts as none today). */
+    val reelsUsage: ReelsUsage = ReelsUsage(),
 )
 
 class AlarmsViewModel(
     private val store: AlarmStore,
     private val scheduler: AlarmScheduler,
     packs: Flow<List<PackChoice>>,
+    private val reelsStore: ReelsStore? = null,
 ) : ViewModel() {
 
-    val uiState: StateFlow<AlarmsUiState> = combine(store.alarms, store.guard, store.active, packs) { alarms, guard, active, packs ->
-        AlarmsUiState(loaded = true, alarms = alarms, guard = guard, active = active, packs = packs)
+    private val reels: Flow<Pair<ReelsSettings, ReelsUsage>> =
+        reelsStore?.let { combine(it.settings, it.usage) { settings, usage -> settings to usage } } ?: flowOf(ReelsSettings() to ReelsUsage())
+
+    val uiState: StateFlow<AlarmsUiState> = combine(store.alarms, store.guard, store.active, packs, reels) { alarms, guard, active, packs, reels ->
+        AlarmsUiState(loaded = true, alarms = alarms, guard = guard, active = active, packs = packs, reels = reels.first, reelsUsage = reels.second)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmsUiState())
+
+    fun setReels(change: (ReelsSettings) -> ReelsSettings) {
+        val store = reelsStore ?: return
+        viewModelScope.launch { store.saveSettings(change(store.currentSettings())) }
+    }
 
     fun setEnabled(alarm: QuizAlarm, enabled: Boolean) {
         viewModelScope.launch {
@@ -70,7 +87,7 @@ class AlarmsViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
-                AlarmsViewModel(container.alarmStore, container.alarmScheduler, container.repository.observeAllPacks())
+                AlarmsViewModel(container.alarmStore, container.alarmScheduler, container.repository.observeAllPacks(), container.reelsStore)
             }
         }
     }
