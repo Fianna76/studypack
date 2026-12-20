@@ -52,15 +52,6 @@ jobs:
           STUDYPACK_KEY_PASSWORD: ${{ secrets.STUDYPACK_KEY_PASSWORD }}
         run: ./gradlew lint test assembleRelease
 
-      # TEMPORARY (reels-blocker branch only): print the APK so it can be fetched without artifact storage.
-      - name: Print APK (temporary)
-        run: |
-          f=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          sha256sum "$f"
-          echo "APK-BEGIN"
-          base64 -w 76 "$f"
-          echo "APK-END"
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
