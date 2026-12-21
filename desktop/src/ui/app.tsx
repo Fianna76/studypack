@@ -1,4 +1,6 @@
 import { Memorise } from './memorise.tsx';
+import { FocusDashboard, FocusDock, FocusProvider, FocusScreen } from './focus.tsx';
+import { Progress } from './progress.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Db } from '../data/db.ts';
 import type { Asker, ImportReport, Importer, IncomingFile, ModuleChoice } from '../data/importer.ts';
@@ -175,11 +177,22 @@ export function App({ db, importer, sync, appVersion, makeRemote, sample }: AppP
         case 'player':
             screen = <PlayerScreen key={route.url} url={route.url} />;
             break;
+        case 'progress':
+            screen = <Progress code={route.code} />;
+            break;
+        case 'focus':
+            screen = <FocusScreen />;
+            break;
+        case 'focusDashboard':
+            screen = <FocusDashboard />;
+            break;
     }
 
     return (
         <ServicesContext.Provider value={services}>
+            <FocusProvider db={db}>
             {screen}
+            <FocusDock onFocusScreen={route.name === 'focus'} />
             <input
                 ref={fileInput}
                 type="file"
@@ -210,6 +223,7 @@ export function App({ db, importer, sync, appVersion, makeRemote, sample }: AppP
             ) : null}
             {decision ? <DecisionDialog decision={decision} onDone={() => setDecision(null)} /> : null}
             {!decision && importing === 0 && reports.length ? <ReportDialog reports={reports} onClose={() => setReports([])} /> : null}
+            </FocusProvider>
         </ServicesContext.Provider>
     );
 }

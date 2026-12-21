@@ -79,6 +79,9 @@ export function Library() {
         if (e.key === 'i' || e.key === 'o') {
             e.preventDefault();
             s.pickFiles();
+        } else if (e.key === 'f') {
+            e.preventDefault();
+            s.go({ name: 'focus' });
         }
     }, []);
     return (
@@ -86,6 +89,9 @@ export function Library() {
             <TopBar title="StudyPack">
                 <button class="text-btn" onClick={() => setJoining(true)} title="Join someone's group game">
                     <Icon name="group" /> Join a game
+                </button>
+                <button class="text-btn" onClick={() => s.go({ name: 'focus' })} title="Focus timer (F)">
+                    <Icon name="hourglass" /> Focus
                 </button>
                 <button class="text-btn" onClick={() => s.go({ name: 'sync' })} title="Drive sync">
                     <Icon name="sync" /> Drive sync
@@ -196,6 +202,7 @@ export function ModuleScreen({ code }: { code: string }) {
     useKeys((e) => {
         if (e.key === 'Escape' || e.key === 'Backspace') s.back();
         else if (e.key === 'q' && view?.packs.length) s.go({ name: 'setup', code });
+        else if (e.key === 'p' && view?.packs.length) s.go({ name: 'progress', code });
         else if (e.key === 'i') s.pickFiles(code);
     }, [view]);
     if (view === undefined) return <div class="screen" />;
@@ -210,6 +217,11 @@ export function ModuleScreen({ code }: { code: string }) {
                 <button class="text-btn" onClick={() => s.pickFiles(code)} title="Import into this module (I)">
                     <Icon name="upload" /> Import here
                 </button>
+                {view.packs.length ? (
+                    <button class="text-btn" onClick={() => s.go({ name: 'progress', code })} title="Mastery, reviews due and how sure you were (P)">
+                        <Icon name="chart" /> Progress
+                    </button>
+                ) : null}
                 {view.packs.length ? (
                     <button class="filled-btn" onClick={() => s.go({ name: 'setup', code })} title="Quiz all packs (Q)">
                         <Icon name="quiz" /> {view.packs.length > 1 ? 'Quiz all packs' : 'Quiz'}

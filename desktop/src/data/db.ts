@@ -51,9 +51,41 @@ export type SyncFileRecord = {
     waiting: boolean;
 };
 
+/** One answer, for confidence calibration and the focus dashboard. */
+export type AnswerRecord = {
+    id?: number;
+    packId: string;
+    questionId: string;
+    answeredAt: number;
+    correct: boolean;
+    /** A Confidence, if one was given. */
+    confidence: string | null;
+    source: 'quiz';
+};
+
+/** One focus block (a timed stretch of work) from the Focus screen. */
+export type FocusBlockRecord = {
+    id?: number;
+    startedAt: number;
+    endedAt: number;
+    plannedMinutes: number;
+    workedMinutes: number;
+    task: string;
+    plan: string;
+    /** 'yes', 'partly', 'no', or null if not said. */
+    finished: string | null;
+    parkNote: string | null;
+    sound: string;
+    experiment: boolean;
+    probesOnTask: number;
+    probesOffTask: number;
+    probesPhone: number;
+};
+
 const NAME = 'studypack';
-const VERSION = 1;
-const STORES = ['packs', 'modules', 'notes', 'noteFiles', 'noteText', 'stats', 'sessions', 'kv', 'syncFiles'] as const;
+// 2: answers and focus blocks.
+const VERSION = 2;
+const STORES = ['packs', 'modules', 'notes', 'noteFiles', 'noteText', 'stats', 'sessions', 'kv', 'syncFiles', 'answers', 'focus'] as const;
 type StoreName = (typeof STORES)[number];
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -93,6 +125,8 @@ export class Db {
             if (!db.objectStoreNames.contains('sessions')) db.createObjectStore('sessions', { keyPath: 'id', autoIncrement: true });
             if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
             if (!db.objectStoreNames.contains('syncFiles')) db.createObjectStore('syncFiles', { keyPath: 'driveFileId' });
+            if (!db.objectStoreNames.contains('answers')) db.createObjectStore('answers', { keyPath: 'id', autoIncrement: true });
+            if (!db.objectStoreNames.contains('focus')) db.createObjectStore('focus', { keyPath: 'id', autoIncrement: true });
         };
         return new Db(await req(open));
     }
@@ -281,6 +315,27 @@ export class Db {
             const store = tx.objectStore('stats');
             store.put(change((await req(store.get(key))) as StudyHistory | undefined), key);
         });
+    }
+
+    /** Updates a question's history and logs the answer, in one write. */
+    async recordAnswer(
+        key: string,
+        change: (h: StudyHistory | undefined) => StudyHistory,
+        answer: Omit<AnswerRecord, 'id' | 'source'>,
+    ) {
+        await this.write(['stats', 'answers'], async (tx) => {
+            const store = tx.objectStore('stats');
+            store.put(change((await req(store.get(key))) as StudyHistory | undefined), key);
+            tx.objectStore('answers').add({ ...answer, source: 'quiz' });
+        });
+    }
+
+    answers = () => this.all<AnswerRecord>('answers');
+
+    focusBlocks = () => this.all<FocusBlockRecord>('focus');
+
+    async saveFocusBlock(block: FocusBlockRecord) {
+        await this.write(['focus'], (tx) => void tx.objectStore('focus').add(block));
     }
 
     sessions = () => this.all<SessionRecord>('sessions');

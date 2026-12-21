@@ -20,7 +20,10 @@ export type Route =
     | { name: 'reader'; noteId: number; page?: number }
     | { name: 'sync' }
     | { name: 'game'; setup: import('./game.tsx').GameSetup }
-    | { name: 'player'; url: string };
+    | { name: 'player'; url: string }
+    | { name: 'progress'; code: string }
+    | { name: 'focus' }
+    | { name: 'focusDashboard' };
 
 export type QuizSession = {
     moduleCode: string;
@@ -31,7 +34,23 @@ export type QuizSession = {
     mode: string;
     seed: number;
     topicNames: Record<string, string>;
+    /** How questions are asked (missing: the defaults). */
+    options?: QuizOptions;
 };
+
+/** How questions are asked; kept in settings under "quizOptions". */
+export type QuizOptions = {
+    /** Options hidden until "Show the options": recall the answer first. */
+    recallFirst: boolean;
+    /** Tutor mode: "How sure are you?" before the answer shows. */
+    askConfidence: boolean;
+    /** Tutor mode: a missed or skipped question comes back later in the same quiz. */
+    relearn: boolean;
+    /** Topics take turns. */
+    mixTopics: boolean;
+};
+export const DEFAULT_QUIZ_OPTIONS: QuizOptions = { recallFirst: false, askConfidence: true, relearn: true, mixTopics: true };
+export const QUIZ_OPTIONS_KEY = 'quizOptions';
 
 export type Services = {
     db: Db;
@@ -120,6 +139,8 @@ export function MathText({ text, class: cls, block }: { text: string; class?: st
 // Icons (Material Symbols paths, 24×24)
 
 const PATHS = {
+    hourglass: 'M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5l-4-4V4h8v3.5l-4 4z',
+    chart: 'M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z',
     back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
     upload: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15.01l1.41 1.41L11 14.84V19h2v-4.16l1.59 1.59L16 15.01 12.01 11 8 15.01z',
     sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
