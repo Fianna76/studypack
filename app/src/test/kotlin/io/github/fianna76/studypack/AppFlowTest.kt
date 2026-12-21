@@ -41,6 +41,9 @@ class AppFlowTest {
     fun sampleQuizFlow() {
         val container = (context as StudyPackApplication).container
 
+        // Missed questions coming back would change the question count below; confidence stays on (the default).
+        runBlocking { container.quizOptions.save(io.github.fianna76.studypack.data.settings.QuizOptions(relearn = false)) }
+
         // Empty library, then the sample pack.
         waitFor(hasText(string(R.string.library_empty_title)))
         compose.onNodeWithText(string(R.string.library_load_sample)).performClick()
@@ -61,9 +64,11 @@ class AppFlowTest {
         waitFor(hasText("20 questions from 4 topics"))
         compose.onNodeWithText(string(R.string.setup_start)).performClick()
 
-        // Tutor mode: answer A, see feedback and the explanation.
+        // Tutor mode: answer A, say how sure, see feedback and the explanation.
         waitFor(hasText(string(R.string.quiz_progress, 1, 20)))
         compose.onNode(hasContentDescription(string(R.string.quiz_option, "A", ""), substring = true)).performClick()
+        waitFor(hasText(string(R.string.quiz_how_sure)))
+        compose.onNodeWithText(string(R.string.confidence_sure)).performClick()
         waitFor(hasText(string(R.string.quiz_explanation)))
         compose.onNodeWithText(string(R.string.quiz_next)).performClick()
         waitFor(hasText(string(R.string.quiz_progress, 2, 20)))

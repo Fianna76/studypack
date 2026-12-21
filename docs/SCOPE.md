@@ -138,6 +138,8 @@ The one user is a student revising for a bench demo, a viva or an exam.
 | `questions[].variantGroup` | string \| null | no | Questions sharing a value are variants of each other: one is chosen per session (see 3.4) |
 | `questions[].source` | string | no | Where the fact comes from (lecture, slide, page) |
 | `questions[].tags` | string[] | no | Free tags. `demo-asked` gets a filter chip |
+| `questions[].level` | string | no | What the question tests: `recall`, `understand`, `apply` or `process`. Alarms and the Reels lock ask non-recall questions first. Other values: warning, ignored |
+| `questions[].distractorWhy` | string[3] | no | Why each distractor is wrong, in distractor order; shown when that option is chosen. Not exactly 3 non-empty strings: warning, ignored |
 | `questions[].diagram` | string | no | ID of a diagram shown under the prompt (1.10.0+) |
 | `questions[].diagramView` | object | no | Changes that diagram for this question, by element `id`: `highlight`, `hide`, `mask` (label shown as "?"), `patch` (`{id: {fields}}`; `null` removes a field), and `alt` / `title` to replace the diagram's own |
 | `questions[].optionDiagrams` | array[4] | no | The answers as diagrams, in `correct`, `distractors` order: each a diagram ID or `{"diagram": id, …}` with the same keys as `diagramView`. The answer texts become captions |
