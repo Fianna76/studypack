@@ -1731,3 +1731,8 @@ textarea {
 .day-fill.empty {
     background: var(--surface-3);
 }
+.topic-row .num.wide {
+    width: auto;
+    min-width: 7.5em;
+    white-space: nowrap;
+}

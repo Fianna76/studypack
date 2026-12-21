@@ -857,7 +857,7 @@ export function CalibrationTable({ calibration }: { calibration: Calibration }) 
                         <span class="bar">
                             <span style={{ width: `${calibrationPercent(calibration, c)}%` }} />
                         </span>
-                        <span class="num">
+                        <span class="num wide">
                             {calibration[c].right} / {calibration[c].total} · {calibrationPercent(calibration, c)}%
                         </span>
                     </div>

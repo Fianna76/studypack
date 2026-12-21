@@ -243,7 +243,7 @@ export function FocusDock({ onFocusScreen }: { onFocusScreen: boolean }) {
                 <button class={`focus-dock ${run.phase}`} onClick={() => s.go({ name: 'focus' })} title="Open the focus timer">
                     <Icon name="hourglass" size={18} />
                     <span>{label}</span>
-                    {timed ? <span class="num">{countdown(remainingMs(run, f.now))}</span> : null}
+                    {timed ? <span class="num">{countdown(remainingMs(run, Math.max(f.now, Date.now())))}</span> : null}
                 </button>
             ) : null}
             {run.probePending ? <ProbeCard floating={!onFocusScreen} /> : null}
@@ -465,7 +465,7 @@ function Working({ run }: { run: FocusRun }) {
     return (
         <div class="focus-center">
             <p class="dim">Block {run.block}</p>
-            <div class="focus-clock num">{countdown(remainingMs(run, f.now))}</div>
+            <div class="focus-clock num">{countdown(remainingMs(run, Math.max(f.now, Date.now())))}</div>
             {paused ? <p class="amber">Paused</p> : null}
             <h2>{run.task}</h2>
             {run.plan ? <p class="dim">Your plan: {run.plan}</p> : null}
@@ -529,7 +529,7 @@ function Break({ run }: { run: FocusRun }) {
     return (
         <div class="focus-center">
             <p class="dim">Break</p>
-            <div class="focus-clock num">{countdown(remainingMs(run, f.now))}</div>
+            <div class="focus-clock num">{countdown(remainingMs(run, Math.max(f.now, Date.now())))}</div>
             <h2>{BREAK_IDEAS[(run.block - 1) % BREAK_IDEAS.length]}</h2>
             <p>Stand up and move. Leave the phone where it is.</p>
             <button class="tonal-btn" onClick={f.endBreak}>
@@ -585,7 +585,7 @@ function Stat({ label, value }: { label: string; value: Share }) {
             <span class="bar">
                 <span style={{ width: `${value.percent}%` }} />
             </span>
-            <span class="num">
+            <span class="num wide">
                 {value.hits} / {value.total} · {value.percent}%
             </span>
         </div>
