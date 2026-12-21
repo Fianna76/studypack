@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -55,7 +56,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** The focus dashboard's numbers: the last week of focus blocks, check-ins, Reels and gate questions. */
 class FocusDashboardViewModel(
@@ -194,10 +194,11 @@ private fun Hint(text: String) {
 @Composable
 private fun DayBars(minutes: List<Int>, firstDay: LocalDate) {
     val most = (minutes.maxOrNull() ?: 0).coerceAtLeast(30)
+    val locale = LocalConfiguration.current.locales[0]
     Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         minutes.forEachIndexed { i, m ->
             val day = firstDay.plusDays(i.toLong())
-            val name = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+            val name = day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
             val description = stringResource(R.string.dash_day_bar, name, m)
             Column(
                 Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = description },
