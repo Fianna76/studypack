@@ -154,4 +154,3 @@ class ReelsTest {
         assertEquals(5 * minute - 4_000, locked.cooldownLeftMs(s.copy(cooldownMinutes = 5), 5_000))
     }
 }
-}
