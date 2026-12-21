@@ -12,6 +12,8 @@ import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.data.QuizContent
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.quiz.Answers
+import io.github.fianna76.studypack.quiz.Calibration
+import io.github.fianna76.studypack.quiz.Confidence
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
@@ -47,6 +49,18 @@ data class QuizUiState(
     val score: QuizScore? = null,
     /** Diagrams ready to draw, for the session's questions that have them. */
     val diagrams: Map<QuestionKey, ResolvedDiagrams> = emptyMap(),
+    /** Recall first: the answers of the current question are hidden until "Show answers". */
+    val recallFirst: Boolean = false,
+    /** Whether the current question's answers have been shown (always, unless [recallFirst]). */
+    val optionsShown: Boolean = true,
+    /** Tutor mode asks how sure the user is before showing whether the answer was right. */
+    val askConfidence: Boolean = false,
+    /** Tutor mode with [askConfidence]: the option tapped, waiting for "Sure, unsure or guessing?". */
+    val pending: Int? = null,
+    /** The confidence given with each answer, where one was asked. */
+    val confidences: List<Confidence?> = emptyList(),
+    /** Indices of questions asked again because they were missed earlier in the session (relearning). */
+    val repeats: Set<Int> = emptySet(),
 ) {
     val current: SessionQuestion? get() = questions.getOrNull(index)
 
@@ -70,16 +84,34 @@ data class QuizUiState(
 
     val correctCount: Int get() = questions.indices.count { answers[it] != null && answers[it] == questions[it].correctIndex }
 
-    /** Indices of questions answered wrong (not skipped). */
-    val missed: List<Int> get() = questions.indices.filter {
+    /** Indices of questions answered wrong (not skipped), first tries only. */
+    val missed: List<Int> get() = firstTries.filter {
         answers[it] != null && answers[it] != Answers.SKIPPED && answers[it] != questions[it].correctIndex
     }
 
-    /** Indices of questions skipped with "Don't know": marked for revision. */
-    val skipped: List<Int> get() = questions.indices.filter { answers[it] == Answers.SKIPPED }
+    /** Indices of questions skipped with "Don't know": marked for revision (first tries only). */
+    val skipped: List<Int> get() = firstTries.filter { answers[it] == Answers.SKIPPED }
 
-    /** Indices of questions answered right. */
-    val right: List<Int> get() = questions.indices.filter { answers[it] != null && answers[it] == questions[it].correctIndex }
+    /** Indices of questions answered right (first tries only). */
+    val right: List<Int> get() = firstTries.filter { answers[it] != null && answers[it] == questions[it].correctIndex }
+
+    /** Indices of each question's first appearance: relearning repeats don't count towards the score. */
+    val firstTries: List<Int> get() = questions.indices.filter { it !in repeats }
+
+    /** The current question is a relearning repeat. */
+    val isRepeat: Boolean get() = index in repeats
+
+    /** The answers are on screen. */
+    val showOptions: Boolean get() = optionsShown || currentAnswer != null
+
+    /** How "sure", "unsure" and guessed answers in this session went. */
+    val calibration: Calibration get() = Calibration.of(
+        questions.indices.mapNotNull { i ->
+            val c = confidences.getOrNull(i) ?: return@mapNotNull null
+            val a = answers[i] ?: return@mapNotNull null
+            c to (a == questions[i].correctIndex)
+        },
+    )
 }
 
 @Serializable
@@ -95,6 +127,9 @@ private data class SavedSession(
     val finished: Boolean = false,
     val startedAt: Long,
     val resultSaved: Boolean = false,
+    val confidences: List<String?> = emptyList(),
+    val repeats: List<Int> = emptyList(),
+    val optionsShown: Boolean = true,
 )
 
 /**
@@ -113,7 +148,17 @@ class QuizViewModel(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(QuizUiState(examMode = route.examMode && route.retryKeys.isEmpty(), isRetry = route.retryKeys.isNotEmpty()))
+    private val examMode = route.examMode && route.retryKeys.isEmpty()
+
+    private val _uiState = MutableStateFlow(
+        QuizUiState(
+            examMode = examMode,
+            isRetry = route.retryKeys.isNotEmpty(),
+            recallFirst = route.recallFirst,
+            optionsShown = !route.recallFirst,
+            askConfidence = route.askConfidence && !examMode,
+        ),
+    )
     val uiState: StateFlow<QuizUiState> = _uiState.asStateFlow()
 
     private var startedAt = clock()
@@ -147,9 +192,11 @@ class QuizViewModel(
                     selection = saved.selection,
                     finished = saved.finished,
                     topicNames = content.topicNames,
-                    score = if (saved.finished) Scoring.score(questions, saved.answers, content.topicNames) else null,
                     diagrams = diagramsFor(questions, content),
-                )
+                    confidences = List(questions.size) { i -> Confidence.of(saved.confidences.getOrNull(i)) },
+                    repeats = saved.repeats.toSet(),
+                    optionsShown = saved.optionsShown,
+                ).let { s -> if (saved.finished) s.copy(score = score(s)) else s }
             }
             return
         }
@@ -167,14 +214,16 @@ class QuizViewModel(
             val length = runCatching { QuizLength.valueOf(route.length) }.getOrDefault(QuizLength.BENCH_DEMO)
             // Weak spots and revision quizzes are chosen from the answer history.
             val needsHistory = length == QuizLength.WEAK_SPOTS || length == QuizLength.MARKED_FOR_REVISION || length == QuizLength.NOT_YET_ANSWERED
-            val history = if (needsHistory) repository.history(route.packIds) else emptyMap()
-            SessionBuilder.build(pool, length, history, random, route.count)
+            val needs = needsHistory || length == QuizLength.DUE
+            val history = if (needs) repository.history(route.packIds) else emptyMap()
+            SessionBuilder.build(pool, length, history, random, route.count, now = clock(), mixTopics = route.mixTopics)
         }
         val built = _uiState.value.copy(
             isLoading = false,
             failed = questions.isEmpty(),
             questions = questions,
             answers = List(questions.size) { null },
+            confidences = List(questions.size) { null },
             topicNames = content.topicNames,
             diagrams = diagramsFor(questions, content),
         )
@@ -186,28 +235,51 @@ class QuizViewModel(
     private fun diagramsFor(questions: List<SessionQuestion>, content: QuizContent): Map<QuestionKey, ResolvedDiagrams> =
         questions.mapNotNull { q -> content.diagramsFor(q.question)?.let { q.question.key to it } }.toMap()
 
-    /** Taps an option: locks it in tutor mode, selects it in exam mode. */
+    /**
+     * Taps an option: locks it in tutor mode, selects it in exam mode. When tutor mode asks for confidence, the option
+     * waits ([QuizUiState.pending]) for [confirm] and can still be changed.
+     */
     fun choose(option: Int) {
         val state = _uiState.value
         val question = state.current ?: return
-        if (state.finished || option !in question.options.indices) return
+        if (state.finished || option !in question.options.indices || !state.showOptions) return
         if (state.examMode) {
             _uiState.update { it.copy(selection = option) }
         } else {
             if (state.currentAnswer != null) return
-            submit(option)
+            if (state.askConfidence) {
+                _uiState.update { it.copy(pending = option) }
+                return
+            }
+            submit(option, null)
         }
+        save()
+    }
+
+    /** Tutor mode: how sure the user was of the option waiting in [QuizUiState.pending]; locks it in. */
+    fun confirm(confidence: Confidence) {
+        val state = _uiState.value
+        val option = state.pending ?: return
+        if (state.finished || state.currentAnswer != null) return
+        submit(option, confidence)
+        save()
+    }
+
+    /** Recall first: shows the current question's answers. */
+    fun showOptions() {
+        if (_uiState.value.optionsShown) return
+        _uiState.update { it.copy(optionsShown = true) }
         save()
     }
 
     fun next() {
         val state = _uiState.value
         if (state.finished || !state.canGoNext) return
-        if (state.examMode) submit(state.selection ?: return)
+        if (state.examMode) submit(state.selection ?: return, null)
         if (_uiState.value.isLast) {
             finish()
         } else {
-            _uiState.update { it.copy(index = it.index + 1, selection = null) }
+            _uiState.update { it.copy(index = it.index + 1, selection = null, pending = null, optionsShown = !it.recallFirst) }
             save()
         }
     }
@@ -220,14 +292,16 @@ class QuizViewModel(
         val state = _uiState.value
         val question = state.current ?: return
         if (!state.canSkip) return
-        _uiState.update { it.copy(answers = it.answers.toMutableList().also { list -> list[it.index] = Answers.SKIPPED }, selection = null) }
+        _uiState.update { it.copy(answers = it.answers.toMutableList().also { list -> list[it.index] = Answers.SKIPPED }, selection = null, pending = null) }
         writeScope.launch { repository.recordSkip(question.question.key) }
         if (state.examMode) {
             if (state.isLast) {
                 finish()
                 return
             }
-            _uiState.update { it.copy(index = it.index + 1) }
+            _uiState.update { it.copy(index = it.index + 1, optionsShown = !it.recallFirst) }
+        } else {
+            requeue(question)
         }
         save()
     }
@@ -251,16 +325,46 @@ class QuizViewModel(
         return route.copy(retryKeys = keys, examMode = false, length = MODE_RETRY, seed = Random.nextLong())
     }
 
-    private fun submit(option: Int) {
+    private fun submit(option: Int, confidence: Confidence?) {
         val state = _uiState.value
         val question = state.current ?: return
         val correct = option == question.correctIndex
-        _uiState.update { it.copy(answers = it.answers.toMutableList().also { list -> list[it.index] = option }, selection = null) }
-        writeScope.launch { repository.recordAnswer(question.question.key, correct, tutorMode = !state.examMode) }
+        _uiState.update {
+            it.copy(
+                answers = it.answers.toMutableList().also { list -> list[it.index] = option },
+                confidences = it.confidences.toMutableList().also { list -> list[it.index] = confidence },
+                selection = null,
+                pending = null,
+            )
+        }
+        writeScope.launch { repository.recordAnswer(question.question.key, correct, tutorMode = !state.examMode, confidence = confidence) }
+        if (!correct && !state.examMode) requeue(question)
+    }
+
+    /**
+     * Relearning: a question missed in tutor mode comes back at the end of the session, with its answers in a new
+     * order, until it is answered right once.
+     */
+    private fun requeue(question: SessionQuestion) {
+        if (!route.relearn || _uiState.value.examMode) return
+        val again = SessionBuilder.shuffleOptions(question.question, Random(route.seed + _uiState.value.questions.size))
+        _uiState.update {
+            it.copy(
+                questions = it.questions + again,
+                answers = it.answers + null,
+                confidences = it.confidences + null,
+                repeats = it.repeats + it.questions.size,
+            )
+        }
+    }
+
+    private fun score(state: QuizUiState): QuizScore {
+        val first = state.firstTries
+        return Scoring.score(first.map { state.questions[it] }, first.map { state.answers[it] }, state.topicNames)
     }
 
     private fun finish() {
-        _uiState.update { it.copy(finished = true, selection = null, score = Scoring.score(it.questions, it.answers, it.topicNames)) }
+        _uiState.update { it.copy(finished = true, selection = null, pending = null, score = score(it)) }
         val state = _uiState.value
         val score = state.score
         if (!resultSaved && score != null && score.answered > 0) {
@@ -283,6 +387,9 @@ class QuizViewModel(
             finished = state.finished,
             startedAt = startedAt,
             resultSaved = resultSaved,
+            confidences = state.confidences.map { it?.name },
+            repeats = state.repeats.sorted(),
+            optionsShown = state.optionsShown,
         )
         savedState[KEY_SESSION] = json.encodeToString(SavedSession.serializer(), session)
     }

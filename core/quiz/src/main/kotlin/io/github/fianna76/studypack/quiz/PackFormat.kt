@@ -60,4 +60,8 @@ internal data class QuestionDto(
     val optionCaptions: JsonElement? = null,
     /** The memorisation item this question tests. */
     val memorise: String? = null,
+    /** Why each distractor is wrong, in the order of `distractors`. */
+    val distractorWhy: List<String>? = null,
+    /** What the question asks: recall, understand, apply or process. */
+    val level: String? = null,
 )

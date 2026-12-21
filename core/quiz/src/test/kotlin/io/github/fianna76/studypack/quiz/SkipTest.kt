@@ -13,7 +13,7 @@ class SkipTest {
     @Test
     fun skipMarksForRevisionWithoutCountingAsWrong() {
         val skipped = QuestionHistory().recordSkip(now = 5)
-        assertEquals(QuestionHistory(seen = 1, wrong = 0, lastSeenAt = 5, lastCorrect = false, skipped = 1), skipped)
+        assertEquals(QuestionHistory(seen = 1, wrong = 0, lastSeenAt = 5, lastCorrect = false, skipped = 1), skipped.copy(stability = 0.0, difficulty = 0.0))
         assertTrue(skipped.isMarkedForRevision)
         assertEquals(2, skipped.recordSkip(6).skipped)
     }

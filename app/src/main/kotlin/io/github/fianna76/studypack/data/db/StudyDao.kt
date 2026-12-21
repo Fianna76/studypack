@@ -336,6 +336,16 @@ interface StatsDao {
     @Insert
     suspend fun insertSession(session: SessionResultEntity): Long
 
+    @Insert
+    suspend fun insertAnswer(answer: AnswerLogEntity)
+
+    /** Answers given with a confidence rating, for the calibration view. */
+    @Query("SELECT * FROM answer_log WHERE confidence IS NOT NULL AND packId IN (:packIds)")
+    fun observeRatedAnswers(packIds: Collection<String>): Flow<List<AnswerLogEntity>>
+
+    @Query("SELECT * FROM answer_log WHERE answeredAt >= :since ORDER BY answeredAt")
+    fun observeAnswersSince(since: Long): Flow<List<AnswerLogEntity>>
+
     @Query("SELECT * FROM session_results WHERE moduleCode = :moduleCode ORDER BY endedAt DESC, id DESC")
     fun observeSessions(moduleCode: String): Flow<List<SessionResultEntity>>
 }
@@ -365,4 +375,17 @@ interface SyncDao {
 
     @Query("SELECT * FROM note_files ORDER BY moduleCode, fileName")
     suspend fun allNotes(): List<NoteFileEntity>
+}
+
+@Dao
+interface FocusDao {
+
+    @Insert
+    suspend fun insert(block: FocusBlockEntity): Long
+
+    @Query("SELECT * FROM focus_blocks WHERE startedAt >= :since ORDER BY startedAt DESC")
+    fun observeSince(since: Long): Flow<List<FocusBlockEntity>>
+
+    @Query("SELECT * FROM focus_blocks ORDER BY startedAt DESC LIMIT 1")
+    suspend fun latest(): FocusBlockEntity?
 }

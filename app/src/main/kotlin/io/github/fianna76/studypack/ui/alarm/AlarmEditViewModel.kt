@@ -38,6 +38,12 @@ data class AlarmForm(
     val graceMinutes: Int = ReelsSettings.DEFAULT_GRACE,
     /** The Reels lock only: Reels minutes each round of questions unlocks. */
     val intervalMinutes: Int = ReelsSettings.DEFAULT_INTERVAL,
+    /** The Reels lock only: the breathing pause, rising unlock cost, cooldown and format rotation. */
+    val pauseEnabled: Boolean = true,
+    val pauseSeconds: Int = ReelsSettings.DEFAULT_PAUSE,
+    val extraPerUnlock: Int = ReelsSettings.DEFAULT_EXTRA,
+    val cooldownMinutes: Int = 0,
+    val rotateFormats: Boolean = true,
 )
 
 data class AlarmEditUiState(
@@ -73,7 +79,16 @@ class AlarmEditViewModel(
         viewModelScope.launch {
             val form = when {
                 route.reels -> (reelsStore?.currentSettings() ?: ReelsSettings()).let {
-                    AlarmForm(rules = it.rules, graceMinutes = it.graceMinutes, intervalMinutes = it.intervalMinutes)
+                    AlarmForm(
+                        rules = it.rules,
+                        graceMinutes = it.graceMinutes,
+                        intervalMinutes = it.intervalMinutes,
+                        pauseEnabled = it.pauseEnabled,
+                        pauseSeconds = it.pauseSeconds,
+                        extraPerUnlock = it.extraPerUnlock,
+                        cooldownMinutes = it.cooldownMinutes,
+                        rotateFormats = it.rotateFormats,
+                    )
                 }
                 route.guard -> store.currentGuard().let { AlarmForm(rules = it.rules, sound = it.sound) }
                 route.alarmId != null -> store.alarm(route.alarmId)?.also { original = it }?.let {
@@ -112,8 +127,18 @@ class AlarmEditViewModel(
         viewModelScope.launch {
             if (route.reels) {
                 reelsStore?.let { store ->
+                    // Looser settings wait until tomorrow; the Alarms screen says so.
                     store.saveSettings(
-                        store.currentSettings().copy(graceMinutes = form.graceMinutes, intervalMinutes = form.intervalMinutes, rules = form.rules),
+                        store.currentSettings().copy(
+                            graceMinutes = form.graceMinutes,
+                            intervalMinutes = form.intervalMinutes,
+                            rules = form.rules,
+                            pauseEnabled = form.pauseEnabled,
+                            pauseSeconds = form.pauseSeconds,
+                            extraPerUnlock = form.extraPerUnlock,
+                            cooldownMinutes = form.cooldownMinutes,
+                            rotateFormats = form.rotateFormats,
+                        ),
                     )
                 }
             } else if (route.guard) {

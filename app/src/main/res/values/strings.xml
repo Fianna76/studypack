@@ -585,4 +585,189 @@
     <string name="reels_watcher_label">StudyPack Reels lock</string>
     <string name="reels_watcher_summary">Locks Instagram Reels behind study questions after a time limit.</string>
     <string name="reels_watcher_description">Counts the time you spend in Instagram Reels and covers them with questions from your study packs once your time limit is used up. It only receives Instagram\'s screens, and only reads the names of Instagram\'s on-screen parts (to tell whether Reels are open), never text, pictures or messages. Nothing is stored except today\'s Reels time, and nothing is sent anywhere.</string>
+
+    <!-- Review scheduler and quiz options -->
+    <string name="length_due">Due for review</string>
+    <string name="due_none">Nothing is due for review yet. Questions come back here when you are about to forget them.</string>
+    <string name="setup_how_asked">How questions are asked</string>
+    <string name="option_recall_first">Answer in your head first</string>
+    <string name="option_recall_first_hint">The options stay hidden until you have thought of the answer. Recalling it yourself makes it stick better.</string>
+    <string name="option_confidence">Say how sure you are</string>
+    <string name="option_confidence_hint">Tap Sure, Unsure or Guess before the answer shows. Lucky guesses come back sooner.</string>
+    <string name="option_relearn">Bring missed questions back</string>
+    <string name="option_relearn_hint">In tutor mode, a question you miss or skip comes back later in the same quiz until you get it.</string>
+    <string name="option_mix">Mix topics</string>
+    <string name="option_mix_hint">Questions from different topics take turns, so you have to work out which idea each one needs.</string>
+    <string name="quiz_again">Again</string>
+    <string name="quiz_recall_first">Think of the answer before you look at the options.</string>
+    <string name="quiz_show_answers">Show the options</string>
+    <string name="quiz_how_sure">How sure are you?</string>
+    <string name="confidence_sure">Sure</string>
+    <string name="confidence_unsure">Unsure</string>
+    <string name="confidence_guess">Guess</string>
+    <string name="quiz_comes_back">This question comes back later in the quiz.</string>
+    <string name="quiz_why_not">Why not %1$s</string>
+    <string name="results_calibration">How sure you were</string>
+    <string name="calibration_row">%1$d of %2$d right · %3$d%%</string>
+    <string name="calibration_overconfident">You got fewer right than you were sure of. Slow down on questions that feel easy.</string>
+
+    <!-- Progress -->
+    <string name="progress_title">Progress</string>
+    <string name="progress_mastery_percent">%1$d%% proficient or better</string>
+    <string name="progress_levels_hint">From left: not started, attempted, familiar, proficient, mastered. A level goes up as you keep remembering a question over longer gaps.</string>
+    <plurals name="progress_due">
+        <item quantity="one">%d question due for review</item>
+        <item quantity="other">%d questions due for review</item>
+    </plurals>
+    <string name="progress_none_due">Nothing due for review</string>
+    <string name="progress_review_now">Review now</string>
+    <string name="progress_by_topic">By topic, weakest first</string>
+    <string name="progress_topic_row">%1$s · %2$d%%</string>
+    <string name="progress_no_calibration">Tap how sure you are when you answer, and this shows how often you are right at each level.</string>
+    <string name="mastery_not_started">Not started</string>
+    <string name="mastery_attempted">Attempted</string>
+    <string name="mastery_familiar">Familiar</string>
+    <string name="mastery_proficient">Proficient</string>
+    <string name="mastery_mastered">Mastered</string>
+
+    <!-- Focus timer -->
+    <string name="focus_title">Focus</string>
+    <string name="focus_dashboard">Dashboard</string>
+    <string name="focus_channel_timer">Focus timer</string>
+    <string name="focus_channel_alerts">Focus alerts</string>
+    <string name="focus_working">Block %d · working</string>
+    <string name="focus_paused">Paused</string>
+    <string name="focus_on_break">Break</string>
+    <string name="focus_alert_work_done">Block done</string>
+    <string name="focus_alert_work_done_body">Note where you got to, then take your break.</string>
+    <string name="focus_alert_wrap_up">%d minutes left</string>
+    <string name="focus_alert_wrap_up_body">Start wrapping up: finish the thought you are on.</string>
+    <string name="focus_alert_break_done">Break over</string>
+    <string name="focus_alert_break_done_body">Start the next block when you are back at your desk.</string>
+    <string name="focus_probe_title">Where was your attention just now?</string>
+    <string name="focus_probe_body">Answer honestly: it only counts for your own dashboard.</string>
+    <string name="probe_on_task">On the task</string>
+    <string name="probe_zoned_out">Drifted off</string>
+    <string name="probe_phone">On my phone</string>
+    <string name="focus_parked_title">Where you left off</string>
+    <string name="focus_parked_use">Pick up from here</string>
+    <string name="focus_task_label">What will you work on?</string>
+    <string name="focus_task_hint">e.g. Redo the Laplace transform examples</string>
+    <string name="focus_plan_label">If I get distracted, then I will…</string>
+    <string name="focus_plan_hint">e.g. If I want my phone, then I will write the thought down and carry on</string>
+    <string name="focus_plan_why">An if-then plan made in advance makes it easier to get back on track.</string>
+    <string name="focus_start">Start %d minutes</string>
+    <string name="focus_length">Block length</string>
+    <string name="focus_preset">%1$d / %2$d min</string>
+    <string name="focus_length_hint">Work, then a fixed break. Fixed breaks work better than stopping when you feel tired.</string>
+    <string name="focus_sound">Background sound</string>
+    <string name="focus_volume">Volume</string>
+    <string name="focus_sound_hint">Silence suits reading best for most people. Noise can help to cover a noisy room. Try the experiment to see which works for you.</string>
+    <string name="focus_experiment">Sound experiment</string>
+    <string name="focus_experiment_hint">Each block gets silence or your chosen noise at random (brown noise if you chose silence). The dashboard compares the two.</string>
+    <string name="focus_during">During a block</string>
+    <string name="focus_probes">Attention check-ins</string>
+    <string name="focus_probes_hint">Twice a block, at random, asks where your attention was.</string>
+    <string name="focus_dnd">Do Not Disturb</string>
+    <string name="focus_dnd_hint">Turns on Do Not Disturb while you work, and back off afterwards.</string>
+    <string name="focus_dnd_needs_access">Tap to allow StudyPack to change Do Not Disturb.</string>
+    <string name="focus_bedtime">Bedtime cut-off</string>
+    <string name="focus_bedtime_hint">After this time, starting a block asks first. Sleep does more for memory than late study.</string>
+    <string name="focus_bedtime_title">It\'s past your bedtime</string>
+    <string name="focus_bedtime_body">Sleep is when today\'s learning gets stored. A block now will probably cost you more tomorrow than it gains tonight.</string>
+    <string name="focus_bedtime_stop">Go to bed</string>
+    <string name="focus_bedtime_anyway">Start anyway</string>
+    <string name="focus_block">Block %d</string>
+    <string name="focus_pause">Pause</string>
+    <string name="focus_resume">Resume</string>
+    <string name="focus_finish">Finish block</string>
+    <string name="focus_stop">End session</string>
+    <string name="focus_did_you_finish">Did you finish: %s?</string>
+    <string name="focus_finished_yes">Yes</string>
+    <string name="focus_finished_partly">Partly</string>
+    <string name="focus_finished_no">No</string>
+    <string name="focus_park_label">Park it: where to pick up next time</string>
+    <string name="focus_park_hint">e.g. Next: example 4, check the sign on the second term</string>
+    <string name="focus_park_why">Writing down the next step lets your mind let go of it during the break.</string>
+    <string name="focus_start_break">Start %d minute break</string>
+    <string name="focus_break_hint">Stand up and move. Leave the phone where it is.</string>
+    <string name="focus_skip_break">Skip the rest of the break</string>
+    <string name="focus_next_block">Start block %d</string>
+    <string name="focus_done_for_now">Done for now</string>
+    <string name="sound_silence">Silence</string>
+    <string name="sound_brown">Brown noise</string>
+    <string name="sound_pink">Pink noise</string>
+    <string name="sound_white">White noise</string>
+    <string-array name="focus_break_ideas">
+        <item>Walk around the room, or down the stairs and back</item>
+        <item>Ten slow squats, then shake out your arms</item>
+        <item>Fill your water glass and drink it standing</item>
+        <item>Stretch: reach up, then touch your toes</item>
+        <item>Look out a window at something far away</item>
+        <item>Step outside for a minute of fresh air</item>
+    </string-array>
+
+    <!-- Focus dashboard -->
+    <string name="dash_week">Last 7 days</string>
+    <string name="dash_focused">%1$d h %2$d min focused · %3$d blocks</string>
+    <string name="dash_day_bar">%1$s: %2$d minutes</string>
+    <string name="dash_finished">Blocks where you finished the task</string>
+    <string name="dash_attention">Attention</string>
+    <string name="dash_no_probes">No check-ins answered yet. Turn on attention check-ins on the Focus screen.</string>
+    <string name="dash_on_task">On task at check-ins</string>
+    <string name="dash_off_task">Drifted off %1$d times · on the phone %2$d times</string>
+    <string name="dash_reels">Instagram Reels</string>
+    <string name="dash_reels_minutes">%d minutes watched</string>
+    <string name="dash_reels_attempts">Opened %1$d times · closed at the pause %2$d · carried on %3$d</string>
+    <string name="dash_reels_unlocks">Unlocked with questions %d times</string>
+    <string name="dash_gate_answers">Alarm and Reels questions right</string>
+    <string name="dash_experiment">Sound experiment</string>
+    <string name="dash_experiment_off">Turn on the sound experiment on the Focus screen to compare silence with noise.</string>
+    <string name="dash_arm">%1$s · %2$d blocks · %3$d min</string>
+    <string name="dash_answers_during">Questions right during these blocks</string>
+    <string name="dash_experiment_more">Keep going: about %d blocks of each before the difference means much.</string>
+    <string name="dash_experiment_caveat">A small difference is probably chance. Pick the one that is clearly better, or the one you prefer if they are close.</string>
+    <string name="dash_share">%1$d / %2$d · %3$d%%</string>
+
+    <!-- Reels lock: pause and habit settings -->
+    <string name="reels_pause_title">Take a breath</string>
+    <string name="reels_pause_in">Breathe in</string>
+    <string name="reels_pause_out">Breathe out</string>
+    <plurals name="reels_pause_attempts">
+        <item quantity="one">You have opened Reels %d time today.</item>
+        <item quantity="other">You have opened Reels %d times today.</item>
+    </plurals>
+    <string name="reels_pause_focus">You are in a focus block: %s</string>
+    <string name="reels_pause_plan">Your plan: %s</string>
+    <string name="reels_pause_close">Close Instagram</string>
+    <string name="reels_pause_continue">Continue to Reels</string>
+    <string name="reels_pause_wait">Continue in %d s</string>
+    <string name="reels_cooldown_title">Reels are resting</string>
+    <plurals name="reels_cooldown_body">
+        <item quantity="one">Reels open for questions again in %d minute.</item>
+        <item quantity="other">Reels open for questions again in %d minutes.</item>
+    </plurals>
+    <string name="reels_habit_section">Breaking the habit</string>
+    <string name="reels_pause_switch">Breathing pause before Reels</string>
+    <plurals name="reels_pause_seconds">
+        <item quantity="one">Pause for %d second</item>
+        <item quantity="other">Pause for %d seconds</item>
+    </plurals>
+    <string name="reels_pause_hint">Each time you open Reels, a short pause asks if you really want to. Close Instagram or carry on.</string>
+    <plurals name="reels_extra_label">
+        <item quantity="one">Each unlock asks %d more right answer</item>
+        <item quantity="other">Each unlock asks %d more right answers</item>
+    </plurals>
+    <string name="reels_cooldown_none">No rest after the time runs out</string>
+    <plurals name="reels_cooldown_label">
+        <item quantity="one">Reels rest %d minute before the questions</item>
+        <item quantity="other">Reels rest %d minutes before the questions</item>
+    </plurals>
+    <string name="reels_cost_hint">Unlocking gets harder through the day, so the first unlock is the cheapest.</string>
+    <string name="reels_rotate_switch">Change the question format weekly</string>
+    <string name="reels_rotate_hint">Some weeks you answer in your head first, some weeks your missed questions come first, so the questions don\'t become a reflex.</string>
+    <string name="reels_tomorrow_hint">Changes that make the lock stricter start now. Changes that loosen it start tomorrow, so tonight\'s limit holds.</string>
+    <string name="reels_pending">From tomorrow: %s</string>
+    <string name="reels_pending_off">The Reels lock turns off tomorrow.</string>
+    <string name="reels_pending_cancel">Keep today\'s settings</string>
 </resources>

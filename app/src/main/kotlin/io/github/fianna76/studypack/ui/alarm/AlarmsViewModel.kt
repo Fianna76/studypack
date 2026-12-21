@@ -36,6 +36,8 @@ data class AlarmsUiState(
     val reels: ReelsSettings = ReelsSettings(),
     /** Reels watched so far (on the day it says; an older day counts as none today). */
     val reelsUsage: ReelsUsage = ReelsUsage(),
+    /** Looser Reels settings saved today, which start tomorrow. */
+    val reelsPending: ReelsSettings? = null,
 )
 
 class AlarmsViewModel(
@@ -45,16 +47,23 @@ class AlarmsViewModel(
     private val reelsStore: ReelsStore? = null,
 ) : ViewModel() {
 
-    private val reels: Flow<Pair<ReelsSettings, ReelsUsage>> =
-        reelsStore?.let { combine(it.settings, it.usage) { settings, usage -> settings to usage } } ?: flowOf(ReelsSettings() to ReelsUsage())
+    private val reels: Flow<Triple<ReelsSettings, ReelsUsage, ReelsSettings?>> =
+        reelsStore?.let { combine(it.settings, it.usage, it.pending) { settings, usage, pending -> Triple(settings, usage, pending?.settings) } }
+            ?: flowOf(Triple(ReelsSettings(), ReelsUsage(), null))
 
     val uiState: StateFlow<AlarmsUiState> = combine(store.alarms, store.guard, store.active, packs, reels) { alarms, guard, active, packs, reels ->
-        AlarmsUiState(loaded = true, alarms = alarms, guard = guard, active = active, packs = packs, reels = reels.first, reelsUsage = reels.second)
+        AlarmsUiState(loaded = true, alarms = alarms, guard = guard, active = active, packs = packs, reels = reels.first, reelsUsage = reels.second, reelsPending = reels.third)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmsUiState())
 
     fun setReels(change: (ReelsSettings) -> ReelsSettings) {
         val store = reelsStore ?: return
         viewModelScope.launch { store.saveSettings(change(store.currentSettings())) }
+    }
+
+    /** Keeps today's Reels settings for tomorrow too (drops the looser ones waiting). */
+    fun cancelReelsPending() {
+        val store = reelsStore ?: return
+        viewModelScope.launch { store.cancelPending() }
     }
 
     fun setEnabled(alarm: QuizAlarm, enabled: Boolean) {

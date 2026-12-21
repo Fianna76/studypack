@@ -52,6 +52,10 @@ class ReelsWatcher : AccessibilityService() {
     /** While backing out of Reels ("Leave Reels"), the questions don't come back up. */
     private var leavingUntil = 0L
 
+    /** When Reels were last on screen (or the pause let them through): coming back within [AWAY_MS] is no new visit. */
+    private var lastReelsAt = 0L
+    private var lastPauseShown = 0L
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = WeakReference(this)
@@ -89,7 +93,28 @@ class ReelsWatcher : AccessibilityService() {
         val was = inReels
         inReels = settings.enabled && screenOn() && reelsOnScreen()
         if (inReels != was) GuardLog.add(this, if (inReels) "Reels: on screen" else "Reels: left")
-        if (inReels && current().isLocked(settings)) showQuestions()
+        if (!inReels) return
+        val now = SystemClock.elapsedRealtime()
+        val newVisit = !was && now - lastReelsAt > AWAY_MS
+        lastReelsAt = now
+        if (newVisit) scope.launch { usage = store.recordAttempt(today()) }
+        when {
+            current().isLocked(settings) -> showQuestions()
+            newVisit && settings.pauseEnabled -> showPause()
+        }
+    }
+
+    /** A breathing pause before Reels, with the choice to close Instagram ([ReelsPauseActivity]). */
+    private fun showPause() {
+        val now = SystemClock.elapsedRealtime()
+        if (ReelsPauseActivity.inFront.value || now - lastPauseShown < SHOW_AGAIN_MS || now < leavingUntil) return
+        lastPauseShown = now
+        GuardLog.add(this, "Reels: pause before opening")
+        try {
+            startActivity(ReelsPauseActivity.intent(this))
+        } catch (e: RuntimeException) {
+            GuardLog.add(this, "Reels: could not show the pause (${e.javaClass.simpleName})")
+        }
     }
 
     private val tick = object : Runnable {
@@ -134,7 +159,7 @@ class ReelsWatcher : AccessibilityService() {
     private fun showQuestions() {
         val now = SystemClock.elapsedRealtime()
         // The questions are already in front (or were opened a moment ago and are still coming up).
-        if (ReelsChallengeActivity.inFront.value || now - lastShown < SHOW_AGAIN_MS || now < leavingUntil) return
+        if (ReelsChallengeActivity.inFront.value || ReelsPauseActivity.inFront.value || now - lastShown < SHOW_AGAIN_MS || now < leavingUntil) return
         lastShown = now
         if (pendingMs > 0) flush(now)
         scope.launch {
@@ -196,7 +221,16 @@ class ReelsWatcher : AccessibilityService() {
         private const val LEAVE_TRIES = 2
         private const val LEAVE_WAIT_MS = 700L
 
+        /** Away from Reels this long, opening them again is a new visit (counted, and paused before). */
+        private const val AWAY_MS = 60_000L
+
         private var instance: WeakReference<ReelsWatcher>? = null
+
+        /** The pause's "Continue": Reels open without another pause until the user has been away from them. */
+        fun letThrough() {
+            val watcher = instance?.get() ?: return
+            watcher.lastReelsAt = SystemClock.elapsedRealtime()
+        }
 
         /** Leaves Reels once the questions have closed (they ask for this, then finish). */
         fun leaveReels() {

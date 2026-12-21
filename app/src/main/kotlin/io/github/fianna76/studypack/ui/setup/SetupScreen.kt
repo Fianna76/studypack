@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
+import io.github.fianna76.studypack.data.settings.QuizOptions
 import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.ui.components.BackButton
@@ -83,6 +84,7 @@ fun SetupScreen(
             onDemoAsked = viewModel::setDemoAskedOnly,
             onToggleCategory = viewModel::toggleCategory,
             onExamMode = viewModel::setExamMode,
+            onOptions = viewModel::setOptions,
             onStart = { viewModel.quizRoute()?.let(onStart) },
             onPlayTogether = { viewModel.gameRoute()?.let(onPlayTogether) },
             onQueue = { if (viewModel.queueForGame()) onQueued() },
@@ -107,6 +109,8 @@ class SetupActions(
     /** A kind of question (memorisation, calculation, diagram) switched in or out. */
     val onToggleCategory: (QuizCategory) -> Unit = {},
     val onExamMode: (Boolean) -> Unit = {},
+    /** How questions are asked changed (recall first, confidence, relearning, mixed topics). */
+    val onOptions: ((QuizOptions) -> QuizOptions) -> Unit = {},
     val onStart: () -> Unit = {},
     /** Host a group game with these settings. */
     val onPlayTogether: () -> Unit = {},
@@ -303,7 +307,39 @@ fun SetupContent(state: SetupUiState, subtitle: String, actions: SetupActions, f
                 }
                 Switch(checked = state.examMode, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
             }
+
+            SectionHeader(stringResource(R.string.setup_how_asked), Modifier.padding(top = 8.dp))
+            OptionSwitch(R.string.option_recall_first, R.string.option_recall_first_hint, state.options.recallFirst) { on ->
+                actions.onOptions { it.copy(recallFirst = on) }
+            }
+            OptionSwitch(R.string.option_confidence, R.string.option_confidence_hint, state.options.askConfidence) { on ->
+                actions.onOptions { it.copy(askConfidence = on) }
+            }
+            OptionSwitch(R.string.option_relearn, R.string.option_relearn_hint, state.options.relearn) { on ->
+                actions.onOptions { it.copy(relearn = on) }
+            }
+            OptionSwitch(R.string.option_mix, R.string.option_mix_hint, state.options.mixTopics) { on ->
+                actions.onOptions { it.copy(mixTopics = on) }
+            }
         }
+    }
+}
+
+/** A switch with a title and a line on what it does. */
+@Composable
+fun OptionSwitch(title: Int, hint: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
@@ -352,6 +388,7 @@ private fun LengthRow(option: LengthOption, selected: Boolean, onSelect: () -> U
                 option.length == QuizLength.WEAK_SPOTS -> R.string.weak_spots_none
                 option.length == QuizLength.MARKED_FOR_REVISION -> R.string.marked_none
                 option.length == QuizLength.NOT_YET_ANSWERED -> R.string.not_yet_answered_none
+                option.length == QuizLength.DUE -> R.string.due_none
                 else -> null
             }
             if (hint != null) {
@@ -384,5 +421,6 @@ fun lengthLabel(length: QuizLength): String = stringResource(
         QuizLength.WEAK_SPOTS -> R.string.length_weak_spots
         QuizLength.MARKED_FOR_REVISION -> R.string.length_marked
         QuizLength.NOT_YET_ANSWERED -> R.string.length_not_yet_answered
+        QuizLength.DUE -> R.string.length_due
     },
 )

@@ -54,6 +54,23 @@ class AppContainer(context: Context) {
         )
     }
 
+    /** How questions are asked (recall first, confidence, relearning, mixed topics), for every quiz. */
+    val quizOptions by lazy {
+        io.github.fianna76.studypack.data.settings.QuizOptionsStore(
+            PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("quiz_options") },
+        )
+    }
+
+    /** The focus timer's settings and the block running now (their own DataStore file). */
+    val focusStore by lazy {
+        io.github.fianna76.studypack.focus.FocusStore(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("focus") })
+    }
+
+    /** Finished focus blocks, for the dashboard. */
+    val focusDao by lazy { database.focusDao() }
+
+    val focusController by lazy { io.github.fianna76.studypack.focus.FocusController(appContext, focusStore, focusDao) }
+
     val importCoordinator by lazy {
         ImportCoordinator(appContext.contentResolver, appContext.assets, repository, files, pdfDocuments, applicationScope)
     }

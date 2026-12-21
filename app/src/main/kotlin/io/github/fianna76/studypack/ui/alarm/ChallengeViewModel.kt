@@ -12,8 +12,15 @@ import io.github.fianna76.studypack.alarm.ChallengeSource
 import io.github.fianna76.studypack.alarm.ChallengeProgress
 import io.github.fianna76.studypack.alarm.ChallengeRules
 import io.github.fianna76.studypack.data.QuizContent
+import io.github.fianna76.studypack.data.SOURCE_ALARM
+import io.github.fianna76.studypack.data.SOURCE_REELS
+import io.github.fianna76.studypack.quiz.QuestionHistory
+import io.github.fianna76.studypack.quiz.QuestionKey
+import io.github.fianna76.studypack.reels.GateFormat
+import io.github.fianna76.studypack.reels.ReelsBudget
+import io.github.fianna76.studypack.reels.ReelsStore
+import java.time.LocalDate
 import io.github.fianna76.studypack.data.StudyRepository
-import io.github.fianna76.studypack.quiz.QuizLength
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.quiz.SessionQuestion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +51,11 @@ data class ChallengeUiState(
     val answer: Int? = null,
     /** The rules are met: the alarm has stopped. */
     val finished: Boolean = false,
+    /** This week's format hides the answers until "Show answers" (recall first). */
+    val recallFirst: Boolean = false,
+    val optionsShown: Boolean = true,
+    /** Reels: the cooldown after an interval ran out, in ms left (no questions until it ends). */
+    val cooldownMs: Long = 0,
 ) {
     val answered: Boolean get() = answer != null
     val answeredRight: Boolean get() = question != null && answer == question.correctIndex
@@ -58,6 +70,11 @@ data class ChallengeUiState(
 class ChallengeViewModel(
     private val store: ChallengeSource,
     private val repository: StudyRepository,
+    /** Where the answers are logged from: [SOURCE_ALARM] or [SOURCE_REELS]. */
+    private val source: String = SOURCE_ALARM,
+    /** Reels only: this week's question format, and the cooldown before questions can unlock Reels again. */
+    private val reels: ReelsStore? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
     /**
      * How long to show the spinner for an alarm that is only starting ("Try it now" opens this screen straight away)
      * before saying none is ringing. It keeps waiting after that: an alarm that starts later still shows up here.
@@ -72,6 +89,9 @@ class ChallengeViewModel(
     private var content: QuizContent? = null
     private val rounds = HashMap<Int, List<SessionQuestion>>()
     private var seed = 0L
+    private var history: Map<QuestionKey, QuestionHistory> = emptyMap()
+    private var format = GateFormat.PLAIN
+    private var loadedAt = 0L
 
     init {
         viewModelScope.launch { load() }
@@ -89,7 +109,23 @@ class ChallengeViewModel(
         notYet.cancel()
         state.value = ChallengeUiState()
         seed = active.seed
-        val content = repository.quizContent(packIds(active.rules)).also { content = it }
+        val packIds = packIds(active.rules)
+        val content = repository.quizContent(packIds).also { content = it }
+        history = repository.history(packIds)
+        loadedAt = clock()
+        reels?.let { store ->
+            val settings = store.currentSettings()
+            format = ReelsBudget.format(LocalDate.now().toEpochDay(), settings)
+            val cooldown = store.currentUsage().cooldownLeftMs(settings, loadedAt)
+            if (cooldown > 0) {
+                state.value = ChallengeUiState(loading = false, label = active.label, rules = active.rules, progress = active.progress, cooldownMs = cooldown)
+                viewModelScope.launch {
+                    delay(cooldown)
+                    show(active)
+                }
+                return
+            }
+        }
         if (content.questions.isEmpty()) {
             state.value = ChallengeUiState(loading = false, noQuestions = true, label = active.label, rules = active.rules, progress = active.progress)
             return
@@ -112,28 +148,36 @@ class ChallengeViewModel(
             progress = active.progress,
             question = question,
             topicName = question?.let { content?.topicNames?.get(it.question.topicId) },
+            recallFirst = format == GateFormat.RECALL_FIRST,
+            optionsShown = format != GateFormat.RECALL_FIRST,
         )
     }
+
+    /** Recall first: shows the answers. */
+    fun showOptions() = state.update { it.copy(optionsShown = true) }
 
     private fun questionAt(index: Int): SessionQuestion? {
         val pool = content?.questions.orEmpty()
         if (pool.isEmpty()) return null
         val size = SessionBuilder.slotCount(pool)
         val round = index / size
-        // Each pass through the packs is shuffled afresh; answers so far don't change the order.
-        val order = rounds.getOrPut(round) { SessionBuilder.build(pool, QuizLength.EVERYTHING, emptyMap(), Random(seed + round)) }
+        // Questions due for review come first, so the gates double as spaced practice; each pass is ordered afresh
+        // from the history as it was when the questions came up, so a restart asks the same ones.
+        val order = rounds.getOrPut(round) {
+            SessionBuilder.gateOrder(pool, history, loadedAt, Random(seed + round), missesFirst = format == GateFormat.MISSES_FIRST)
+        }
         return order.getOrNull(index % size)
     }
 
     fun choose(option: Int) {
         val current = state.value
         val question = current.question ?: return
-        if (current.answered || current.finished) return
+        if (current.answered || current.finished || !current.optionsShown) return
         val right = option == question.correctIndex
         state.update { it.copy(answer = option) }
         viewModelScope.launch {
             mutex.withLock {
-                repository.recordAnswer(question.question.key, right, tutorMode = true)
+                repository.recordAnswer(question.question.key, right, tutorMode = true, source = source)
                 val updated = store.recordAnswer(right) ?: return@withLock
                 val done = updated.isComplete
                 // Meeting the rules turns the alarm off at once: the ringing service stops when this clears.
@@ -179,7 +223,7 @@ class ChallengeViewModel(
         val ReelsFactory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
-                ChallengeViewModel(container.reelsStore, container.repository)
+                ChallengeViewModel(container.reelsStore, container.repository, SOURCE_REELS, container.reelsStore)
             }
         }
     }

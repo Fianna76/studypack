@@ -12,6 +12,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.fianna76.studypack.ui.alarm.AlarmEditScreen
 import io.github.fianna76.studypack.ui.alarm.AlarmsScreen
+import io.github.fianna76.studypack.ui.focus.FocusDashboardScreen
+import io.github.fianna76.studypack.ui.focus.FocusScreen
 import io.github.fianna76.studypack.ui.game.GameScreen
 import io.github.fianna76.studypack.ui.game.NextQuizScreen
 import io.github.fianna76.studypack.ui.game.PlayerScreen
@@ -19,6 +21,7 @@ import io.github.fianna76.studypack.ui.library.LibraryScreen
 import io.github.fianna76.studypack.ui.memorise.MemoriseScreen
 import io.github.fianna76.studypack.ui.module.ModuleScreen
 import io.github.fianna76.studypack.ui.pdf.PdfScreen
+import io.github.fianna76.studypack.ui.progress.ProgressScreen
 import io.github.fianna76.studypack.ui.quiz.QuizScreen
 import io.github.fianna76.studypack.ui.rsvp.RsvpScreen
 import io.github.fianna76.studypack.ui.setup.SetupScreen
@@ -67,6 +70,14 @@ data class QuizRoute(
     val excludedCategories: List<String> = emptyList(),
     /** The quiz after a memorisation run: the items played, as `packId/itemId` (questions are only theirs). */
     val memoriseKeys: List<String> = emptyList(),
+    /** The answers stay hidden until "Show answers" (recall before recognition). */
+    val recallFirst: Boolean = false,
+    /** Tutor mode asks how sure the user is before showing the answer. */
+    val askConfidence: Boolean = false,
+    /** Questions answered wrong come back later in the same quiz until answered right. */
+    val relearn: Boolean = false,
+    /** The same topic never comes twice in a row, where the topics allow. */
+    val mixTopics: Boolean = false,
 ) : NavKey
 
 /**
@@ -109,6 +120,18 @@ data object AlarmsRoute : NavKey
  */
 @Serializable
 data class AlarmEditRoute(val alarmId: Int? = null, val guard: Boolean = false, val reels: Boolean = false) : NavKey
+
+/** A module's progress: mastery by topic, questions due for review, and confidence calibration. */
+@Serializable
+data class ProgressRoute(val moduleCode: String) : NavKey
+
+/** The focus timer: blocks of work with breaks, a plan, thought probes and background sound. */
+@Serializable
+data object FocusRoute : NavKey
+
+/** The focus dashboard: focused time, attention check-ins, Reels and the sound experiment. */
+@Serializable
+data object FocusDashboardRoute : NavKey
 
 /** The notes viewer. */
 @Serializable
@@ -153,6 +176,7 @@ fun StudyPackNavigation(
                     onOpenModule = { backStack.navigate(ModuleRoute(it)) },
                     onOpenSync = { backStack.navigate(SyncRoute) },
                     onOpenAlarms = { backStack.navigate(AlarmsRoute) },
+                    onOpenFocus = { backStack.navigate(FocusRoute) },
                     onJoinGame = { backStack.navigate(PlayerRoute(it)) },
                 )
             }
@@ -164,7 +188,34 @@ fun StudyPackNavigation(
                     onMemorise = { packId -> backStack.navigate(MemoriseRoute(route.moduleCode, packId)) },
                     onOpenNote = { backStack.navigate(PdfRoute(it)) },
                     onSpeedRead = { noteId, page -> backStack.navigate(RsvpRoute(noteId, page)) },
+                    onProgress = { backStack.navigate(ProgressRoute(route.moduleCode)) },
                 )
+            }
+            entry<ProgressRoute> { route ->
+                ProgressScreen(
+                    moduleCode = route.moduleCode,
+                    onBack = { backStack.removeLastOrNull() },
+                    onReview = { packIds ->
+                        backStack.navigate(
+                            QuizRoute(
+                                moduleCode = route.moduleCode,
+                                packIds = packIds,
+                                length = io.github.fianna76.studypack.quiz.QuizLength.DUE.name,
+                                examMode = false,
+                                seed = kotlin.random.Random.nextLong(),
+                                relearn = true,
+                                askConfidence = true,
+                                mixTopics = true,
+                            ),
+                        )
+                    },
+                )
+            }
+            entry<FocusRoute> {
+                FocusScreen(onBack = { backStack.removeLastOrNull() }, onDashboard = { backStack.navigate(FocusDashboardRoute) })
+            }
+            entry<FocusDashboardRoute> {
+                FocusDashboardScreen(onBack = { backStack.removeLastOrNull() })
             }
             entry<SetupRoute> { route ->
                 SetupScreen(

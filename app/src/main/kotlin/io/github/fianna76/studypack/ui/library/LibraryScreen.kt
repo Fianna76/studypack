@@ -56,6 +56,7 @@ fun LibraryScreen(
     onOpenModule: (String) -> Unit,
     onOpenSync: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     /** Plays someone else's group game, in the app, at this address. */
     onJoinGame: (String) -> Unit = {},
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
@@ -75,6 +76,7 @@ fun LibraryScreen(
         onDeleteModule = viewModel::deleteModule,
         onOpenSync = onOpenSync,
         onOpenAlarms = onOpenAlarms,
+        onOpenFocus = onOpenFocus,
         joinRelay = relay,
         onJoinGame = onJoinGame,
     )
@@ -90,6 +92,7 @@ fun LibraryContent(
     onDeleteModule: (String) -> Unit = {},
     onOpenSync: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
     joinRelay: String? = null,
     onJoinGame: (String) -> Unit = {},
 ) {
@@ -111,6 +114,9 @@ fun LibraryContent(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     var menu by remember { mutableStateOf(false) }
+                    IconButton(onClick = onOpenFocus) {
+                        Icon(painterResource(R.drawable.ic_hourglass), contentDescription = stringResource(R.string.focus_title))
+                    }
                     IconButton(onClick = onOpenAlarms) {
                         Icon(painterResource(R.drawable.ic_alarm), contentDescription = stringResource(R.string.alarms_title))
                     }

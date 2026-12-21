@@ -429,6 +429,20 @@ object PackParser {
                 warn("\"memorise\" names \"$memoriseId\", which is not in the \"memorise\" list; the link is ignored.", "questions[].memorise")
             }
 
+            val why = q.distractorWhy?.map { it.trim() }
+            val distractorWhy = when {
+                why == null -> null
+                why.size != DISTRACTOR_COUNT || why.any { it.isEmpty() } -> {
+                    warn("\"distractorWhy\" needs $DISTRACTOR_COUNT reasons, one per distractor in the same order; they are left out.", "questions[].distractorWhy")
+                    null
+                }
+                else -> why
+            }
+            val level = q.level?.trim()?.lowercase()?.ifEmpty { null }
+            if (level != null && level !in Question.LEVELS) {
+                warn("level \"$level\" is not one of ${Question.LEVELS.joinToString()}; it is ignored.", "questions[].level")
+            }
+
             val failed = issues.count { it.severity == Severity.ERROR } > before
             if (failed || id == null || topic == null || prompt == null || correct == null || explanation == null) return null
             return Question(
@@ -447,6 +461,8 @@ object PackParser {
                 tags = q.tags.orEmpty().mapNotNull { it.clean() }.distinct(),
                 diagrams = questionDiagrams,
                 memoriseId = memoriseId?.takeIf { it in memoriseIds },
+                distractorWhy = distractorWhy,
+                level = level?.takeIf { it in Question.LEVELS },
             )
         }
 

@@ -108,6 +108,8 @@ class ProgressExporter(private val dao: SyncDao, private val appVersion: String)
         put("dontKnow", skipped)
         put("lastAnsweredAt", lastSeenAt)
         put("lastCorrect", lastCorrect)
+        put("stabilityDays", stability)
+        put("difficulty", difficulty)
     }
 
     companion object {

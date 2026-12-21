@@ -16,6 +16,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 
 class ReelsTest {
 
@@ -97,11 +99,12 @@ class ReelsTest {
 
     @Test
     fun storeCountsTimeLocksAndUnlocks() = runBlocking {
+        val d = LocalDate.now().toEpochDay()
         store.saveSettings(on.copy(rules = ChallengeRules(requiredCorrect = 2)))
         assertEquals(on.copy(rules = ChallengeRules(requiredCorrect = 2)), store.currentSettings())
 
-        assertEquals(4 * minute, store.addWatched(today = 5, ms = 4 * minute).watchedMs)
-        assertEquals(11 * minute, store.addWatched(today = 5, ms = 7 * minute).watchedMs)
+        assertEquals(4 * minute, store.addWatched(today = d, ms = 4 * minute).watchedMs)
+        assertEquals(11 * minute, store.addWatched(today = d, ms = 7 * minute).watchedMs)
         assertTrue(store.currentUsage().isLocked(store.currentSettings()))
 
         val run = store.lock("Instagram Reels")
@@ -120,6 +123,35 @@ class ReelsTest {
         store.clearActive()
         assertEquals("clearing with nothing to answer doesn't unlock again", 1, store.currentUsage().unlocks)
 
-        assertEquals("a new day starts from nothing", ReelsUsage(day = 6, watchedMs = minute), store.addWatched(today = 6, ms = minute))
+        assertEquals("a new day starts from nothing", ReelsUsage(day = d + 1, watchedMs = minute), store.addWatched(today = d + 1, ms = minute))
+        assertEquals("yesterday is kept for the dashboard", d, store.history.first().first().day)
     }
+
+    @Test
+    fun looserSettingsWaitForTomorrowStricterOnesApplyNow() = runBlocking {
+        val d = LocalDate.now().toEpochDay()
+        assertFalse("switching on applies at once", store.saveSettings(on, today = d))
+        assertTrue("more free minutes wait for tomorrow", store.saveSettings(on.copy(graceMinutes = 30), today = d))
+        assertEquals(10, store.currentSettings().graceMinutes)
+        assertEquals(30, store.pending.first()!!.settings.graceMinutes)
+        assertFalse("fewer free minutes apply at once", store.saveSettings(on.copy(graceMinutes = 5), today = d))
+        assertEquals(5, store.currentSettings().graceMinutes)
+        assertNull("and replace what was waiting", store.pending.first())
+        assertTrue("switching off waits too", store.saveSettings(on.copy(graceMinutes = 5, enabled = false), today = d))
+        assertTrue(store.currentSettings().enabled)
+    }
+
+    @Test
+    fun eachUnlockAsksMoreAndFormatsRotate() {
+        val s = on.copy(rules = ChallengeRules(requiredCorrect = 3), extraPerUnlock = 2)
+        assertEquals(3, s.requiredFor(0))
+        assertEquals(7, s.requiredFor(2))
+        val formats = (0L until 21L).map { ReelsBudget.format(it, s) }.toSet()
+        assertEquals(GateFormat.entries.toSet(), formats)
+        assertEquals(GateFormat.PLAIN, ReelsBudget.format(10, s.copy(rotateFormats = false)))
+        val locked = ReelsUsage(day = 1, unlocks = 1, lockedAt = 1_000)
+        assertEquals(0, locked.cooldownLeftMs(s, 5_000))
+        assertEquals(5 * minute - 4_000, locked.cooldownLeftMs(s.copy(cooldownMinutes = 5), 5_000))
+    }
+}
 }

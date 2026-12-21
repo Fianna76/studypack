@@ -178,6 +178,7 @@ fun AlarmEditContent(state: AlarmEditUiState, actions: AlarmEditActions) {
                 Text(stringResource(R.string.alarms_guard_rules_intro), style = MaterialTheme.typography.bodyMedium)
             }
             RulesEditor(form.rules, state.packs, actions, reels = state.reels)
+            if (state.reels) ReelsHabitEditor(form, actions)
             if (!state.reels) {
                 HorizontalDivider()
                 SoundPicker(
@@ -385,3 +386,52 @@ private fun minuteStep(value: Int, up: Boolean): Int = when {
 
 private const val LABEL_LIMIT = 60
 private const val DEFAULT_MAX_WRONG = 5
+
+/** The Reels lock's habit-breaking parts: the pause, the rising cost of unlocking, the cooldown and format rotation. */
+@Composable
+private fun ReelsHabitEditor(form: AlarmForm, actions: AlarmEditActions) {
+    HorizontalDivider()
+    SectionHeader(stringResource(R.string.reels_habit_section), Modifier.padding(horizontal = 0.dp))
+    SwitchRow(
+        label = stringResource(R.string.reels_pause_switch),
+        checked = form.pauseEnabled,
+        onChange = { on -> actions.onEdit { it.copy(pauseEnabled = on) } },
+    )
+    if (form.pauseEnabled) {
+        Stepper(
+            label = pluralStringResource(R.plurals.reels_pause_seconds, form.pauseSeconds, form.pauseSeconds),
+            value = form.pauseSeconds,
+            min = 3,
+            max = 30,
+            onChange = { v -> actions.onEdit { it.copy(pauseSeconds = v) } },
+        )
+    }
+    Text(stringResource(R.string.reels_pause_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Stepper(
+        label = pluralStringResource(R.plurals.reels_extra_label, form.extraPerUnlock, form.extraPerUnlock),
+        value = form.extraPerUnlock,
+        min = 0,
+        max = 10,
+        onChange = { v -> actions.onEdit { it.copy(extraPerUnlock = v) } },
+    )
+    Stepper(
+        label = if (form.cooldownMinutes == 0) {
+            stringResource(R.string.reels_cooldown_none)
+        } else {
+            pluralStringResource(R.plurals.reels_cooldown_label, form.cooldownMinutes, form.cooldownMinutes)
+        },
+        value = form.cooldownMinutes,
+        min = 0,
+        max = ReelsSettings.MAX_MINUTES,
+        onChange = { v -> actions.onEdit { it.copy(cooldownMinutes = v) } },
+        step = ::minuteStep,
+    )
+    Text(stringResource(R.string.reels_cost_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SwitchRow(
+        label = stringResource(R.string.reels_rotate_switch),
+        checked = form.rotateFormats,
+        onChange = { on -> actions.onEdit { it.copy(rotateFormats = on) } },
+    )
+    Text(stringResource(R.string.reels_rotate_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.reels_tomorrow_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+}

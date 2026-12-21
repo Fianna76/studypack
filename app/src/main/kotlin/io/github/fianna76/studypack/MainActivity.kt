@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent?) {
         when (intent?.action) {
             ACTION_SHOW_QUIZ_ALARMS -> openRoute.value = AlarmsRoute
+            ACTION_SHOW_FOCUS -> openRoute.value = io.github.fianna76.studypack.ui.navigation.FocusRoute
             ACTION_NEW_QUIZ_ALARM -> openRoute.value = AlarmEditRoute()
             else -> importFrom(intent)
         }
@@ -85,6 +86,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Opens the quiz alarms screen (the status bar's alarm, "show alarms"). */
         const val ACTION_SHOW_QUIZ_ALARMS = "io.github.fianna76.studypack.SHOW_QUIZ_ALARMS"
+
+        /** Opens the focus timer (its notification). */
+        const val ACTION_SHOW_FOCUS = "io.github.fianna76.studypack.SHOW_FOCUS"
 
         /** Opens a new quiz alarm in the editor ("set an alarm" without a time). */
         const val ACTION_NEW_QUIZ_ALARM = "io.github.fianna76.studypack.NEW_QUIZ_ALARM"

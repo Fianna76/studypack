@@ -145,6 +145,7 @@ fun AlarmsScreen(
             onGuardLog = { guardLog = GuardLog.read(context) },
             onReelsChange = viewModel::setReels,
             onEditReels = { onEdit(AlarmEditRoute(reels = true)) },
+            onCancelReelsPending = viewModel::cancelReelsPending,
             onAllowReelsWatcher = { context.open(AlarmSettingsIntents.accessibility()) },
         ),
     )
@@ -178,6 +179,7 @@ class AlarmsActions(
     val onGuardLog: () -> Unit = {},
     val onReelsChange: ((ReelsSettings) -> ReelsSettings) -> Unit = {},
     val onEditReels: () -> Unit = {},
+    val onCancelReelsPending: () -> Unit = {},
     val onAllowReelsWatcher: () -> Unit = {},
 )
 
@@ -471,6 +473,14 @@ private fun ReelsCard(state: AlarmsUiState, readiness: AlarmReadiness, actions: 
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+            }
+            state.reelsPending?.let { pending ->
+                Text(
+                    if (pending.enabled) stringResource(R.string.reels_pending, reelsText(pending, state.packs)) else stringResource(R.string.reels_pending_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = actions.onCancelReelsPending) { Text(stringResource(R.string.reels_pending_cancel)) }
             }
         }
     }

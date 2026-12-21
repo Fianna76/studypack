@@ -70,6 +70,10 @@ data class QuestionEntity(
     val diagramJson: String? = null,
     /** The memorisation item the question tests, if any. */
     val memoriseId: String? = null,
+    /** Why each distractor is wrong (`distractorWhy`), in distractor order; empty when the pack doesn't say. */
+    @ColumnInfo(defaultValue = "") val distractorWhy: List<String> = emptyList(),
+    /** What the question asks: recall, understand, apply or process (`level`), if the pack says. */
+    val level: String? = null,
 )
 
 /** A memorisation item from a pack's `memorise` list, stored as JSON. */
@@ -135,6 +139,53 @@ data class QuestionStatEntity(
     val lastCorrect: Boolean?,
     /** Times skipped with "Don't know" since last answered right; above 0 = marked for revision. */
     @ColumnInfo(defaultValue = "0") val skipped: Int = 0,
+    /** Spaced review: memory stability in days (0 before the first review since 1.14.0). */
+    @ColumnInfo(defaultValue = "0") val stability: Double = 0.0,
+    /** Spaced review: difficulty, 1 to 10 (0 before the first review since 1.14.0). */
+    @ColumnInfo(defaultValue = "0") val difficulty: Double = 0.0,
+)
+
+/**
+ * One answer, as it was given: for the calibration view (were "sure" answers right?) and the focus dashboard
+ * (questions answered at the alarm and Reels gates, and during focus blocks).
+ */
+@Entity(tableName = "answer_log", indices = [Index("answeredAt")])
+data class AnswerLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val packId: String,
+    val questionId: String,
+    val answeredAt: Long,
+    val correct: Boolean,
+    /** The [io.github.fianna76.studypack.quiz.Confidence] name, if one was given. */
+    val confidence: String?,
+    /** Where it was answered: `quiz`, `alarm` or `reels`. */
+    val source: String,
+)
+
+/** One focus block (a timed stretch of work) from the Focus screen. */
+@Entity(tableName = "focus_blocks", indices = [Index("startedAt")])
+data class FocusBlockEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startedAt: Long,
+    val endedAt: Long,
+    /** Minutes of work the block was set for. */
+    val plannedMinutes: Int,
+    /** Minutes actually spent working (pauses left out). */
+    val workedMinutes: Int,
+    val task: String,
+    val plan: String,
+    /** "Did you finish?": `yes`, `partly`, `no`, or `null` if not answered. */
+    val finished: String?,
+    /** The note left for the next block ("Park it"). */
+    val parkNote: String?,
+    /** The background sound: `silence`, `brown`, `pink`, `white` or `rain`. */
+    val sound: String,
+    /** Whether the sound was picked at random for the sound experiment. */
+    val experiment: Boolean,
+    val probesOnTask: Int,
+    val probesOffTask: Int,
+    /** Thought probes answered "on my phone". */
+    val probesPhone: Int,
 )
 
 /** A finished (or ended early) quiz, for "last score" and "best score". */

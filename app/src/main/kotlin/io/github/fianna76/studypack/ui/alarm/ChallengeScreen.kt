@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.ui.components.MathText
 import io.github.fianna76.studypack.ui.quiz.AnswerDetails
+import io.github.fianna76.studypack.ui.quiz.WhyNot
 import io.github.fianna76.studypack.ui.quiz.LETTERS
 import io.github.fianna76.studypack.ui.quiz.OptionCard
 import io.github.fianna76.studypack.ui.quiz.OptionLook
@@ -83,6 +84,7 @@ fun ChallengeScreen(
         state = state,
         onChoose = viewModel::choose,
         onNext = viewModel::next,
+        onShowOptions = viewModel::showOptions,
         onTurnOffWithoutQuestions = viewModel::turnOffWithoutQuestions,
         onClose = onClose,
         onOpenApp = onOpenApp,
@@ -103,6 +105,7 @@ fun ChallengeContent(
     mode: ChallengeMode = ChallengeMode.Alarm,
     /** Reels only: back out of Reels instead of answering (the rest of Instagram stays open). */
     onLeave: () -> Unit = {},
+    onShowOptions: () -> Unit = {},
 ) {
     val reels = mode is ChallengeMode.Reels
     // Back must not be a way out while the alarm rings; for Reels it leaves Reels (it never unlocks them).
@@ -116,6 +119,13 @@ fun ChallengeContent(
         ) {
             Button(onClick = onClose) { Text(stringResource(R.string.alarm_close)) }
         }
+        state.cooldownMs > 0 && state.question == null -> Message(
+            title = stringResource(R.string.reels_cooldown_title),
+            body = pluralStringResource(R.plurals.reels_cooldown_body, minutesLeft(state.cooldownMs), minutesLeft(state.cooldownMs)),
+            icon = R.drawable.ic_hourglass,
+        ) {
+            Button(onClick = onLeave) { Text(stringResource(R.string.reels_leave)) }
+        }
         state.finished && (state.noQuestions || state.question == null || !state.answered) -> Finished(state, mode, onClose, onOpenApp)
         state.noQuestions -> Message(
             title = stringResource(R.string.alarm_no_questions_title),
@@ -125,9 +135,11 @@ fun ChallengeContent(
             Button(onClick = onTurnOffWithoutQuestions) { Text(stringResource(if (reels) R.string.reels_unlock else R.string.alarm_turn_off)) }
             if (reels) OutlinedButton(onClick = onLeave) { Text(stringResource(R.string.reels_leave)) }
         }
-        else -> QuestionPage(state, mode, onChoose, onNext, onClose, onOpenApp, onLeave, now)
+        else -> QuestionPage(state, mode, onChoose, onNext, onClose, onOpenApp, onLeave, now, onShowOptions)
     }
 }
+
+private fun minutesLeft(ms: Long): Int = ((ms + 59_999) / 60_000).toInt().coerceAtLeast(1)
 
 @Composable
 private fun QuestionPage(
@@ -139,6 +151,7 @@ private fun QuestionPage(
     onOpenApp: () -> Unit,
     onLeave: () -> Unit,
     now: Long?,
+    onShowOptions: () -> Unit = {},
 ) {
     val question = state.question ?: return
     val scroll = rememberScrollState()
@@ -181,7 +194,12 @@ private fun QuestionPage(
                 Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             MathText(question.question.prompt, style = MaterialTheme.typography.titleLarge)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!state.optionsShown) {
+                Text(stringResource(R.string.quiz_recall_first), style = MaterialTheme.typography.bodyLarge)
+                Button(onClick = onShowOptions, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.quiz_show_answers))
+                }
+            } else Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.options.forEachIndexed { i, text ->
                     OptionCard(
                         letter = LETTERS[i],
@@ -208,6 +226,10 @@ private fun QuestionPage(
                     color = if (state.answeredRight) colors.right else colors.wrong,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                val chosen = state.answer
+                if (!state.answeredRight && chosen != null) {
+                    question.question.whyWrong(question.optionOrder[chosen])?.let { WhyNot(LETTERS[chosen], it) }
+                }
                 AnswerDetails(
                     modelAnswer = question.question.modelAnswer,
                     explanation = question.question.explanation,
