@@ -268,8 +268,16 @@ class RsvpViewModel(
         // Finished notes start again from the first section next time.
         val word = if (ui.isFinished) book.absolute(book.start) else book.absolute(NotesPosition(ui.chapterIndex, index))
         val page = chapter.pageOf(index)
-        writeScope.launch { repository.updateReadingPosition(noteId, page, word) }
+        // Each write waits for the one before, so quick changes (a section, then a tapped word) land in order.
+        val previous = positionWrite
+        positionWrite = writeScope.launch {
+            previous?.join()
+            repository.updateReadingPosition(noteId, page, word)
+        }
     }
+
+    /** The last reading-position write. */
+    private var positionWrite: Job? = null
 
     override fun onCleared() {
         player.pause()
