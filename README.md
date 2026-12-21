@@ -108,6 +108,25 @@ own webview.
   Next button sits at the bottom, numbers use tabular figures, feedback is announced to
   screen readers, and every option reads as "Option B: …".
 
+- **Spaced review.** Every answer updates the question's memory model (an FSRS 4.5 port with the published
+  default weights): a stability in days and a difficulty. A question is **due** when its predicted recall falls
+  below 90 %, and the **Due for review** length asks the most-forgotten first, topics interleaved. Guesses come
+  back sooner and sure answers later; there are no exam dates.
+- **How questions are asked** (setup): answer in your head first (options hidden until shown), say how sure you
+  are (Sure, Unsure, Guess), bring missed questions back later in the same quiz (tutor mode, first tries score),
+  and mix topics. After a wrong answer the quiz says why that option is wrong, when the pack says so.
+- **Progress** for each module: mastery levels per topic (not started, attempted, familiar, proficient, mastered,
+  from the memory model), questions due, and a calibration table (how often "Sure" answers were right).
+- **Focus timer**: fixed work and break blocks (25/5, 12/3, 50/10), a task and an if-then plan at the start, "did
+  you finish?" and a park-it note at the end, a movement break, random attention check-ins, a bedtime cut-off,
+  generated brown, pink or white noise (silence by default) and a silence-against-noise experiment. The focus
+  dashboard sums the last week. On Android it can also switch on Do Not Disturb; on Windows it can keep the
+  window on top.
+- **Reels lock** (alarms app only): a breathing pause each time Reels open, with "Close Instagram" first and a
+  count of today's attempts; looser settings only start tomorrow; each unlock asks more right answers; an optional
+  cooldown; and the question format changes weekly. The lock and alarms ask due questions first, questions that
+  test understanding before plain recall.
+
 ## Question pack format
 
 A pack is one JSON file, `format: "studypack-mcq"`, `schemaVersion: 1`:
@@ -140,7 +159,9 @@ A pack is one JSON file, `format: "studypack-mcq"`, `schemaVersion: 1`:
       "sayIt": "…",
       "variantGroup": null,
       "source": "Annotated Design Reference, derivation 5",
-      "tags": ["demo-asked"]
+      "tags": ["demo-asked"],
+      "level": "understand",
+      "distractorWhy": ["Why the first distractor is wrong", "…", "…"]
     }
   ]
 }
@@ -152,6 +173,9 @@ on them), there are exactly three distinct distractors, text is plain Unicode wi
 LaTeX formulas (no markdown or HTML), and re-importing replaces a pack only if its `version` is higher (otherwise
 the app asks). Errors name the field and the question ID; over-long text, single-member
 variant groups and a guessable "correct answer is always the longest" pattern are warnings.
+Two optional fields help the newer features: `level` (`recall`, `understand`, `apply` or `process`: the question
+gates ask understanding questions first) and `distractorWhy` (three short reasons, in distractor order, shown when
+that wrong option is chosen). A malformed value is a warning and the field is ignored.
 
 ### Formulas
 

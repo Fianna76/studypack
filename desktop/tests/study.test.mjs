@@ -253,7 +253,9 @@ test('weak spots: missed questions only, worst first, top 25', () => {
 
 test("Don't know marks for revision without counting as wrong", () => {
     const h = S.recordDontKnow(undefined, 5);
-    assert.deepEqual(h, { seen: 1, wrong: 0, lastAt: 5, lastCorrect: false, dontKnow: 1 });
+    const { stability, difficulty, ...counts } = h;
+    assert.deepEqual(counts, { seen: 1, wrong: 0, lastAt: 5, lastCorrect: false, dontKnow: 1 });
+    assert.ok(stability > 0 && difficulty > 0, 'a skip counts as a failed review');
     assert.ok(S.isMarkedForRevision(h));
     assert.ok(S.isMarkedForRevision(S.recordAnswer(h, false, true, 6)));
     assert.ok(!S.isMarkedForRevision(S.recordAnswer(h, true, false, 6)));

@@ -22,6 +22,8 @@ import {
     scoreSession,
     seededRandom,
     sessionSize,
+    shuffleAnswers,
+    whyWrong,
     DEFAULT_COUNT,
     SETUP_LENGTHS,
     slotsOf,
@@ -31,7 +33,30 @@ import {
     type StudyLength,
     type StudyQuestion,
 } from '../engine/study.ts';
-import { Confirm, Icon, MathText, plural, TopBar, useDbQuery, useKeys, useServices, type QuizSession } from './common.tsx';
+import {
+    Confirm,
+    DEFAULT_QUIZ_OPTIONS,
+    Icon,
+    MathText,
+    plural,
+    QUIZ_OPTIONS_KEY,
+    TopBar,
+    useDbQuery,
+    useKeys,
+    useServices,
+    type QuizOptions,
+    type QuizSession,
+} from './common.tsx';
+import {
+    calibrationOf,
+    calibrationPercent,
+    CONFIDENCE_NAMES,
+    CONFIDENCES,
+    isCalibrationEmpty,
+    isOverconfident,
+    type Calibration,
+    type Confidence,
+} from '../engine/recall.ts';
 import { DiagramSvg, QuizDiagram } from './diagram.tsx';
 
 const LENGTH_LABEL: Record<StudyLength, string> = {
@@ -43,6 +68,7 @@ const LENGTH_LABEL: Record<StudyLength, string> = {
     weak: 'My weak spots',
     revise: 'Marked for revision',
     unanswered: 'Not answered yet',
+    due: 'Due for review',
 };
 const LETTERS = 'ABCD';
 
@@ -54,11 +80,24 @@ const LETTERS = 'ABCD';
 export type SavedFilters = { excluded: string[]; demoOnly: boolean; count?: number | null; categoriesOff?: QuizCategory[] };
 export const filtersKey = (code: string, packId?: string) => `quizFilters:${packId ? `pack:${packId}` : `module:${code}`}`;
 
-type SetupData = { packs: PackRecord[]; history: Record<string, StudyHistory>; moduleName: string | null; saved: SavedFilters | null };
+type SetupData = {
+    packs: PackRecord[];
+    history: Record<string, StudyHistory>;
+    moduleName: string | null;
+    saved: SavedFilters | null;
+    options: QuizOptions;
+};
 
 async function readSetup(db: Db, code: string, packId?: string): Promise<SetupData> {
-    const [packs, history, modules, saved] = await Promise.all([db.packs(), db.history(), db.modules(), db.getSetting<SavedFilters | null>(filtersKey(code, packId))]);
+    const [packs, history, modules, saved, options] = await Promise.all([
+        db.packs(),
+        db.history(),
+        db.modules(),
+        db.getSetting<SavedFilters | null>(filtersKey(code, packId)),
+        db.getSetting<Partial<QuizOptions>>(QUIZ_OPTIONS_KEY),
+    ]);
     return {
+        options: { ...DEFAULT_QUIZ_OPTIONS, ...(options ?? {}) },
         packs: packs.filter((p) => p.info.moduleCode === code && (!packId || p.info.id === packId)).sort((a, b) => a.info.title.localeCompare(b.info.title)),
         history,
         moduleName: modules.find((m) => m.code === code)?.name ?? null,
@@ -155,9 +194,20 @@ export function Setup({
     const off = new Set(categories.filter((c) => categoriesOff.has(c)));
     const pool = filterPool(questions, topics, demoOnly, off);
     const topicPool = filterPool(questions, topics, demoOnly);
+    const now = Date.now();
     const lengths = SETUP_LENGTHS.filter((l) =>
-        l === 'weak' ? hasWeakSpots(pool, data.history) : l === 'revise' ? hasMarkedForRevision(pool, data.history) : l === 'unanswered' ? hasNotYetAnswered(pool, data.history) : true,
+        l === 'weak'
+            ? hasWeakSpots(pool, data.history)
+            : l === 'revise'
+              ? hasMarkedForRevision(pool, data.history)
+              : l === 'unanswered'
+                ? hasNotYetAnswered(pool, data.history)
+                : l === 'due'
+                  ? sessionSize(pool, 'due', data.history, undefined, now) > 0
+                  : true,
     );
+    const options = data.options;
+    const setOption = (change: Partial<QuizOptions>) => void s.db.setSetting(QUIZ_OPTIONS_KEY, { ...options, ...change });
     const chosen = lengths.includes(length) ? length : 'mixed';
     // The slider: 1 to every question the filters leave (variant groups count once).
     const maxCount = slotsOf(pool).length;
@@ -175,15 +225,21 @@ export function Setup({
     function start() {
         if (!data || total === 0) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const asked = buildSession(pool, chosen, data.history, seededRandom(seed), sliderCount);
+        const asked = buildSession(pool, chosen, data.history, seededRandom(seed), sliderCount, Date.now(), options.mixTopics);
         if (!asked.length) return;
-        s.go({ name: 'quiz', session: { moduleCode: code, title, packIds: data.packs.map((p) => p.info.id), asked, examMode, mode: chosen, seed, topicNames: names } });
+        s.go({
+            name: 'quiz',
+            session: { moduleCode: code, title, packIds: data.packs.map((p) => p.info.id), asked, examMode, mode: chosen, seed, topicNames: names, options },
+        });
     }
     /** A group game with the same questions: players join from their phones and vote. Diagram questions are left out (phones show text only). */
     function playTogether() {
         if (!data || total === 0) return;
         const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-        const asked = buildSession(pool.filter((q) => !q.diagrams), chosen, data.history, seededRandom(seed), sliderCount);
+        // The game plays a due review as that many mixed questions.
+        const gameLength = chosen === 'due' ? 'mixed' : chosen;
+        const gameCount = chosen === 'due' ? total : sliderCount;
+        const asked = buildSession(pool.filter((q) => !q.diagrams), gameLength, data.history, seededRandom(seed), gameCount);
         if (!asked.length) return;
         const questions = asked.map((a) => ({
             prompt: a.question.prompt,
@@ -289,6 +345,35 @@ export function Setup({
                         </div>
                     </>
                 ) : null}
+                {!onQueue ? (
+                    <>
+                        <h3 class="section-title">How questions are asked</h3>
+                        <OptionSwitch
+                            title="Answer in your head first"
+                            hint="The options stay hidden until you have thought of the answer. Recalling it yourself makes it stick better."
+                            on={options.recallFirst}
+                            onChange={(v) => setOption({ recallFirst: v })}
+                        />
+                        <OptionSwitch
+                            title="Say how sure you are"
+                            hint="Tutor mode: tap Sure, Unsure or Guess before the answer shows. Lucky guesses come back sooner."
+                            on={options.askConfidence}
+                            onChange={(v) => setOption({ askConfidence: v })}
+                        />
+                        <OptionSwitch
+                            title="Bring missed questions back"
+                            hint="Tutor mode: a question you miss or skip comes back later in the same quiz until you get it."
+                            on={options.relearn}
+                            onChange={(v) => setOption({ relearn: v })}
+                        />
+                        <OptionSwitch
+                            title="Mix topics"
+                            hint="Questions from different topics take turns, so you have to work out which idea each one needs."
+                            on={options.mixTopics}
+                            onChange={(v) => setOption({ mixTopics: v })}
+                        />
+                    </>
+                ) : null}
                 <label class="switch-row" hidden={!!onQueue}>
                     <span class="grow">
                         <strong>Exam conditions</strong>
@@ -320,17 +405,41 @@ export function Setup({
     );
 }
 
+function OptionSwitch({ title, hint, on, onChange }: { title: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+    return (
+        <label class="switch-row">
+            <span class="grow">
+                <strong>{title}</strong>
+                <span class="dim small block">{hint}</span>
+            </span>
+            <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange((e.target as HTMLInputElement).checked)} />
+        </label>
+    );
+}
+
 // ---------------------------------------------------------------------------------------------
 
 export function Quiz({ session }: { session: QuizSession }) {
     const s = useServices();
-    const { asked, examMode } = session;
+    const { examMode } = session;
+    const options_ = { ...DEFAULT_QUIZ_OPTIONS, ...(session.options ?? {}) };
+    const askConfidence = options_.askConfidence && !examMode;
+    const relearn = options_.relearn && !examMode;
     const [startedAt] = useState(Date.now);
     const [index, setIndex] = useState(0);
-    const [answers, setAnswers] = useState<(number | null)[]>(() => asked.map(() => null));
+    /** The questions as asked so far: the session's, then any repeats of missed ones (relearning). */
+    const [asked, setAsked] = useState(() => session.asked);
+    const [repeat, setRepeat] = useState<boolean[]>(() => session.asked.map(() => false));
+    const [answers, setAnswers] = useState<(number | null)[]>(() => session.asked.map(() => null));
+    const [confidences, setConfidences] = useState<(Confidence | null)[]>(() => session.asked.map(() => null));
+    /** Chosen, waiting for "How sure are you?". */
+    const [pending, setPending] = useState<number | null>(null);
+    const [optionsShown, setOptionsShown] = useState(!options_.recallFirst);
     const [locked, setLocked] = useState(false);
     const [ending, setEnding] = useState(false);
     const [finished, setFinished] = useState<(number | null)[] | null>(null);
+    const [finishedAsked, setFinishedAsked] = useState<AskedQuestion[]>([]);
+    const [finishedConfidences, setFinishedConfidences] = useState<(Confidence | null)[]>([]);
     const a = asked[index];
     const options = useMemo(() => optionsOf(a), [a]);
     const optionDiagrams = a.question.diagrams?.options;
@@ -339,15 +448,34 @@ export function Quiz({ session }: { session: QuizSession }) {
     const chosen = answers[index];
     const revealed = !examMode && locked;
 
-    const record = (choice: number) =>
-        s.db.updateHistory(studyKey(a.question), (h) => (choice === DONT_KNOW ? recordDontKnow(h, Date.now()) : recordAnswer(h, choice === right, !examMode, Date.now())));
+    const record = (choice: number, confidence: Confidence | null = null) => {
+        const now = Date.now();
+        return s.db.recordAnswer(
+            studyKey(a.question),
+            (h) => (choice === DONT_KNOW ? recordDontKnow(h, now) : recordAnswer(h, choice === right, !examMode, now, confidence)),
+            { packId: a.question.packId, questionId: a.question.id, answeredAt: now, correct: choice === right, confidence },
+        );
+    };
     const setAnswer = (choice: number) => {
         const next = answers.map((x, i) => (i === index ? choice : x));
         setAnswers(next);
         return next;
     };
-    const finish = (final: (number | null)[]) => {
-        const score = scoreSession(asked, final, session.topicNames);
+    /** Tutor mode with relearning: a missed or skipped question goes to the back of the quiz, answers reshuffled. */
+    const requeue = (choice: number) => {
+        if (!relearn || choice === right) return;
+        const rand = seededRandom((session.seed + asked.length * 7919) >>> 0);
+        setAsked([...asked, shuffleAnswers(a.question, rand)]);
+        setRepeat([...repeat, true]);
+        setAnswers((xs) => [...xs, null]);
+        setConfidences((xs) => [...xs, null]);
+    };
+    const finish = (finalAll: (number | null)[]) => {
+        // Only first tries count towards the score.
+        const first = asked.map((_, i) => i).filter((i) => !repeat[i]);
+        const final = first.map((i) => finalAll[i] ?? null);
+        const firstAsked = first.map((i) => asked[i]);
+        const score = scoreSession(firstAsked, final, session.topicNames);
         if (score.answered > 0) {
             void s.db
                 .saveSession({
@@ -367,31 +495,49 @@ export function Quiz({ session }: { session: QuizSession }) {
                 .then(() => s.requestSync());
         }
         setFinished(final);
+        setFinishedAsked(firstAsked);
+        setFinishedConfidences(first.map((i) => confidences[i]));
     };
     const advance = (final = answers) => {
         if (index + 1 >= asked.length) finish(final);
         else {
             setIndex(index + 1);
             setLocked(false);
+            setPending(null);
+            setOptionsShown(!options_.recallFirst);
         }
     };
-    const choose = (i: number) => {
-        if (locked || i >= options.length) return;
+    const submit = (i: number, confidence: Confidence | null) => {
         setAnswer(i);
-        if (!examMode) {
-            void record(i);
-            setLocked(true);
-        }
+        setConfidences((xs) => xs.map((x, k) => (k === index ? confidence : x)));
+        setPending(null);
+        void record(i, confidence);
+        setLocked(true);
+        requeue(i);
+    };
+    const choose = (i: number) => {
+        if (locked || i >= options.length || !optionsShown) return;
+        if (examMode) setAnswer(i);
+        else if (askConfidence) setPending(i);
+        else submit(i, null);
+    };
+    const confirm = (c: Confidence) => {
+        if (pending !== null && !locked) submit(pending, c);
     };
     const dontKnow = () => {
         if (locked) return;
         const next = setAnswer(DONT_KNOW);
+        setPending(null);
         void record(DONT_KNOW);
         if (examMode) advance(next);
-        else setLocked(true);
+        else {
+            setLocked(true);
+            requeue(DONT_KNOW);
+        }
     };
     const next = () => {
-        if (revealed) advance();
+        if (!optionsShown && !locked) setOptionsShown(true);
+        else if (revealed) advance();
         else if (examMode && chosen !== null) {
             void record(chosen);
             advance();
@@ -402,19 +548,23 @@ export function Quiz({ session }: { session: QuizSession }) {
         if (finished || ending) return;
         const k = e.key.toLowerCase();
         const n = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
-        if (n >= 0 && k.length === 1) choose(n);
+        const c = pending !== null ? ({ s: 'sure', u: 'unsure', g: 'guess' } as Record<string, Confidence>)[k] : undefined;
+        if (c) confirm(c);
+        else if (n >= 0 && k.length === 1) choose(n);
+        else if (k === ' ' && !optionsShown) setOptionsShown(true);
         else if (k === 'enter' || k === 'arrowright' || k === 'n') next();
         else if (k === '?' || k === 'k' || k === 'x') dontKnow();
         else if (k === 'escape') setEnding(true);
         else return;
         e.preventDefault();
-    }, [index, answers, locked, finished, ending]);
+    }, [index, answers, locked, finished, ending, pending, optionsShown, asked]);
 
     if (finished) {
         return (
             <Results
-                session={session}
+                session={{ ...session, asked: finishedAsked }}
                 answers={finished}
+                confidences={finishedConfidences}
                 onRetry={(questions, label) => {
                     const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
                     s.replace({ name: 'quiz', session: { ...session, title: label, asked: buildRetry(questions, seededRandom(seed)), mode: 'retry', seed } });
@@ -426,7 +576,7 @@ export function Quiz({ session }: { session: QuizSession }) {
     const answered = answers.filter((x) => x !== null).length;
     const correct = answers.filter((x, i) => x !== null && x === correctIndexOf(asked[i])).length;
     const stateOf = (i: number) => {
-        if (!revealed) return chosen === i ? 'picked' : '';
+        if (!revealed) return chosen === i || pending === i ? 'picked' : '';
         if (i === right) return 'right';
         return chosen === i ? 'wrong' : 'dim';
     };
@@ -445,10 +595,19 @@ export function Quiz({ session }: { session: QuizSession }) {
                 <p class="topic-label">
                     {(session.topicNames[a.question.topicId] ?? a.question.topicId).toUpperCase()}
                     {a.question.variantGroup ? ' · CALCULATION' : ''}
+                    {repeat[index] ? ' · AGAIN' : ''}
                 </p>
                 <MathText block class="prompt" text={a.question.prompt} />
                 {a.question.diagrams?.prompt ? <QuizDiagram diagram={a.question.diagrams.prompt} /> : null}
-                <div class={optionDiagrams ? 'options diagram-options' : 'options'} role="group" aria-label="Answers">
+                {!optionsShown ? (
+                    <div class="recall-first card">
+                        <p>Think of the answer before you look at the options.</p>
+                        <button class="filled-btn" onClick={() => setOptionsShown(true)} title="Show the options (Space)">
+                            Show the options
+                        </button>
+                    </div>
+                ) : null}
+                <div class={optionDiagrams ? 'options diagram-options' : 'options'} role="group" aria-label="Answers" hidden={!optionsShown}>
                     {options.map((o, i) => {
                         const d = optionDiagrams?.[a.order[i]];
                         return (
@@ -479,6 +638,16 @@ export function Quiz({ session }: { session: QuizSession }) {
                         );
                     })}
                 </div>
+                {pending !== null && !locked ? (
+                    <div class="confidence-row" role="group" aria-label="How sure are you?">
+                        <span class="grow">How sure are you?</span>
+                        {CONFIDENCES.map((c) => (
+                            <button key={c} class="tonal-btn" onClick={() => confirm(c)} title={`${CONFIDENCE_NAMES[c]} (${c[0].toUpperCase()})`}>
+                                {CONFIDENCE_NAMES[c]}
+                            </button>
+                        ))}
+                    </div>
+                ) : null}
                 {revealed ? (
                     <section class={`feedback ${chosen === right ? 'right' : chosen === DONT_KNOW ? 'skipped' : 'wrong'}`} aria-live="polite">
                         <p class="feedback-title">
@@ -494,6 +663,13 @@ export function Quiz({ session }: { session: QuizSession }) {
                                 </>
                             )}
                         </p>
+                        {chosen !== null && chosen !== right && chosen !== DONT_KNOW && whyWrong(a.question, a.order[chosen]) ? (
+                            <div>
+                                <h4>Why not {LETTERS[chosen]}</h4>
+                                <MathText block text={whyWrong(a.question, a.order[chosen])!} />
+                            </div>
+                        ) : null}
+                        {relearn && chosen !== right ? <p class="dim small">This question comes back later in the quiz.</p> : null}
                         {a.question.modelAnswer ? (
                             <div>
                                 <h4>Model answer</h4>
@@ -525,7 +701,10 @@ export function Quiz({ session }: { session: QuizSession }) {
                         {index + 1 >= asked.length ? 'See results' : 'Next'}
                     </button>
                 </div>
-                <p class="keys-hint">1–4 or A–D to answer · Enter for next · ? for Don't know · Esc to end</p>
+                <p class="keys-hint">
+                    1–4 or A–D to answer{askConfidence ? ' · S, U or G for how sure' : ''}
+                    {options_.recallFirst ? ' · Space to show the options' : ''} · Enter for next · ? for Don't know · Esc to end
+                </p>
             </main>
             {ending ? (
                 <Confirm
@@ -548,7 +727,22 @@ export function Quiz({ session }: { session: QuizSession }) {
 
 const VERDICT = { ready: 'Demo-ready', nearly: 'Nearly there', revise: 'Revise and retry' };
 
-function Results({ session, answers, onRetry }: { session: QuizSession; answers: (number | null)[]; onRetry: (questions: StudyQuestion[], label: string) => void }) {
+function Results({
+    session,
+    answers,
+    confidences = [],
+    onRetry,
+}: {
+    session: QuizSession;
+    answers: (number | null)[];
+    confidences?: (Confidence | null)[];
+    onRetry: (questions: StudyQuestion[], label: string) => void;
+}) {
+    const calibration = calibrationOf(
+        session.asked
+            .map((a, i) => ({ confidence: confidences[i] ?? null, correct: answers[i] === correctIndexOf(a) }))
+            .filter((x): x is { confidence: Confidence; correct: boolean } => x.confidence !== null),
+    );
     const s = useServices();
     const score = scoreSession(session.asked, answers, session.topicNames);
     const missed = session.asked.map((a, i) => ({ a, i })).filter(({ a, i }) => answers[i] !== null && answers[i] !== DONT_KNOW && answers[i] !== correctIndexOf(a));
@@ -576,6 +770,11 @@ function Results({ session, answers, onRetry }: { session: QuizSession; answers:
             ) : (
                 <p class="amber">You skipped this (don't know)</p>
             )}
+            {yours !== undefined && whyWrong(a.question, a.order[yours]) ? (
+                <p class="dim small">
+                    Why not: <MathText text={whyWrong(a.question, a.order[yours])!} />
+                </p>
+            ) : null}
             <p class="right-text">
                 Answer: <MathText text={a.question.correct} />
             </p>
@@ -632,6 +831,7 @@ function Results({ session, answers, onRetry }: { session: QuizSession; answers:
                         </div>
                     </>
                 ) : null}
+                {!isCalibrationEmpty(calibration) ? <CalibrationTable calibration={calibration} /> : null}
                 <h3 class="section-title">Missed</h3>
                 {missed.length ? missed.map(({ a, i }) => reviewItem(a, answers[i]!)) : <p class="dim">Nothing missed. Well done.</p>}
                 {skipped.length ? (
@@ -642,5 +842,30 @@ function Results({ session, answers, onRetry }: { session: QuizSession; answers:
                 ) : null}
             </main>
         </div>
+    );
+}
+
+/** How often answers at each confidence level were right. */
+export function CalibrationTable({ calibration }: { calibration: Calibration }) {
+    return (
+        <>
+            <h3 class="section-title">How sure you were</h3>
+            <div class="card topic-table">
+                {CONFIDENCES.filter((c) => calibration[c].total > 0).map((c) => (
+                    <div class="topic-row" key={c}>
+                        <span class="grow">{CONFIDENCE_NAMES[c]}</span>
+                        <span class="bar">
+                            <span style={{ width: `${calibrationPercent(calibration, c)}%` }} />
+                        </span>
+                        <span class="num wide">
+                            {calibration[c].right} / {calibration[c].total} · {calibrationPercent(calibration, c)}%
+                        </span>
+                    </div>
+                ))}
+            </div>
+            {isOverconfident(calibration) ? (
+                <p class="amber small">You got fewer right than you were sure of. Slow down on questions that feel easy.</p>
+            ) : null}
+        </>
     );
 }

@@ -1567,3 +1567,172 @@ input[aria-invalid='true'] {
     gap: 8px;
     align-items: center;
 }
+
+/* Quiz: recall first, confidence, relearning */
+.recall-first {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 0;
+}
+.confidence-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--surface-2);
+}
+textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 12px;
+    width: 100%;
+    resize: vertical;
+}
+
+/* Progress: mastery levels */
+.mastery-bar {
+    display: flex;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--surface-3);
+    margin: 6px 0;
+}
+.mastery-bar > span,
+.swatch {
+    display: inline-block;
+}
+.swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+}
+.m-not-started { background: var(--surface-3); }
+.m-attempted { background: color-mix(in srgb, var(--wrong) 70%, transparent); }
+.m-familiar { background: var(--amber); }
+.m-proficient { background: color-mix(in srgb, var(--right) 60%, transparent); }
+.m-mastered { background: var(--right); }
+.mastery-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.9em;
+}
+.topic-progress {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+.topic-progress:last-child {
+    border-bottom: none;
+}
+
+/* Focus timer */
+.focus-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+    margin-top: 24px;
+}
+.focus-clock {
+    font-size: 5rem;
+    font-weight: 300;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+.num {
+    font-variant-numeric: tabular-nums;
+}
+.parked {
+    margin-bottom: 12px;
+}
+.parked p {
+    margin: 4px 0;
+}
+.focus-dock {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    box-shadow: var(--shadow);
+}
+.focus-dock.break,
+.focus-dock.ready {
+    background: var(--right-bg);
+    color: var(--right);
+}
+.focus-dock.review {
+    background: var(--amber-bg);
+    color: var(--amber);
+}
+.probe-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    background: var(--amber-bg);
+}
+.probe-card.floating {
+    position: fixed;
+    right: 16px;
+    bottom: 64px;
+    z-index: 16;
+    max-width: 380px;
+}
+.focus-alert .icon-btn {
+    color: inherit;
+}
+.big-line {
+    font-size: 1.4rem;
+    margin: 4px 0 12px;
+}
+.day-bars {
+    display: flex;
+    gap: 8px;
+    height: 120px;
+    margin-bottom: 12px;
+}
+.day-bar {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+.day-fill-wrap {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+}
+.day-fill {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    background: var(--primary);
+}
+.day-fill.empty {
+    background: var(--surface-3);
+}
+.topic-row .num.wide {
+    width: auto;
+    min-width: 7.5em;
+    white-space: nowrap;
+}

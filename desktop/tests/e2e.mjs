@@ -69,10 +69,15 @@ try {
     // The length slider: 12 of the sample's 35 questions (19 written, 16 from its memorisation items).
     await page.locator('.count-slider').fill('12');
     ok(await page.getByText('12 of 35').isVisible(), 'the slider sets the number of questions');
+    // Missed questions coming back would change the count; the confidence question stays on (the default).
+    await page.getByRole('switch', { name: /Bring missed questions back/ }).uncheck();
     await page.locator('.screen-heading').click();
     await page.keyboard.press('Enter');
     await page.getByText(/^Question 1 \/ 12$/).waitFor();
     await page.keyboard.press('1');
+    await page.getByText('How sure are you?').waitFor();
+    ok(!(await page.locator('.feedback').count()), 'the answer waits for how sure you are');
+    await page.keyboard.press('s');
     await page.locator('.feedback').waitFor();
     ok(await page.locator('.option.right').count() === 1, 'tutor mode reveals the right answer');
     await shot(page, '05-tutor-feedback');
@@ -91,6 +96,8 @@ try {
             mathSeen = true;
         }
         await page.keyboard.press(String(1 + (i % 4)));
+        await page.getByText('How sure are you?').waitFor();
+        await page.keyboard.press('g');
         // The 12 questions are drawn at random, so also look in the feedback (worked explanations hold most formulas).
         await page.locator('.feedback').waitFor();
         if (!mathSeen && (await page.locator('math').count())) mathSeen = true;
@@ -98,6 +105,7 @@ try {
     }
     ok(mathSeen, 'LaTeX drawn as MathML');
     await page.getByText('Results').first().waitFor();
+    ok(await page.getByText('How sure you were').isVisible(), 'results show how sure you were');
     const res = await page.locator('.results').innerText();
     ok(/1 skipped/.test(res), 'results count the skip separately');
     ok(res.includes('Retry skipped (1)'), 'Retry skipped offered');
@@ -215,9 +223,30 @@ try {
     await dark.keyboard.press('Enter');
     await dark.getByText(/^Question 1 /).waitFor();
     await dark.keyboard.press('2');
+    await dark.getByText('How sure are you?').waitFor();
+    await dark.keyboard.press('u');
     await dark.locator('.feedback').waitFor();
     await shot(dark, '15-dark-quiz');
     ok(true, 'dark theme quiz');
+    // The focus timer keeps running on other screens.
+    await dark.keyboard.press('Escape');
+    await dark.getByRole('button', { name: 'End quiz' }).click();
+    await dark.getByText('Results').first().waitFor();
+    await dark.keyboard.press('Escape');
+    await dark.keyboard.press('Escape');
+    await dark.keyboard.press('Escape');
+    await dark.getByRole('button', { name: /Focus/ }).first().click();
+    await dark.getByText('What will you work on?').waitFor();
+    await dark.getByPlaceholder(/Laplace/).fill('Revise op-amps');
+    await dark.getByRole('button', { name: /^Start 25 minutes$/ }).click();
+    await dark.locator('.focus-clock').waitFor();
+    await shot(dark, '15b-focus');
+    await dark.keyboard.press('Escape');
+    await dark.locator('.focus-dock').waitFor();
+    ok(true, 'the focus timer runs and shows on other screens');
+    await dark.locator('.focus-dock').click();
+    await dark.getByRole('button', { name: 'End session' }).click();
+    await dark.getByText('What will you work on?').waitFor();
 
     // Diagrams: a pack of the sample's diagram questions (a diagram under the prompt, highlight, mask, diagram answers).
     const sample = JSON.parse(readFileSync(join(root, 'public/sample/demo.studypack.json'), 'utf8'));
@@ -237,6 +266,9 @@ try {
     await dg.getByText('Question packs').waitFor();
     await dg.keyboard.press('q');
     await dg.getByText('New quiz').waitFor();
+    await dg.getByRole('switch', { name: /Bring missed questions back/ }).uncheck();
+    await dg.getByRole('switch', { name: /Say how sure you are/ }).uncheck();
+    await dg.locator('.screen-heading').click();
     await dg.keyboard.press('Enter');
     let prompts = 0;
     let answerSets = 0;

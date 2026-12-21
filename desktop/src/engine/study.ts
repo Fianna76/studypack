@@ -16,6 +16,7 @@
  * - `parseMath` / `mathToPlain` split text into text and formulas, and read formulas aloud as plain text.
  */
 
+import { AGAIN, type Confidence, DUE_LIMIT, dueCount, dueQuestions, grade, interleave, isKnown, reviewed } from './recall.ts';
 import { checkView, readDiagram, readView, type Diagram, type QuestionDiagrams } from './diagram.ts';
 import {
     CALCULATION_TAG,
@@ -79,7 +80,25 @@ export type StudyQuestion = {
     diagrams?: QuestionDiagrams;
     /** The memorisation item the question tests (generated questions always have one). */
     memoriseId?: string;
+    /** Why each distractor is wrong, in the same order as `distractors` (shown after that option is chosen). */
+    distractorWhy?: string[];
+    /** What the question tests: 'recall', 'understand', 'apply' or 'process'. */
+    level?: string;
 };
+
+export const LEVEL_RECALL = 'recall';
+export const LEVELS = [LEVEL_RECALL, 'understand', 'apply', 'process'];
+
+/** Asks for understanding, application or a process rather than a remembered fact. */
+export function testsUnderstanding(q: StudyQuestion): boolean {
+    return !!q.level && q.level !== LEVEL_RECALL;
+}
+
+/** Why the answer at `answerIndex` (into answersOf: 0 is right) is wrong, if the pack says. */
+export function whyWrong(q: StudyQuestion, answerIndex: number): string | null {
+    if (answerIndex <= 0) return null;
+    return q.distractorWhy?.[answerIndex - 1] || null;
+}
 
 /** `diagrams` is the pack's diagram list (optional; packs from before diagrams have none). */
 export type StudyPack = {
@@ -519,6 +538,19 @@ export function parsePack(input: string | unknown): PackParseResult {
             const memoriseId = str(q.memorise);
             if (memoriseId && !memoriseIds.has(memoriseId))
                 warn(`"memorise" names "${memoriseId}", which is not in the "memorise" list; the link is ignored.`, 'questions[].memorise');
+            let distractorWhy: string[] | undefined;
+            if (q.distractorWhy !== undefined) {
+                const why = Array.isArray(q.distractorWhy)
+                    ? q.distractorWhy.map((d: unknown) => (typeof d === 'string' ? d.trim() : ''))
+                    : [];
+                if (why.length === 3 && why.every((d: string) => !!d)) distractorWhy = why;
+                else warn('"distractorWhy" needs 3 non-empty entries, one per distractor; it is ignored.', 'questions[].distractorWhy');
+            }
+            let level: string | undefined = str(q.level)?.toLowerCase();
+            if (level && !LEVELS.includes(level)) {
+                warn(`"level" should be one of ${LEVELS.join(', ')}; "${level}" is ignored.`, 'questions[].level');
+                level = undefined;
+            }
             questions.push({
                 packId: info.id,
                 id,
@@ -535,6 +567,8 @@ export function parsePack(input: string | unknown): PackParseResult {
                 tags: [...new Set(strList(q.tags) ?? [])],
                 ...(qDiagrams ? { diagrams: qDiagrams } : {}),
                 ...(memoriseId && memoriseIds.has(memoriseId) ? { memoriseId } : {}),
+                ...(distractorWhy ? { distractorWhy } : {}),
+                ...(level ? { level } : {}),
             });
         });
     }
@@ -649,10 +683,14 @@ export type StudyHistory = {
     lastCorrect: boolean | null;
     /** Times answered "Don't know" since last answered right: above 0 means marked for revision. */
     dontKnow: number;
+    /** Days until predicted recall falls to 90 % (see recall.ts); 0 or missing before the first review. */
+    stability?: number;
+    /** 1 (easy) to 10 (hard); 0 or missing before the first review. */
+    difficulty?: number;
 };
 
 export function emptyHistory(): StudyHistory {
-    return { seen: 0, wrong: 0, lastAt: 0, lastCorrect: null, dontKnow: 0 };
+    return { seen: 0, wrong: 0, lastAt: 0, lastCorrect: null, dontKnow: 0, stability: 0, difficulty: 0 };
 }
 
 /** Marked for revision: answered "Don't know" and not answered right since. Separate from `wrong` (weak spots). */
@@ -669,9 +707,12 @@ export function recordAnswer(
     correct: boolean,
     tutorMode: boolean,
     now: number,
+    /** How sure the user said they were, if asked: guesses come back sooner, sure answers later. */
+    confidence?: Confidence | null,
 ): StudyHistory {
     const cur = h ?? emptyHistory();
     return {
+        ...reviewed(cur, grade(correct, confidence, isKnown(cur)), now),
         seen: cur.seen + 1,
         wrong: !correct ? cur.wrong + 1 : tutorMode ? Math.max(0, cur.wrong - 1) : cur.wrong,
         lastAt: now,
@@ -685,6 +726,7 @@ export function recordDontKnow(h: StudyHistory | undefined, now: number): StudyH
     const cur = h ?? emptyHistory();
     return {
         ...cur,
+        ...reviewed(cur, AGAIN, now),
         seen: cur.seen + 1,
         dontKnow: cur.dontKnow + 1,
         lastAt: now,
@@ -701,9 +743,18 @@ export type HistoryMap = Record<string, StudyHistory | undefined>;
  * What a session asks. Setup offers 'mixed' (a number of questions chosen with a slider, spread across topics), 'weak'
  * and 'revise'; the fixed lengths remain for sessions saved before the slider.
  */
-export type StudyLength = 'mixed' | 'warmup' | 'bench' | 'mock' | 'everything' | 'weak' | 'revise' | 'unanswered';
-/** The choices on the setup screen. */
-export const SETUP_LENGTHS: StudyLength[] = ['mixed', 'weak', 'revise', 'unanswered'];
+export type StudyLength =
+    | 'mixed'
+    | 'warmup'
+    | 'bench'
+    | 'mock'
+    | 'everything'
+    | 'weak'
+    | 'revise'
+    | 'unanswered'
+    | 'due';
+/** The choices on the setup screen. 'due': questions whose predicted recall has dropped below 90 %. */
+export const SETUP_LENGTHS: StudyLength[] = ['due', 'mixed', 'weak', 'revise', 'unanswered'];
 /** Where the slider starts: 20 questions, or all of them if there are fewer. */
 export const DEFAULT_COUNT = 20;
 export const STUDY_LENGTHS: StudyLength[] = [
@@ -715,6 +766,7 @@ export const STUDY_LENGTHS: StudyLength[] = [
     'weak',
     'revise',
     'unanswered',
+    'due',
 ];
 export const LENGTH_COUNT: Record<StudyLength, number | null> = {
     mixed: null,
@@ -725,6 +777,7 @@ export const LENGTH_COUNT: Record<StudyLength, number | null> = {
     weak: 25,
     revise: 45,
     unanswered: null,
+    due: 30, // DUE_LIMIT in recall.ts (a literal: the modules import each other)
 };
 
 /** "Don't know": the question was skipped, not answered. */
@@ -834,8 +887,10 @@ export function sessionSize(
     history: HistoryMap,
     /** The number of questions for 'mixed' (the slider); all when omitted. */
     count?: number,
+    now: number = Date.now(),
 ): number {
     const slots = slotsOf(pool);
+    if (length === 'due') return Math.min(DUE_LIMIT, dueCount(pool, history, now));
     const limit = (length === 'mixed' ? count : LENGTH_COUNT[length]) ?? slots.length;
     if (length === 'weak')
         return Math.min(limit, slots.filter((s) => s.some((q) => wrongOf(history, q) > 0)).length);
@@ -865,10 +920,15 @@ export function buildSession(
     rand: () => number,
     /** The number of questions for 'mixed' (the slider); all when omitted. */
     count?: number,
+    now: number = Date.now(),
+    /** Interleave topics so the same one never comes twice in a row (always for 'due'). */
+    mixTopics = false,
 ): AskedQuestion[] {
     const slots = slotsOf(pool);
     let chosen: StudyQuestion[];
-    if (length === 'everything') {
+    if (length === 'due') {
+        chosen = dueQuestions(pool, history, now, rand);
+    } else if (length === 'everything') {
         chosen = shuffled(
             slots.map((s) => pick(s, rand)),
             rand,
@@ -909,7 +969,8 @@ export function buildSession(
             rand,
         );
     }
-    return chosen.map((q) => shuffleAnswers(q, rand));
+    const asked = chosen.map((q) => shuffleAnswers(q, rand));
+    return mixTopics || length === 'due' ? interleave(asked) : asked;
 }
 
 /** A session over exactly `questions` (retry missed / retry skipped): new order, new answer order, no variant swapping. */

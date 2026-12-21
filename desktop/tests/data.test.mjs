@@ -37,6 +37,27 @@ const packJson = (version = '1.0.0', ids = ['a-1', 'a-2', 'b-1', 'b-2'], notes =
     });
 const never = { replacePack: async () => assert.fail('asked to replace'), chooseModule: async () => assert.fail('asked for a module') };
 
+test('an answer updates history and is logged; focus blocks are kept', async () => {
+    const { db } = await setup();
+    await db.recordAnswer('p/q1', (h) => ({ ...(h ?? { seen: 0, wrong: 0, lastAt: 0, lastCorrect: null, dontKnow: 0 }), seen: 1 }), {
+        packId: 'p',
+        questionId: 'q1',
+        answeredAt: 5,
+        correct: true,
+        confidence: 'sure',
+    });
+    assert.equal((await db.history())['p/q1'].seen, 1);
+    const answers = await db.answers();
+    assert.equal(answers.length, 1);
+    assert.equal(answers[0].confidence, 'sure');
+    assert.equal(answers[0].source, 'quiz');
+    await db.saveFocusBlock({
+        startedAt: 1, endedAt: 2, plannedMinutes: 25, workedMinutes: 25, task: 't', plan: '', finished: 'yes', parkNote: null,
+        sound: 'silence', experiment: false, probesOnTask: 1, probesOffTask: 0, probesPhone: 0,
+    });
+    assert.equal((await db.focusBlocks())[0].workedMinutes, 25);
+});
+
 test('identifies files by their first bytes', () => {
     assert.equal(sniff(samplePdf(), 'x.bin'), 'pdf');
     assert.equal(sniff(text('﻿  {"a":1}'), 'x.bin'), 'pack');
