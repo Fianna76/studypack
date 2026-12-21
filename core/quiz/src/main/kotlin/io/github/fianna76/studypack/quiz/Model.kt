@@ -68,6 +68,13 @@ data class Question(
     val diagrams: QuestionDiagrams? = null,
     /** The memorisation item this question tests, if any (generated questions always have one). */
     val memoriseId: String? = null,
+    /**
+     * Why each distractor is wrong, in the same order as [distractors] (the pack's `distractorWhy`); `null` when the
+     * pack doesn't say. Shown after a wrong answer, under the explanation of the right one.
+     */
+    val distractorWhy: List<String>? = null,
+    /** What the question asks of the user (`recall`, `understand`, `apply` or `process`), if the pack says. */
+    val level: String? = null,
 ) {
     val key: QuestionKey get() = QuestionKey(packId, id)
 
@@ -85,12 +92,20 @@ data class Question(
     /** The four answer texts in pack order: the correct answer first, then the distractors. */
     val answers: List<String> get() = listOf(correct) + distractors
 
+    /** Why the answer at [answerIndex] (an index into [answers]) is wrong, if the pack says; `null` for the correct one. */
+    fun whyWrong(answerIndex: Int): String? = if (answerIndex <= 0) null else distractorWhy?.getOrNull(answerIndex - 1)
+
+    /** Asks for more than recall of a fact: understanding, applying or following a process. */
+    val testsUnderstanding: Boolean get() = level != null && level != LEVEL_RECALL
+
     companion object {
         /** Tag for questions asked in a real demo or viva; it gets its own filter chip. */
         const val DEMO_ASKED_TAG = "demo-asked"
         const val MEMORISATION_TAG = "memorisation"
         const val CALCULATION_TAG = "calculation"
         const val DIAGRAM_TAG = "diagram"
+        const val LEVEL_RECALL = "recall"
+        val LEVELS = listOf(LEVEL_RECALL, "understand", "apply", "process")
     }
 }
 
@@ -102,6 +117,10 @@ data class QuestionHistory(
     val lastCorrect: Boolean? = null,
     /** Times skipped with "Don't know" since last answered right: above 0 means marked for revision. */
     val skipped: Int = 0,
+    /** Spaced review ([Recall]): days until predicted recall falls to 90 %; 0 before the first review. */
+    val stability: Double = 0.0,
+    /** Spaced review ([Recall]): how hard the question is for this user, 1 to 10; 0 before the first review. */
+    val difficulty: Double = 0.0,
 ) {
     /** Skipped with "Don't know" and not answered right since. Separate from [wrong] (weak spots). */
     val isMarkedForRevision: Boolean get() = skipped > 0
@@ -111,7 +130,10 @@ data class QuestionHistory(
      * to [wrong]; in tutor mode a right answer takes 1 off (never below 0); [seen] always goes up.
      * A right answer also clears the revision mark left by skipping.
      */
-    fun record(correct: Boolean, tutorMode: Boolean, now: Long): QuestionHistory = copy(
+    fun record(correct: Boolean, tutorMode: Boolean, now: Long, confidence: Confidence? = null): QuestionHistory = reviewed(
+        Recall.grade(correct, confidence, known = stability >= 1.0 && lastCorrect == true),
+        now,
+    ).copy(
         seen = seen + 1,
         wrong = when {
             !correct -> wrong + 1
@@ -124,10 +146,17 @@ data class QuestionHistory(
     )
 
     /** Records a "Don't know": marks the question for revision without counting it as wrong. */
-    fun recordSkip(now: Long): QuestionHistory = copy(
+    fun recordSkip(now: Long): QuestionHistory = reviewed(Recall.AGAIN, now).copy(
         seen = seen + 1,
         skipped = skipped + 1,
         lastSeenAt = now,
         lastCorrect = false,
     )
+
+    /** The memory state after a review graded [grade] at [now] (see [Recall.review]). */
+    private fun reviewed(grade: Int, now: Long): QuestionHistory {
+        val elapsed = lastSeenAt?.let { (now - it).toDouble() / Recall.DAY_MS } ?: 0.0
+        val (s, d) = Recall.review(stability, difficulty, grade, elapsed)
+        return copy(stability = s, difficulty = d)
+    }
 }

@@ -1,5 +1,6 @@
 package io.github.fianna76.studypack.data
 
+import io.github.fianna76.studypack.data.db.AnswerLogEntity
 import io.github.fianna76.studypack.data.db.ModuleEntity
 import io.github.fianna76.studypack.data.db.NoteFileEntity
 import io.github.fianna76.studypack.data.db.PackEntity
@@ -11,6 +12,8 @@ import io.github.fianna76.studypack.data.db.SessionResultEntity
 import io.github.fianna76.studypack.data.db.StudyPackDatabase
 import io.github.fianna76.studypack.data.db.TopicEntity
 import io.github.fianna76.studypack.data.files.NoteFileStore
+import io.github.fianna76.studypack.quiz.Calibration
+import io.github.fianna76.studypack.quiz.Confidence
 import io.github.fianna76.studypack.quiz.Diagram
 import io.github.fianna76.studypack.quiz.Diagrams
 import io.github.fianna76.studypack.quiz.Memorise
@@ -89,6 +92,11 @@ data class QuizContent(
 
 @Serializable
 private data class TopicScoreRecord(val topicId: String, val correct: Int, val answered: Int)
+
+/** Where an answer was given, for the answer log. */
+const val SOURCE_QUIZ = "quiz"
+const val SOURCE_ALARM = "alarm"
+const val SOURCE_REELS = "reels"
 
 /** The single source of truth for packs, notes, history and session results. */
 class StudyRepository(
@@ -188,17 +196,41 @@ class StudyRepository(
     fun observeHistory(packIds: Collection<String>): Flow<Map<QuestionKey, QuestionHistory>> =
         stats.observeStats(packIds).map { list -> list.associate { it.key() to it.toHistory() } }
 
-    /** Updates a question's history with one answer (see [QuestionHistory.record]). */
-    suspend fun recordAnswer(key: QuestionKey, correct: Boolean, tutorMode: Boolean) =
-        updateHistory(key) { it.record(correct, tutorMode, clock()) }
+    /**
+     * Updates a question's history with one answer (see [QuestionHistory.record]), and logs it with its [confidence]
+     * and [source] (`quiz`, `alarm` or `reels`) for the calibration view and the focus dashboard.
+     */
+    suspend fun recordAnswer(
+        key: QuestionKey,
+        correct: Boolean,
+        tutorMode: Boolean,
+        confidence: Confidence? = null,
+        source: String = SOURCE_QUIZ,
+    ) {
+        val now = clock()
+        updateHistory(key) { it.record(correct, tutorMode, now, confidence) }
+        stats.insertAnswer(AnswerLogEntity(0, key.packId, key.questionId, now, correct, confidence?.name, source))
+    }
 
     /** Records a "Don't know": the question is marked for revision, not counted as wrong. */
     suspend fun recordSkip(key: QuestionKey) = updateHistory(key) { it.recordSkip(clock()) }
 
+    /** Answers given with a confidence rating in [packIds]: how often "sure", "unsure" and guesses were right. */
+    fun observeCalibration(packIds: Collection<String>): Flow<Calibration> =
+        stats.observeRatedAnswers(packIds).map { rows ->
+            Calibration.of(rows.mapNotNull { row -> Confidence.of(row.confidence)?.let { it to row.correct } })
+        }
+
+    /** Every answer logged since [since] (epoch ms). */
+    fun observeAnswersSince(since: Long): Flow<List<AnswerLogEntity>> = stats.observeAnswersSince(since)
+
     private suspend fun updateHistory(key: QuestionKey, change: (QuestionHistory) -> QuestionHistory) {
         val updated = change(stats.stat(key.packId, key.questionId)?.toHistory() ?: QuestionHistory())
         stats.upsertStat(
-            QuestionStatEntity(key.packId, key.questionId, updated.seen, updated.wrong, updated.lastSeenAt, updated.lastCorrect, updated.skipped),
+            QuestionStatEntity(
+                key.packId, key.questionId, updated.seen, updated.wrong, updated.lastSeenAt, updated.lastCorrect, updated.skipped,
+                updated.stability, updated.difficulty,
+            ),
         )
     }
 
@@ -291,6 +323,8 @@ class StudyRepository(
                     tags = q.tags,
                     diagramJson = q.diagrams?.let(Diagrams::encode),
                     memoriseId = q.memoriseId,
+                    distractorWhy = q.distractorWhy.orEmpty(),
+                    level = q.level,
                 )
             },
             diagrams = pack.diagrams.mapIndexed { i, d -> DiagramEntity(info.id, d.id, i, Diagrams.encode(d)) },
@@ -327,7 +361,7 @@ class StudyRepository(
 
     private fun QuestionStatEntity.key() = QuestionKey(packId, questionId)
 
-    private fun QuestionStatEntity.toHistory() = QuestionHistory(seen, wrong, lastSeenAt, lastCorrect, skipped)
+    private fun QuestionStatEntity.toHistory() = QuestionHistory(seen, wrong, lastSeenAt, lastCorrect, skipped, stability, difficulty)
 
     private fun QuestionEntity.toQuestion() = Question(
         packId = packId,
@@ -345,5 +379,7 @@ class StudyRepository(
         tags = tags,
         diagrams = Diagrams.decodeQuestion(diagramJson),
         memoriseId = memoriseId,
+        distractorWhy = distractorWhy.takeIf { it.size == distractors.size },
+        level = level,
     )
 }

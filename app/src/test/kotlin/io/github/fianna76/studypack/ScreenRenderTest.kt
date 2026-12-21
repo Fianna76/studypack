@@ -179,6 +179,7 @@ class ScreenRenderTest {
                 ),
                 guard = io.github.fianna76.studypack.alarm.GuardSettings(enabled = true),
                 packs = alarmPacks,
+                reels = io.github.fianna76.studypack.reels.ReelsSettings(enabled = true, graceMinutes = 15),
             ),
             readiness = io.github.fianna76.studypack.alarm.AlarmReadiness(notificationAccess = true),
             nextPhoneAlarm = io.github.fianna76.studypack.alarm.NextPhoneAlarm(System.currentTimeMillis() + 9 * 3_600_000L, "com.google.android.deskclock", "Clock"),
@@ -232,6 +233,33 @@ class ScreenRenderTest {
         io.github.fianna76.studypack.ui.alarm.ChallengeContent(
             challenge(answer = null, finished = true).copy(question = null),
             {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun reelsChallenge() = capture("reels_challenge") {
+        io.github.fianna76.studypack.ui.alarm.ChallengeContent(
+            challenge(answer = null).copy(label = "Instagram Reels"),
+            {}, {}, {}, {}, {},
+            now = 1_765_090_800_000,
+            mode = io.github.fianna76.studypack.ui.alarm.ChallengeMode.Reels(10),
+        )
+    }
+
+    @Test
+    fun reelsSettings() = capture("reels_settings") {
+        io.github.fianna76.studypack.ui.alarm.AlarmEditContent(
+            state = io.github.fianna76.studypack.ui.alarm.AlarmEditUiState(
+                loaded = true,
+                reels = true,
+                form = io.github.fianna76.studypack.ui.alarm.AlarmForm(
+                    rules = io.github.fianna76.studypack.alarm.ChallengeRules(listOf("ee5105-ecg-amp"), requiredCorrect = 3),
+                    graceMinutes = 15,
+                    intervalMinutes = 10,
+                ),
+                packs = alarmPacks,
+            ),
+            actions = io.github.fianna76.studypack.ui.alarm.AlarmEditActions(),
         )
     }
 

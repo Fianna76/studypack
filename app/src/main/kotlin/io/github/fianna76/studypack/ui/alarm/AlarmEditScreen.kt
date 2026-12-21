@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.alarm.ChallengeRules
 import io.github.fianna76.studypack.data.PackChoice
+import io.github.fianna76.studypack.reels.ReelsSettings
 import io.github.fianna76.studypack.ui.components.BackButton
 import io.github.fianna76.studypack.ui.components.ConfirmDelete
 import io.github.fianna76.studypack.ui.components.SectionHeader
@@ -106,6 +107,7 @@ fun AlarmEditContent(state: AlarmEditUiState, actions: AlarmEditActions) {
                     Text(
                         stringResource(
                             when {
+                                state.reels -> R.string.reels_rules
                                 state.guard -> R.string.alarms_guard_rules
                                 state.existing -> R.string.alarm_edit_title
                                 else -> R.string.alarm_new_title
@@ -136,7 +138,32 @@ fun AlarmEditContent(state: AlarmEditUiState, actions: AlarmEditActions) {
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!state.guard) {
+            if (state.reels) {
+                Text(stringResource(R.string.reels_rules_intro), style = MaterialTheme.typography.bodyMedium)
+                SectionHeader(stringResource(R.string.reels_time_section), Modifier.padding(horizontal = 0.dp))
+                Stepper(
+                    label = pluralStringResource(R.plurals.reels_grace_label, form.graceMinutes, form.graceMinutes),
+                    value = form.graceMinutes,
+                    min = 0,
+                    max = ReelsSettings.MAX_MINUTES,
+                    onChange = { v -> actions.onEdit { it.copy(graceMinutes = v) } },
+                    step = ::minuteStep,
+                )
+                Stepper(
+                    label = pluralStringResource(R.plurals.reels_interval_label, form.intervalMinutes, form.intervalMinutes),
+                    value = form.intervalMinutes,
+                    min = 1,
+                    max = ReelsSettings.MAX_MINUTES,
+                    onChange = { v -> actions.onEdit { it.copy(intervalMinutes = v) } },
+                    step = ::minuteStep,
+                )
+                Text(
+                    stringResource(R.string.reels_time_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider()
+            } else if (!state.guard) {
                 TimeField(form.hour, form.minute) { h, m -> actions.onEdit { it.copy(hour = h, minute = m) } }
                 DayChips(form.days) { days -> actions.onEdit { it.copy(days = days) } }
                 OutlinedTextField(
@@ -150,13 +177,16 @@ fun AlarmEditContent(state: AlarmEditUiState, actions: AlarmEditActions) {
             } else {
                 Text(stringResource(R.string.alarms_guard_rules_intro), style = MaterialTheme.typography.bodyMedium)
             }
-            RulesEditor(form.rules, state.packs, actions)
-            HorizontalDivider()
-            SoundPicker(
-                sound = form.sound,
-                hint = stringResource(if (state.guard) R.string.alarm_sound_guard_hint else R.string.alarm_sound_hint),
-                onChange = { sound -> actions.onEdit { it.copy(sound = sound) } },
-            )
+            RulesEditor(form.rules, state.packs, actions, reels = state.reels)
+            if (state.reels) ReelsHabitEditor(form, actions)
+            if (!state.reels) {
+                HorizontalDivider()
+                SoundPicker(
+                    sound = form.sound,
+                    hint = stringResource(if (state.guard) R.string.alarm_sound_guard_hint else R.string.alarm_sound_hint),
+                    onChange = { sound -> actions.onEdit { it.copy(sound = sound) } },
+                )
+            }
         }
     }
     if (confirmDelete) {
@@ -230,8 +260,8 @@ private fun DayChips(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
 }
 
 @Composable
-private fun RulesEditor(rules: ChallengeRules, packs: List<PackChoice>, actions: AlarmEditActions) {
-    SectionHeader(stringResource(R.string.alarm_turn_off_section), Modifier.padding(horizontal = 0.dp))
+private fun RulesEditor(rules: ChallengeRules, packs: List<PackChoice>, actions: AlarmEditActions, reels: Boolean = false) {
+    SectionHeader(stringResource(if (reels) R.string.reels_unlock_section else R.string.alarm_turn_off_section), Modifier.padding(horizontal = 0.dp))
     Stepper(
         label = pluralStringResource(R.plurals.alarm_required_right, rules.requiredCorrect, rules.requiredCorrect),
         value = rules.requiredCorrect,
@@ -239,7 +269,7 @@ private fun RulesEditor(rules: ChallengeRules, packs: List<PackChoice>, actions:
         onChange = { v -> actions.onEditRules { it.copy(requiredCorrect = v) } },
     )
     SwitchRow(
-        label = stringResource(R.string.alarm_wrong_switch),
+        label = stringResource(if (reels) R.string.reels_wrong_switch else R.string.alarm_wrong_switch),
         checked = rules.maxWrong > 0,
         onChange = { on -> actions.onEditRules { it.copy(maxWrong = if (on) DEFAULT_MAX_WRONG else 0) } },
     )
@@ -252,7 +282,13 @@ private fun RulesEditor(rules: ChallengeRules, packs: List<PackChoice>, actions:
         )
     }
     Text(
-        stringResource(if (rules.maxWrong > 0) R.string.alarm_rules_hint_wrong else R.string.alarm_rules_hint),
+        stringResource(
+            when {
+                reels -> if (rules.maxWrong > 0) R.string.reels_rules_hint_wrong else R.string.reels_rules_hint
+                rules.maxWrong > 0 -> R.string.alarm_rules_hint_wrong
+                else -> R.string.alarm_rules_hint
+            },
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -294,10 +330,18 @@ private fun RulesEditor(rules: ChallengeRules, packs: List<PackChoice>, actions:
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, min: Int, onChange: (Int) -> Unit) {
+private fun Stepper(
+    label: String,
+    value: Int,
+    min: Int,
+    onChange: (Int) -> Unit,
+    max: Int = ChallengeRules.MAX_COUNT,
+    /** The next value up (or down): one at a time unless given. */
+    step: (value: Int, up: Boolean) -> Int = { v, up -> if (up) v + 1 else v - 1 },
+) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onChange(value - 1) }, enabled = value > min) {
+        OutlinedButton(onClick = { onChange(step(value, false).coerceIn(min, max)) }, enabled = value > min) {
             Icon(painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.alarm_fewer))
         }
         Text(
@@ -305,7 +349,7 @@ private fun Stepper(label: String, value: Int, min: Int, onChange: (Int) -> Unit
             style = MaterialTheme.typography.titleLarge.tabular,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
-        OutlinedButton(onClick = { onChange(value + 1) }, enabled = value < ChallengeRules.MAX_COUNT) {
+        OutlinedButton(onClick = { onChange(step(value, true).coerceIn(min, max)) }, enabled = value < max) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.alarm_more))
         }
     }
@@ -334,5 +378,60 @@ private fun CheckRow(label: String, detail: String?, state: ToggleableState, onC
     }
 }
 
+/** Minutes go up one at a time to 10, then five at a time. */
+private fun minuteStep(value: Int, up: Boolean): Int = when {
+    up -> if (value < 10) value + 1 else value + 5
+    else -> if (value <= 10) value - 1 else value - 5
+}
+
 private const val LABEL_LIMIT = 60
 private const val DEFAULT_MAX_WRONG = 5
+
+/** The Reels lock's habit-breaking parts: the pause, the rising cost of unlocking, the cooldown and format rotation. */
+@Composable
+private fun ReelsHabitEditor(form: AlarmForm, actions: AlarmEditActions) {
+    HorizontalDivider()
+    SectionHeader(stringResource(R.string.reels_habit_section), Modifier.padding(horizontal = 0.dp))
+    SwitchRow(
+        label = stringResource(R.string.reels_pause_switch),
+        checked = form.pauseEnabled,
+        onChange = { on -> actions.onEdit { it.copy(pauseEnabled = on) } },
+    )
+    if (form.pauseEnabled) {
+        Stepper(
+            label = pluralStringResource(R.plurals.reels_pause_seconds, form.pauseSeconds, form.pauseSeconds),
+            value = form.pauseSeconds,
+            min = 3,
+            max = 30,
+            onChange = { v -> actions.onEdit { it.copy(pauseSeconds = v) } },
+        )
+    }
+    Text(stringResource(R.string.reels_pause_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Stepper(
+        label = pluralStringResource(R.plurals.reels_extra_label, form.extraPerUnlock, form.extraPerUnlock),
+        value = form.extraPerUnlock,
+        min = 0,
+        max = 10,
+        onChange = { v -> actions.onEdit { it.copy(extraPerUnlock = v) } },
+    )
+    Stepper(
+        label = if (form.cooldownMinutes == 0) {
+            stringResource(R.string.reels_cooldown_none)
+        } else {
+            pluralStringResource(R.plurals.reels_cooldown_label, form.cooldownMinutes, form.cooldownMinutes)
+        },
+        value = form.cooldownMinutes,
+        min = 0,
+        max = ReelsSettings.MAX_MINUTES,
+        onChange = { v -> actions.onEdit { it.copy(cooldownMinutes = v) } },
+        step = ::minuteStep,
+    )
+    Text(stringResource(R.string.reels_cost_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SwitchRow(
+        label = stringResource(R.string.reels_rotate_switch),
+        checked = form.rotateFormats,
+        onChange = { on -> actions.onEdit { it.copy(rotateFormats = on) } },
+    )
+    Text(stringResource(R.string.reels_rotate_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.reels_tomorrow_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+}

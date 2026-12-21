@@ -13,6 +13,8 @@ import io.github.fianna76.studypack.alarm.AlarmStore
 import io.github.fianna76.studypack.alarm.ChallengeRules
 import io.github.fianna76.studypack.alarm.QuizAlarm
 import io.github.fianna76.studypack.data.PackChoice
+import io.github.fianna76.studypack.reels.ReelsSettings
+import io.github.fianna76.studypack.reels.ReelsStore
 import io.github.fianna76.studypack.ui.navigation.AlarmEditRoute
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,12 +34,24 @@ data class AlarmForm(
     val rules: ChallengeRules = ChallengeRules(),
     /** What StudyPack plays (`null`: the phone's default alarm sound). */
     val sound: AlarmSound? = null,
+    /** The Reels lock only: free Reels minutes each day. */
+    val graceMinutes: Int = ReelsSettings.DEFAULT_GRACE,
+    /** The Reels lock only: Reels minutes each round of questions unlocks. */
+    val intervalMinutes: Int = ReelsSettings.DEFAULT_INTERVAL,
+    /** The Reels lock only: the breathing pause, rising unlock cost, cooldown and format rotation. */
+    val pauseEnabled: Boolean = true,
+    val pauseSeconds: Int = ReelsSettings.DEFAULT_PAUSE,
+    val extraPerUnlock: Int = ReelsSettings.DEFAULT_EXTRA,
+    val cooldownMinutes: Int = 0,
+    val rotateFormats: Boolean = true,
 )
 
 data class AlarmEditUiState(
     val loaded: Boolean = false,
     /** Editing the guard's rules for other apps' alarms (no time, days or label). */
     val guard: Boolean = false,
+    /** Editing the Instagram Reels lock (time limits and questions; no time, days, label or sound). */
+    val reels: Boolean = false,
     /** An existing alarm (it can be deleted). */
     val existing: Boolean = false,
     val form: AlarmForm = AlarmForm(),
@@ -51,18 +65,31 @@ class AlarmEditViewModel(
     private val store: AlarmStore,
     private val scheduler: AlarmScheduler,
     packs: Flow<List<PackChoice>>,
+    private val reelsStore: ReelsStore? = null,
 ) : ViewModel() {
 
-    private val state = MutableStateFlow(AlarmEditUiState(guard = route.guard))
+    private val state = MutableStateFlow(AlarmEditUiState(guard = route.guard, reels = route.reels))
 
     val uiState: StateFlow<AlarmEditUiState> = combine(state, packs) { state, packs -> state.copy(packs = packs) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmEditUiState(guard = route.guard))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AlarmEditUiState(guard = route.guard, reels = route.reels))
 
     private var original: QuizAlarm? = null
 
     init {
         viewModelScope.launch {
             val form = when {
+                route.reels -> (reelsStore?.currentSettings() ?: ReelsSettings()).let {
+                    AlarmForm(
+                        rules = it.rules,
+                        graceMinutes = it.graceMinutes,
+                        intervalMinutes = it.intervalMinutes,
+                        pauseEnabled = it.pauseEnabled,
+                        pauseSeconds = it.pauseSeconds,
+                        extraPerUnlock = it.extraPerUnlock,
+                        cooldownMinutes = it.cooldownMinutes,
+                        rotateFormats = it.rotateFormats,
+                    )
+                }
                 route.guard -> store.currentGuard().let { AlarmForm(rules = it.rules, sound = it.sound) }
                 route.alarmId != null -> store.alarm(route.alarmId)?.also { original = it }?.let {
                     AlarmForm(it.hour, it.minute, it.days, it.label, it.rules, it.sound)
@@ -98,7 +125,23 @@ class AlarmEditViewModel(
     fun save() {
         val form = state.value.form
         viewModelScope.launch {
-            if (route.guard) {
+            if (route.reels) {
+                reelsStore?.let { store ->
+                    // Looser settings wait until tomorrow; the Alarms screen says so.
+                    store.saveSettings(
+                        store.currentSettings().copy(
+                            graceMinutes = form.graceMinutes,
+                            intervalMinutes = form.intervalMinutes,
+                            rules = form.rules,
+                            pauseEnabled = form.pauseEnabled,
+                            pauseSeconds = form.pauseSeconds,
+                            extraPerUnlock = form.extraPerUnlock,
+                            cooldownMinutes = form.cooldownMinutes,
+                            rotateFormats = form.rotateFormats,
+                        ),
+                    )
+                }
+            } else if (route.guard) {
                 store.saveGuard(store.currentGuard().copy(rules = form.rules, sound = form.sound))
             } else {
                 val saved = store.save(
@@ -133,7 +176,7 @@ class AlarmEditViewModel(
         fun factory(route: AlarmEditRoute): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as StudyPackApplication).container
-                AlarmEditViewModel(route, container.alarmStore, container.alarmScheduler, container.repository.observeAllPacks())
+                AlarmEditViewModel(route, container.alarmStore, container.alarmScheduler, container.repository.observeAllPacks(), container.reelsStore)
             }
         }
     }

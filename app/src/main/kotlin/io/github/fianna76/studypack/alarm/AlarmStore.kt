@@ -19,7 +19,7 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 
 /** Quiz alarms, the guard for other apps' alarms, and the alarm ringing now, in their own DataStore file. */
-class AlarmStore(private val dataStore: DataStore<Preferences>) {
+class AlarmStore(private val dataStore: DataStore<Preferences>) : ChallengeSource {
 
     private val prefs: Flow<Preferences> = dataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
@@ -29,7 +29,7 @@ class AlarmStore(private val dataStore: DataStore<Preferences>) {
 
     val guard: Flow<GuardSettings> = prefs.map { it.decode(GUARD, GuardSettings.serializer()) ?: GuardSettings() }.distinctUntilChanged()
 
-    val active: Flow<ActiveAlarm?> = prefs.map { it.decode(ACTIVE, ActiveAlarm.serializer()) }.distinctUntilChanged()
+    override val active: Flow<ActiveAlarm?> = prefs.map { it.decode(ACTIVE, ActiveAlarm.serializer()) }.distinctUntilChanged()
 
     suspend fun alarm(id: Int): QuizAlarm? = alarms.first().firstOrNull { it.id == id }
 
@@ -37,7 +37,7 @@ class AlarmStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun currentGuard(): GuardSettings = guard.first()
 
-    suspend fun currentActive(): ActiveAlarm? = active.first()
+    override suspend fun currentActive(): ActiveAlarm? = active.first()
 
     /** Rules for a new alarm: those of the alarm saved last, else the guard's. */
     suspend fun defaultRules(): ChallengeRules =
@@ -92,10 +92,10 @@ class AlarmStore(private val dataStore: DataStore<Preferences>) {
     }
 
     /** Records one answer to the ringing alarm's questions; returns the updated alarm (`null` if none is ringing). */
-    suspend fun recordAnswer(right: Boolean): ActiveAlarm? = updateActive { it.copy(progress = it.progress.record(right), asked = it.asked + 1) }
+    override suspend fun recordAnswer(right: Boolean): ActiveAlarm? = updateActive { it.copy(progress = it.progress.record(right), asked = it.asked + 1) }
 
     /** Moves past a question without answering it (one that can no longer be shown). */
-    suspend fun skipQuestion(): ActiveAlarm? = updateActive { it.copy(asked = it.asked + 1) }
+    override suspend fun skipQuestion(): ActiveAlarm? = updateActive { it.copy(asked = it.asked + 1) }
 
     private suspend fun updateActive(change: (ActiveAlarm) -> ActiveAlarm): ActiveAlarm? {
         var updated: ActiveAlarm? = null
@@ -107,7 +107,7 @@ class AlarmStore(private val dataStore: DataStore<Preferences>) {
     }
 
     /** The alarm has been turned off. */
-    suspend fun clearActive() {
+    override suspend fun clearActive() {
         dataStore.edit { it.remove(ACTIVE) }
     }
 

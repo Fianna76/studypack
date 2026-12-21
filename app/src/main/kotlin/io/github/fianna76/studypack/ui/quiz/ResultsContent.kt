@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.quiz.Answers
+import io.github.fianna76.studypack.quiz.Calibration
+import io.github.fianna76.studypack.quiz.Confidence
 import io.github.fianna76.studypack.quiz.QuizScore
 import io.github.fianna76.studypack.quiz.TopicScore
 import io.github.fianna76.studypack.quiz.Verdict
@@ -119,6 +121,11 @@ internal fun ResultsContent(state: QuizUiState, actions: QuizActions) {
             if (score.perTopic.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.results_by_topic)) }
                 items(score.perTopic, key = { "topic-${it.topicId}" }) { TopicBar(it) }
+            }
+            val calibration = state.calibration
+            if (!calibration.isEmpty) {
+                item { SectionHeader(stringResource(R.string.results_calibration), Modifier.padding(top = 8.dp)) }
+                item { CalibrationRows(calibration) }
             }
             item { SectionHeader(stringResource(R.string.results_missed), Modifier.padding(top = 8.dp)) }
             if (missed.isEmpty()) {
@@ -268,6 +275,7 @@ private fun ReviewCard(state: QuizUiState, index: Int, expandedDetails: Boolean)
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.wrong,
                 )
+                asked.question.whyWrong(asked.optionOrder[answer])?.let { MathText(it, style = MaterialTheme.typography.bodyMedium) }
             }
             MathText(
                 stringResource(R.string.results_right_answer, "${LETTERS[asked.correctIndex]}. ${asked.options[asked.correctIndex]}"),
@@ -278,6 +286,36 @@ private fun ReviewCard(state: QuizUiState, index: Int, expandedDetails: Boolean)
                 ExpandableText(asked.question.explanation, EXPLANATION_LIMIT, MaterialTheme.typography.bodyMedium)
                 asked.question.sayIt?.let { SayItBox(it) }
             }
+        }
+    }
+}
+
+/**
+ * How often answers at each confidence level were right. "Sure" answers that were often wrong are the ones to look
+ * at: those mistakes are the easiest to fix once seen.
+ */
+@Composable
+internal fun CalibrationRows(calibration: Calibration) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf(
+            Confidence.SURE to R.string.confidence_sure,
+            Confidence.UNSURE to R.string.confidence_unsure,
+            Confidence.GUESS to R.string.confidence_guess,
+        ).forEach { (level, label) ->
+            val total = calibration.total[level] ?: 0
+            if (total == 0) return@forEach
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.calibration_row, calibration.right[level] ?: 0, total, calibration.percent(level) ?: 0),
+                    style = MaterialTheme.typography.bodyMedium.tabular,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val sure = calibration.percent(Confidence.SURE)
+        if (sure != null && sure < 80 && (calibration.total[Confidence.SURE] ?: 0) >= 5) {
+            Text(stringResource(R.string.calibration_overconfident), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

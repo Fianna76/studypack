@@ -10,11 +10,14 @@ import io.github.fianna76.studypack.StudyPackApplication
 import io.github.fianna76.studypack.data.QuizContent
 import io.github.fianna76.studypack.data.StudyRepository
 import io.github.fianna76.studypack.data.settings.QuizFilterStore
+import io.github.fianna76.studypack.data.settings.QuizOptions
+import io.github.fianna76.studypack.data.settings.QuizOptionsStore
 import io.github.fianna76.studypack.data.settings.SavedFilters
 import io.github.fianna76.studypack.quiz.QuestionHistory
 import io.github.fianna76.studypack.quiz.QuestionKey
 import io.github.fianna76.studypack.quiz.QuizCategory
 import io.github.fianna76.studypack.quiz.QuizLength
+import io.github.fianna76.studypack.quiz.Recall
 import io.github.fianna76.studypack.quiz.SessionBuilder
 import io.github.fianna76.studypack.ui.navigation.GameRoute
 import io.github.fianna76.studypack.ui.navigation.QuizRoute
@@ -64,6 +67,8 @@ data class SetupUiState(
     val sessionSize: Int = 0,
     /** Topics those questions come from. */
     val sessionTopics: Int = 0,
+    /** How questions are asked (for every quiz). */
+    val options: QuizOptions = QuizOptions(),
 ) {
     val allTopicsSelected: Boolean get() = topics.isNotEmpty() && selectedTopics.size == topics.size
 
@@ -95,7 +100,12 @@ class SetupViewModel(
     private val filters: QuizFilterStore? = null,
     /** Hands a quiz to the group game being hosted, for its lobby ("Play another quiz"). */
     private val queueGame: (GameRoute) -> Unit = {},
+    /** How questions are asked; `null` uses the defaults and forgets changes. */
+    private val optionsStore: QuizOptionsStore? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+
+    private val options = MutableStateFlow(QuizOptions())
 
     private val filterScope = QuizFilterStore.scope(moduleCode, packId)
 
@@ -106,11 +116,12 @@ class SetupViewModel(
         if (content == null) emptyFlow() else repository.observeHistory(content.packIds).onStart { emit(emptyMap()) }
     }
 
-    val uiState: StateFlow<SetupUiState> = combine(loaded, choices, history.onStart { emit(emptyMap()) }) { loaded, choices, history ->
-        if (loaded == null) SetupUiState() else state(loaded, choices, history)
+    val uiState: StateFlow<SetupUiState> = combine(loaded, choices, history.onStart { emit(emptyMap()) }, options) { loaded, choices, history, options ->
+        if (loaded == null) SetupUiState() else state(loaded, choices, history).copy(options = options)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetupUiState())
 
     init {
+        optionsStore?.let { store -> viewModelScope.launch { options.value = store.current() } }
         viewModelScope.launch {
             val packIds = packId?.let(::listOf) ?: repository.packIdsInModule(moduleCode)
             val content = repository.quizContent(packIds)
@@ -138,6 +149,8 @@ class SetupViewModel(
         val weakAvailable = SessionBuilder.hasWeakSpots(pool, history)
         val markedAvailable = SessionBuilder.hasMarkedForRevision(pool, history)
         val newAvailable = SessionBuilder.hasNotYetAnswered(pool, history)
+        val now = clock()
+        val dueCount = SessionBuilder.dueCount(pool, history, now)
         val maxCount = SessionBuilder.slotCount(pool)
         val count = (choices.count ?: DEFAULT_COUNT).coerceIn(minOf(1, maxCount), maxCount)
         // A mode whose questions the filters no longer include falls back to the slider.
@@ -145,16 +158,18 @@ class SetupViewModel(
             choices.length == QuizLength.WEAK_SPOTS && !weakAvailable -> QuizLength.MIXED
             choices.length == QuizLength.MARKED_FOR_REVISION && !markedAvailable -> QuizLength.MIXED
             choices.length == QuizLength.NOT_YET_ANSWERED && !newAvailable -> QuizLength.MIXED
+            choices.length == QuizLength.DUE && dueCount == 0 -> QuizLength.MIXED
             choices.length in SLIDER_LENGTHS -> QuizLength.MIXED
             else -> choices.length
         }
-        val size = SessionBuilder.sessionSize(pool, length, history, count)
+        val size = SessionBuilder.sessionSize(pool, length, history, count, now)
         val topicsInPool = pool.map { it.topicId }.toSet().size
         val sessionTopics = when (length) {
             QuizLength.EVERYTHING -> topicsInPool
             QuizLength.WEAK_SPOTS -> pool.filter { (history[it.key]?.wrong ?: 0) > 0 }.map { it.topicId }.toSet().size
             QuizLength.MARKED_FOR_REVISION -> pool.filter { history[it.key]?.isMarkedForRevision == true }.map { it.topicId }.toSet().size
             QuizLength.NOT_YET_ANSWERED -> pool.filter { history[it.key] == null }.map { it.topicId }.toSet().size
+            QuizLength.DUE -> pool.filter { Recall.isDue(history[it.key], now) }.map { it.topicId }.toSet().size
             else -> minOf(topicsInPool, size)
         }
         val chipPool = SessionBuilder.filterPool(questions, null, demoOnly, excluded)
@@ -163,6 +178,7 @@ class SetupViewModel(
             isLoading = false,
             packTitle = loaded.packTitle,
             lengths = listOf(
+                LengthOption(QuizLength.DUE, dueCount > 0, minOf(dueCount, SessionBuilder.DUE_LIMIT).takeIf { dueCount > 0 }),
                 LengthOption(QuizLength.MIXED, enabled = maxCount > 0, count = count, max = maxCount),
                 LengthOption(QuizLength.WEAK_SPOTS, weakAvailable, SessionBuilder.sessionSize(pool, QuizLength.WEAK_SPOTS, history).takeIf { weakAvailable }),
                 LengthOption(
@@ -253,6 +269,12 @@ class SetupViewModel(
 
     fun setExamMode(on: Boolean) = choices.update { it.copy(examMode = on) }
 
+    /** Changes how questions are asked, for this and every later quiz. */
+    fun setOptions(change: (QuizOptions) -> QuizOptions) {
+        val updated = options.updateAndGet(change)
+        optionsStore?.let { store -> viewModelScope.launch { store.save(updated) } }
+    }
+
     /** The quiz to start with the current choices, or `null` if nothing would be asked. */
     fun quizRoute(): QuizRoute? {
         val state = uiState.value
@@ -268,6 +290,10 @@ class SetupViewModel(
             examMode = state.examMode,
             seed = randomSeed(),
             excludedCategories = state.excludedCategories.map { it.name },
+            recallFirst = state.options.recallFirst,
+            askConfidence = state.options.askConfidence,
+            relearn = state.options.relearn,
+            mixTopics = state.options.mixTopics,
         )
     }
 
@@ -281,8 +307,13 @@ class SetupViewModel(
             packIds = loaded.packIds,
             topicIds = if (state.allTopicsSelected) null else state.selectedTopics.toList(),
             demoAskedOnly = state.demoAskedOnly,
-            length = state.length.name,
-            count = state.count.takeIf { state.length == QuizLength.MIXED },
+            // The game has no answer history: a due review plays as that many mixed questions.
+            length = (if (state.length == QuizLength.DUE) QuizLength.MIXED else state.length).name,
+            count = when (state.length) {
+                QuizLength.MIXED -> state.count
+                QuizLength.DUE -> state.sessionSize
+                else -> null
+            },
             seed = randomSeed(),
             excludedCategories = state.excludedCategories.map { it.name },
         )
@@ -311,6 +342,7 @@ class SetupViewModel(
                     container.repository,
                     filters = container.quizFilters,
                     queueGame = { container.nextGame.tryEmit(it) },
+                    optionsStore = container.quizOptions,
                 )
             }
         }

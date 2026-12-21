@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +67,7 @@ fun ModuleScreen(
     onOpenNote: (Long) -> Unit,
     onMemorise: (packId: String) -> Unit = {},
     onSpeedRead: (noteId: Long, page: Int?) -> Unit,
+    onProgress: () -> Unit = {},
     viewModel: ModuleViewModel = viewModel(factory = ModuleViewModel.factory(moduleCode)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,6 +94,7 @@ fun ModuleScreen(
             onDeleteNote = viewModel::deleteNote,
             onDeleteModule = viewModel::deleteModule,
             onImport = { picker.launch(IMPORT_MIME_TYPES) },
+            onProgress = onProgress,
         ),
     )
 }
@@ -107,6 +110,8 @@ class ModuleActions(
     val onDeleteNote: (Long) -> Unit = {},
     val onDeleteModule: () -> Unit = {},
     val onImport: () -> Unit = {},
+    /** Mastery by topic, questions due and calibration. */
+    val onProgress: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,6 +141,9 @@ fun ModuleContent(state: ModuleUiState, actions: ModuleActions) {
                 },
                 actions = {
                     var menu by remember { mutableStateOf(false) }
+                    if (state.packs.isNotEmpty()) {
+                        TextButton(onClick = actions.onProgress) { Text(stringResource(R.string.progress_title)) }
+                    }
                     IconButton(onClick = { menu = true }) {
                         Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_options))
                     }

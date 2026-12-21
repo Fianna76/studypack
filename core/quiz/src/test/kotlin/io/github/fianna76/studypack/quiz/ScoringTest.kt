@@ -43,7 +43,7 @@ class ScoringTest {
     fun historyFollowsTheWebQuizRule() {
         val start = QuestionHistory()
         val missed = start.record(correct = false, tutorMode = true, now = 10)
-        assertEquals(QuestionHistory(seen = 1, wrong = 1, lastSeenAt = 10, lastCorrect = false), missed)
+        assertEquals(QuestionHistory(seen = 1, wrong = 1, lastSeenAt = 10, lastCorrect = false), missed.copy(stability = 0.0, difficulty = 0.0))
         val madeUp = missed.record(correct = true, tutorMode = true, now = 20)
         assertEquals(0, madeUp.wrong)
         assertEquals(2, madeUp.seen)

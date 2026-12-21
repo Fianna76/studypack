@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.fianna76.studypack.R
 import io.github.fianna76.studypack.quiz.Answers
+import io.github.fianna76.studypack.quiz.Confidence
 import io.github.fianna76.studypack.quiz.Diagram
 import io.github.fianna76.studypack.quiz.MathMarkup
 import io.github.fianna76.studypack.quiz.MathSegment
@@ -100,7 +101,7 @@ fun QuizScreen(
                 val current = state.current
                 if (current != null && !state.finished) {
                     when {
-                        state.examMode -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        state.examMode || state.askConfidence -> haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         state.currentAnswer == null -> haptics.performHapticFeedback(
                             if (option == current.correctIndex) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
                         )
@@ -115,6 +116,15 @@ fun QuizScreen(
             onRetrySkipped = { viewModel.retrySkippedRoute()?.let(onRetry) },
             onSkip = viewModel::skip,
             onNewQuiz = onExit,
+            onConfirm = { confidence ->
+                val current = state.current
+                val pending = state.pending
+                if (current != null && pending != null) {
+                    haptics.performHapticFeedback(if (pending == current.correctIndex) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+                }
+                viewModel.confirm(confidence)
+            },
+            onShowOptions = viewModel::showOptions,
         ),
     )
 }
@@ -128,6 +138,10 @@ class QuizActions(
     val onRetrySkipped: () -> Unit = {},
     val onSkip: () -> Unit = {},
     val onNewQuiz: () -> Unit = {},
+    /** Tutor mode: how sure the user was of the option they tapped. */
+    val onConfirm: (Confidence) -> Unit = {},
+    /** Recall first: show the answers. */
+    val onShowOptions: () -> Unit = {},
 )
 
 @Composable
@@ -259,6 +273,7 @@ private fun QuestionContent(state: QuizUiState, actions: QuizActions) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 InfoLabel(state.topicNames[question.question.topicId] ?: question.question.topicId)
                 if (question.question.isCalculation) InfoLabel(stringResource(R.string.quiz_calculation))
+                if (state.isRepeat) InfoLabel(stringResource(R.string.quiz_again))
             }
             ExpandableText(
                 text = question.question.prompt,
@@ -267,7 +282,9 @@ private fun QuestionContent(state: QuizUiState, actions: QuizActions) {
             )
             val diagrams = state.currentDiagrams
             diagrams?.prompt?.let { key(question.question.key) { QuizDiagram(it, showTitle = it.title.isNotEmpty()) } }
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!state.showOptions) {
+                RecallFirstPrompt(actions.onShowOptions)
+            } else Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.options.forEachIndexed { i, text ->
                     OptionCard(
                         letter = LETTERS[i],
@@ -280,7 +297,11 @@ private fun QuestionContent(state: QuizUiState, actions: QuizActions) {
                     )
                 }
             }
-            if (state.isRevealed) Feedback(question, state.currentAnswer!!)
+            if (state.pending != null && state.currentAnswer == null) ConfidenceRow(actions.onConfirm)
+            if (state.isRevealed) {
+                val comesBack = state.repeats.any { it > state.index && state.questions[it].question.key == question.question.key }
+                Feedback(question, state.currentAnswer!!, comesBack)
+            }
         }
     }
 
@@ -320,7 +341,7 @@ internal enum class OptionLook { NORMAL, SELECTED, RIGHT, WRONG, DIMMED }
 
 private fun optionLook(state: QuizUiState, question: SessionQuestion, index: Int): OptionLook = when {
     state.examMode -> if (state.selection == index) OptionLook.SELECTED else OptionLook.NORMAL
-    state.currentAnswer == null -> OptionLook.NORMAL
+    state.currentAnswer == null -> if (state.pending == index) OptionLook.SELECTED else OptionLook.NORMAL
     index == question.correctIndex -> OptionLook.RIGHT
     state.currentAnswer == Answers.SKIPPED -> OptionLook.DIMMED
     index == state.currentAnswer -> OptionLook.WRONG
@@ -428,9 +449,41 @@ private fun LetterBadge(letter: String, border: Color, content: Color) {
     }
 }
 
+/** Recall first: the answers are hidden until the user has tried to recall the answer. */
+@Composable
+private fun RecallFirstPrompt(onShow: () -> Unit) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.quiz_recall_first), style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = onShow, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.quiz_show_answers))
+            }
+        }
+    }
+}
+
+/** Tutor mode: "How sure are you?" before the answer is shown. */
+@Composable
+internal fun ConfidenceRow(onConfirm: (Confidence) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.quiz_how_sure), style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Confidence.SURE to R.string.confidence_sure,
+                Confidence.UNSURE to R.string.confidence_unsure,
+                Confidence.GUESS to R.string.confidence_guess,
+            ).forEach { (level, label) ->
+                OutlinedButton(onClick = { onConfirm(level) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(label), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 /** Tutor-mode feedback: right or wrong (announced), then the model answer, explanation and say-it box. */
 @Composable
-private fun Feedback(question: SessionQuestion, answer: Int) {
+private fun Feedback(question: SessionQuestion, answer: Int, comesBack: Boolean = false) {
     val right = answer == question.correctIndex
     val skipped = answer == Answers.SKIPPED
     val colors = StudyTheme.colors
@@ -449,12 +502,29 @@ private fun Feedback(question: SessionQuestion, answer: Int) {
             },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (comesBack) {
+            Text(stringResource(R.string.quiz_comes_back), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!right && !skipped) {
+            question.question.whyWrong(question.optionOrder[answer])?.let { why ->
+                WhyNot(LETTERS[answer], why)
+            }
+        }
         AnswerDetails(
             modelAnswer = question.question.modelAnswer,
             explanation = question.question.explanation,
             sayIt = question.question.sayIt,
             source = question.question.source,
         )
+    }
+}
+
+/** Why the chosen wrong answer is wrong (the pack's `distractorWhy`). */
+@Composable
+internal fun WhyNot(letter: String, why: String) {
+    Column {
+        Text(stringResource(R.string.quiz_why_not, letter), style = MaterialTheme.typography.labelLarge, color = StudyTheme.colors.wrong)
+        MathText(why, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

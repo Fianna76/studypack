@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -65,11 +66,14 @@ import io.github.fianna76.studypack.alarm.GuardLog
 import io.github.fianna76.studypack.alarm.GuardSettings
 import io.github.fianna76.studypack.alarm.NextPhoneAlarm
 import io.github.fianna76.studypack.alarm.QuizAlarm
+import io.github.fianna76.studypack.reels.ReelsBudget
+import io.github.fianna76.studypack.reels.ReelsSettings
 import io.github.fianna76.studypack.ui.components.BackButton
 import io.github.fianna76.studypack.ui.components.SectionHeader
 import io.github.fianna76.studypack.ui.navigation.AlarmEditRoute
 import io.github.fianna76.studypack.ui.theme.tabular
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -139,6 +143,10 @@ fun AlarmsScreen(
             onOpenAppInfo = { context.open(AlarmSettingsIntents.appInfo(context)) },
             onBattery = { context.open(AlarmSettingsIntents.battery()) },
             onGuardLog = { guardLog = GuardLog.read(context) },
+            onReelsChange = viewModel::setReels,
+            onEditReels = { onEdit(AlarmEditRoute(reels = true)) },
+            onCancelReelsPending = viewModel::cancelReelsPending,
+            onAllowReelsWatcher = { context.open(AlarmSettingsIntents.accessibility()) },
         ),
     )
 }
@@ -169,6 +177,10 @@ class AlarmsActions(
     val onOpenAppInfo: () -> Unit = {},
     val onBattery: () -> Unit = {},
     val onGuardLog: () -> Unit = {},
+    val onReelsChange: ((ReelsSettings) -> ReelsSettings) -> Unit = {},
+    val onEditReels: () -> Unit = {},
+    val onCancelReelsPending: () -> Unit = {},
+    val onAllowReelsWatcher: () -> Unit = {},
 )
 
 /** What guarding saw and did ([GuardLog]), to copy into a message when it doesn't work on a phone. */
@@ -286,6 +298,12 @@ fun AlarmsContent(
                 SectionHeader(stringResource(R.string.alarms_guard_section))
             }
             item { GuardCard(state, readiness, nextPhoneAlarm, actions) }
+
+            item {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                SectionHeader(stringResource(R.string.reels_section))
+            }
+            item { ReelsCard(state, readiness, actions) }
         }
     }
 }
@@ -399,6 +417,71 @@ private fun GuardCard(state: AlarmsUiState, readiness: AlarmReadiness, nextPhone
                 )
             }
             OutlinedButton(onClick = { actions.onTry(null) }) { Text(stringResource(R.string.alarm_try)) }
+        }
+    }
+}
+
+/** The Instagram Reels lock: on or off, today's Reels time, and its time limits and questions. */
+@Composable
+private fun ReelsCard(state: AlarmsUiState, readiness: AlarmReadiness, actions: AlarmsActions) {
+    val reels = state.reels
+    val usage = ReelsBudget.forDay(state.reelsUsage, LocalDate.now().toEpochDay())
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.reels_intro), style = MaterialTheme.typography.bodyMedium)
+            SwitchRow(
+                label = stringResource(R.string.reels_switch),
+                checked = reels.enabled,
+                onChange = { on -> actions.onReelsChange { it.copy(enabled = on) } },
+            )
+            if (reels.enabled && !readiness.reelsWatcher) {
+                Text(
+                    stringResource(R.string.reels_needs_access),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = actions.onAllowReelsWatcher) { Text(stringResource(R.string.reels_allow_access)) }
+                    TextButton(onClick = actions.onOpenAppInfo) { Text(stringResource(R.string.alarms_app_info)) }
+                }
+                Text(
+                    stringResource(R.string.reels_restricted_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (reels.enabled) {
+                val watched = (usage.watchedMs / 60_000).toInt()
+                val left = ((usage.remainingMs(reels) + 59_999) / 60_000).toInt()
+                Text(
+                    pluralStringResource(R.plurals.reels_today_watched, watched, watched) + stringResource(R.string.module_summary_separator) +
+                        if (usage.isLocked(reels)) stringResource(R.string.reels_today_locked) else pluralStringResource(R.plurals.reels_today_left, left, left),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = actions.onGuardLog) { Text(stringResource(R.string.alarms_guard_log_open)) }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = actions.onEditReels)
+                    .padding(vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.reels_rules), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    reelsText(reels, state.packs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            state.reelsPending?.let { pending ->
+                Text(
+                    if (pending.enabled) stringResource(R.string.reels_pending, reelsText(pending, state.packs)) else stringResource(R.string.reels_pending_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = actions.onCancelReelsPending) { Text(stringResource(R.string.reels_pending_cancel)) }
+            }
         }
     }
 }

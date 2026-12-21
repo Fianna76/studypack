@@ -27,8 +27,10 @@ import kotlinx.serialization.json.Json
         SyncFileEntity::class,
         DiagramEntity::class,
         MemoriseEntity::class,
+        AnswerLogEntity::class,
+        FocusBlockEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         // 1 → 2: note_files.rsvpWord (speed reading resumes at the exact word).
@@ -41,6 +43,9 @@ import kotlinx.serialization.json.Json
         AutoMigration(from = 4, to = 5),
         // 5 → 6: memorise_items and questions.memoriseId (the memorisation helper).
         AutoMigration(from = 5, to = 6),
+        // 6 → 7: spaced review (question_stats.stability/difficulty), questions.distractorWhy/level, answer_log and
+        // focus_blocks (calibration and the focus dashboard).
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @TypeConverters(Converters::class)
@@ -51,6 +56,8 @@ abstract class StudyPackDatabase : RoomDatabase() {
     abstract fun statsDao(): StatsDao
 
     abstract fun syncDao(): SyncDao
+
+    abstract fun focusDao(): FocusDao
 
     companion object {
         private const val NAME = "studypack.db"
